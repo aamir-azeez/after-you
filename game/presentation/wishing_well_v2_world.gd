@@ -36,6 +36,11 @@ func show_stage(stage: Dictionary) -> void:
 	await super.show_stage(stage)
 	await well.build(stage)
 
+func line_blocks() -> Dictionary:
+	var blocks := super.line_blocks()
+	blocks.solids.append_array(well.stands())
+	return blocks
+
 func _has_completion_garden(stage_id: String) -> bool:
 	return well.has_completion_garden(stage_id)
 

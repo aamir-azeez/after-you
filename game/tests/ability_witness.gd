@@ -56,7 +56,7 @@ func _run() -> void:
 	level = Level.definition()
 	start = Level.initial_checkpoint(level)
 	proof = Proof.new(Level, Simulation, RULES, Simulation.CURRENT_SIMULATION_VERSION)
-	call("_" + _suite())
+	await call("_" + _suite())
 	print("ABILITY %s: %d checks, %d failures" % [_suite().to_upper(), checks, failures])
 	quit(1 if failures else 0)
 

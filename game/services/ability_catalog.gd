@@ -16,8 +16,7 @@ extends RefCounted
 ##               level 1 first. "seconds": the sim time before it can be used
 ##               again. "turns": usable once every N of the player's turns
 ##               (3 = every 3rd turn, 1 = every turn)
-##   "models":   the back item's model path per level, level 1 first; the
-##               looks helper makes the files (a missing file draws nothing)
+##   "models":   the back item's model path per level, level 1 first
 
 const MAX_LEVEL := 3
 const CODE_MAX := 255

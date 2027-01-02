@@ -229,6 +229,11 @@ static func height_at(surface: Dictionary, at: Vector2) -> float:
 	var fraction := clampf((at[axis] - float(r[axis])) / maxf(1.0, float(r[axis + 2]) - float(r[axis])), 0.0, 1.0)
 	return lerpf(float(surface.from_height_cm), float(surface.to_height_cm), fraction)
 
+## The highest a surface stands (cm).
+static func highest(surface: Dictionary) -> float:
+	if surface.has("axis"): return maxf(float(surface.from_height_cm), float(surface.to_height_cm))
+	return float(surface.get("height_cm", surface.get("from_height_cm", 0)))
+
 ## The lowest a surface stands (cm).
 static func _low(surface: Dictionary) -> float:
 	if surface.has("axis"): return minf(float(surface.from_height_cm), float(surface.to_height_cm))

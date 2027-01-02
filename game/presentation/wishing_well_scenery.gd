@@ -39,6 +39,12 @@ const NOTCH := [1130, -38, 1190, -16]
 const WELL_MODEL := "res://assets/models/well_shaft.glb"
 const WELL_AT := [1172, 0]
 const HOLE := [1084, -86, 1254, 6]
+## How far (m) the well reaches from WELL_AT with its rim, and the height of the rim and its lid over the garden.
+const WELL_ROUND := 1.2
+const WELL_HIGH := 0.6
+## The garden's picket fence, where it stands (z, m) and how tall it is.
+const FENCE_Z := 2.95
+const FENCE_HIGH := 0.34
 const WELL_RIM := "WellRim"
 const WELL_COLORS := {"stone": STONE, "stone_dark": STONE_DARK, "rim": Color("cbbea0"), "lid": Color("a07850"), "lid_dark": Color("6b5040")}
 ## The pads at the bottom of the well, one a stage: the bucket on its rope.
@@ -439,6 +445,13 @@ func _floor(id: String) -> Array:
 		if str(island.id) == id: return island.rect_cm
 	return []
 
+## What of this scenery a fishing line is kept off (island_world.gd line_blocks): the gardens' fence and the well.
+func stands() -> Array:
+	var found: Array = _gardens().map(func(garden: Dictionary) -> Dictionary:
+		var r: Array = garden.rect_cm
+		return {"rect": Rect2(float(r[0]) / 100.0, FENCE_Z - 0.03, float(int(r[2]) - int(r[0])) / 100.0, 0.06), "low": 0.0, "high": FENCE_HIGH})
+	return found + [{"rect": Rect2(WELL_AT[0] / 100.0, WELL_AT[1] / 100.0, 0.0, 0.0).grow(WELL_ROUND), "low": -INF, "high": WELL_HIGH}]
+
 func _gardens() -> Array:
 	return w.chapter_definition.get("islands", []).filter(func(island: Dictionary) -> bool: return _garden(island))
 
@@ -787,7 +800,7 @@ func _dress() -> void:
 		_kit_prop({"kind": "tuft"}, Vector3(x, cliff, -1.98 + 0.06 * float(index % 2)), props)
 	await w._build_step()
 	# Garden: a low picket fence just past the front edge, with torches.
-	var front := 2.95
+	var front := FENCE_Z
 	# Rails run just behind the pickets' faces, not level with them; one pair per garden.
 	for garden: Dictionary in _gardens():
 		var r: Array = garden.rect_cm
@@ -798,7 +811,7 @@ func _dress() -> void:
 	for index in range(49):
 		var x := -12.76 + float(index) * 0.48
 		if not _over_garden(x, 0.025): continue
-		w.box(Vector3(0.05, 0.34, 0.035), Color("efe4c8"), Vector3(x, 0.17, front), props)
+		w.box(Vector3(0.05, FENCE_HIGH, 0.035), Color("efe4c8"), Vector3(x, FENCE_HIGH * 0.5, front), props)
 	for x: float in [-10.9, -4.9, 1.1, 7.1]:
 		if not _over_garden(x, 0.2): continue
 		_torch(Vector3(x, 0.0, front + 0.02), 0.72, absf(x) < 6.0, props)

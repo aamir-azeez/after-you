@@ -47,6 +47,14 @@ const STONE_TALL := 0.45
 ## always hides the foot and the water only covers more or less of the stone.
 const STONE_FOOT := 0.30
 const JourneyCatalog = preload("res://core/journey/stage_catalog.gd")
+## What line_blocks keeps a fishing line off (m): a wall's coping over its top, how far a wall stands out from its floor, how
+## far under a floor's top a wall may end and still be a parapet (kit/water_bodies.gd _build_parapets), and how far a drop of
+## more than POUR_DROP between two bodies throws its foam.
+const WALL_COPING := 0.05
+const WALL_DEEP := 0.2
+const WALL_UNDER := 0.2
+const POUR_DROP := 0.3
+const POUR_REACH := 1.7
 
 ## The water kit for the shown stage.
 var waters := WaterBodies.new(self)
@@ -243,8 +251,43 @@ func _river_material(rect: Array) -> Material:
 
 ## The drawn face of the body of water over terrain point `at` (m), where it stands now; NAN over none.
 func water_face(at: Vector3) -> float:
-	var body: Variant = waters.bodies.get(waters.body_under(Vector2(at.x, at.z) * 100.0))
-	return (body as Node3D).position.y if body is Node3D and is_instance_valid(body) else NAN
+	return _face_of(waters.body_under(Vector2(at.x, at.z) * 100.0))
+
+## Also the walls that hold the water (kit/water_bodies.gd): a parapet round every floor lower than the water can stand
+## beside it, and the wall or the pour where two bodies meet.
+func line_blocks() -> Dictionary:
+	var blocks := super.line_blocks()
+	var bodies: Array = _water_block().get("bodies", [])
+	var coping: float = waters.wall_top() + WALL_COPING
+	for island: Dictionary in current_level.get("islands", []):
+		var height := float(island.get("height_cm", 0)) / 100.0
+		var floor := PropRules.rect(drawn_rect(island))
+		var highest := -INF
+		for body: Dictionary in bodies:
+			if body.rects.any(func(r: Array) -> bool: return PropRules.rect(r).intersects(floor.grow(WALL_DEEP))): highest = maxf(highest, body.levels.values().max())
+		if height < highest and height - WALL_UNDER < waters.wall_top(): blocks.solids.append_array(_rim(floor, coping))
+	for one: Dictionary in bodies:
+		for other: Dictionary in bodies:
+			var here := _face_of(str(one.id))
+			var over := _face_of(str(other.id))
+			if one == other or is_nan(here) or is_nan(over): continue
+			for r: Array in one.rects:
+				for next: Array in other.rects:
+					# The water of the higher body lands this far into the lower one.
+					var reach := POUR_REACH if over > here + POUR_DROP else WALL_DEEP
+					var met := PropRules.rect(next).grow(reach).intersection(PropRules.rect(r))
+					if met.has_area(): blocks.solids.append({"rect": met, "low": -INF, "high": maxf(maxf(over, here), coping)})
+	return blocks
+
+func _face_of(body: String) -> float:
+	var drawn: Variant = waters.bodies.get(body)
+	return (drawn as Node3D).position.y if drawn is Node3D and is_instance_valid(drawn) else NAN
+
+## The four walls round `floor` (m), up to `top`.
+static func _rim(floor: Rect2, top: float) -> Array:
+	var round := floor.grow(WALL_DEEP)
+	return [Rect2(round.position, Vector2(WALL_DEEP, round.size.y)), Rect2(Vector2(floor.end.x, round.position.y), Vector2(WALL_DEEP, round.size.y)),
+		Rect2(round.position, Vector2(round.size.x, WALL_DEEP)), Rect2(Vector2(round.position.x, floor.end.y), Vector2(round.size.x, WALL_DEEP))].map(func(side: Rect2) -> Dictionary: return {"rect": side, "low": -INF, "high": top})
 
 func _forget_stage() -> void:
 	pass

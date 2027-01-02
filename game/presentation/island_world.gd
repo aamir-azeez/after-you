@@ -1436,6 +1436,7 @@ func _posts() -> Array:
 
 ## What stands about here with nothing in the level's data to say so (kit/pieces/light_posts.gd).
 func _feet() -> Array:
+	if not is_inside_tree(): return []
 	return get_tree().get_nodes_in_group(LightPosts.STANDS).filter(func(foot: Node3D) -> bool: return is_ancestor_of(foot) and foot.is_visible_in_tree())
 
 ## What a walk in a scene goes round here (services/ending_way.gd): the dressing that stands about, what the rules
@@ -1461,6 +1462,47 @@ func walk_blocks() -> Array:
 			found.append({"rect": Rect2(Vector2(each[0].x, each[0].z) - reach, reach * 2.0), "round": true, "low": each[0].y, "high": each[0].y + 1.0})
 	for foot: Node3D in _feet(): found.append(EndingWay.somebody(to_local(foot.global_position), foot.get_meta(LightPosts.REACHES)))
 	return found.filter(func(block: Dictionary) -> bool: return not block.is_empty())
+
+## How high a crossing's rails stand over its deck, metres.
+const RAIL_HIGH := 0.4
+
+## What keeps a fishing line from going in somewhere (kit/open_edge.gd), metres: "grounds", all the land drawn here
+## ({rect, top}: floors to their drawn edge, crossings with their rails, and ground that is no floor), "solids", what stands on it
+## (walk_blocks), and "water", whether the level draws any.
+func line_blocks() -> Dictionary:
+	var heights := PropRules.heights(current_level)
+	var specs: Array = Props.expand(DressingCatalog.stage_props(dressing, _dressing_stage_id()))
+	var grounds: Array = PropRules.grounds({"grounds": _water_block().get("grounds", [])})
+	for surface: Dictionary in WalkReach.walkable(current_level):
+		var drawn := drawn_rect(surface)
+		grounds.append({"rect": PropRules.rect(drawn).grow(PropRules.LIP), "top": WalkReach.highest(surface) / 100.0 + (0.0 if surface in current_level.get("islands", []) else RAIL_HIGH)})
+	for spec: Dictionary in specs:
+		if str(spec.get("kind", "")) == "bank": grounds.append(PropRules.bank_ground(spec, heights))
+		elif str(spec.get("kind", "")) in PropRules.LAID: grounds.append(PropRules.pier_ground(spec, heights))
+	return {"grounds": grounds, "solids": walk_blocks(), "water": not _water_block().is_empty() or not _open_water().is_empty()}
+
+## The chapter's water block (water_world.gd), {} for a level without one.
+func _water_block() -> Dictionary:
+	return {}
+
+## The height (terrain m) of the drawn water's face over terrain point `at`, NAN where this world draws none: a dressing's
+## open water here, a level's own bodies in water_world.gd.
+func water_face(at: Vector3) -> float:
+	for sea: Dictionary in _open_water():
+		if (sea.rect as Rect2).has_point(Vector2(at.x, at.z)): return float(sea.face)
+	return NAN
+
+## The shown stage's "sea" props as {rect, face} (m), read from its dressing once a stage.
+var _seas: Array = []
+var _seas_of := ""
+func _open_water() -> Array:
+	var stage := "%s/%s" % [_chapter_key(), _dressing_stage_id()]
+	if _seas_of != stage:
+		_seas_of = stage
+		var heights := PropRules.heights(current_level)
+		_seas = DressingCatalog.stage_props(dressing, _dressing_stage_id()).filter(func(spec: Dictionary) -> bool: return str(spec.get("kind", "")) == Props.SEA).map(func(spec: Dictionary) -> Dictionary:
+			return {"rect": Props.extent(spec).rect, "face": float(heights.get(str(spec.get("surface", "")), 0.0)) + float(spec.get("y", 0)) / 100.0})
+	return _seas
 
 ## Whether a floor of the shown plan is drawn under `spot`.
 func has_floor(spot: Vector3) -> bool:

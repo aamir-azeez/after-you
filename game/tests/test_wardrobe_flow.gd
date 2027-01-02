@@ -1692,9 +1692,9 @@ func _abilities_tab() -> void:
 	var overlay: Node = t.host.overlay
 	var grid: TileGrid = overlay.find_child("AbilityCards", true, false)
 	var cards: Array = grid.get_children()
-	_check(cards.size() == 4 and grid.size.x > 0.0, "Every ability the server sells has a card")
+	_check(cards.size() == 7 and grid.size.x > 0.0, "Every ability the server sells has a card")
 	var shown_ids: Array = cards.map(func(card: Node) -> String: return str(card.name).trim_prefix("AbilityCard_"))
-	_check(shown_ids == ["sleep", "swap", "lifesaver", "throw"], "Abilities come commonest first (Sleep, then the two Epics in catalog order, then Special): %s" % str(shown_ids))
+	_check(shown_ids == ["sleep", "squirter", "fishingrod", "swap", "lifesaver", "yoyo", "throw"], "Abilities come commonest first (the Commons, then the Epics, each in catalog order, then Special): %s" % str(shown_ids))
 	var row: Array = cards.filter(func(card: Control) -> bool: return is_equal_approx(card.position.y, (cards[0] as Control).position.y))
 	var filled := 0.0
 	for card: Control in row: filled += card.size.x
@@ -1734,6 +1734,9 @@ func _abilities_tab() -> void:
 	_check(t.flow.model().preview.get("back", "") == "throw:1", "One not bought yet shows at level 1")
 	t.flow.wear_ability("sleep")
 	_check(state.worn(SERVER, ME) == "sleep" and t.flow.model().preview.get("back", "") == "sleep:1", "Wearing one shows it too")
+	state.note_view(SERVER, ME, AbilityStateTest.first_set({"sleep": 1.0, "swap": 2.0}))
+	var listed: Array = t.flow.abilities_model().entries.map(func(entry: Dictionary) -> String: return str(entry.id))
+	_check(listed == ["sleep", "swap", "lifesaver", "throw"], "A server whose second set is off shows none of it: %s" % str(listed))
 	t.flow.set_tab("all")
 	_check(t.flow.model().preview.get("back", "") == "sleep:1", "Away from the tab the preview is the cosmetics' again, over the worn ability")
 	t.host.queue_free()

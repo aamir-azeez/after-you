@@ -12,6 +12,7 @@ const FishPay = preload("res://services/fish_pay.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
 const FishingCast = preload("res://presentation/kit/fishing_cast.gd")
+const OpenEdge = preload("res://presentation/kit/open_edge.gd")
 const SquirtShot = preload("res://presentation/kit/squirt_shot.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
 const Outfit = preload("res://services/outfit.gd")
@@ -23,6 +24,7 @@ func _suite() -> String:
 func _backscreen() -> void:
 	_every_id_has_words()
 	_refused_taps()
+	_edges()
 	_waiting_room()
 	_room_set()
 	_catch_held_up()
@@ -45,6 +47,18 @@ func _screen(sim: RefCounted) -> Node:
 	app.controls = _stub("extends CanvasLayer\nvar throw_aim: Control\nfunc hint_item(_reduced: bool) -> void: pass\n")
 	app.soundscape = _stub("extends Node\nvar cues := []\nfunc play_fixed_cue(key: String, _variant: int = 0, _lift: int = 0) -> void: cues.append(key)\n")
 	return app
+
+## A world with the pips of `sim` standing in it, and the land and the water (its face, NAN for none) a line is kept off or goes into.
+func _place(app: Node, grounds: Array = [], solids: Array = [], face: float = NAN) -> void:
+	app.world = _stub("extends Node3D\nvar actors := {}\nvar blocks := {}\nvar face := NAN\nfunc line_blocks() -> Dictionary: return blocks.duplicate()\nfunc water_face(_at: Vector3) -> float: return face\nfunc throw_path_points(path: Dictionary) -> Dictionary:\n\tvar at: Dictionary = path.points[0]\n\tassert(at.has_all([\"holder\", \"spot\", \"surface_id\"]))\n\treturn {\"points\": PackedVector3Array([Vector3(at.x, at.height, at.z) / 100.0])}\n")
+	app.world.blocks = {"grounds": grounds, "solids": solids, "water": not is_nan(face)}
+	app.world.face = face
+	root.add_child(app.world)
+	for slot: String in ["p0", "p1"]:
+		var at: Dictionary = app.sim._players[slot]
+		app.world.actors[slot] = Spirit.new()
+		app.world.add_child(app.world.actors[slot])
+		app.world.actors[slot].position = Vector3(at.x, at.height, at.z) / 100.0
 
 func _said(app: Node) -> String:
 	var toast: Variant = app.get("_toast_line")
@@ -99,8 +113,36 @@ func _refused_taps() -> void:
 	var ready := _sim(level)
 	_wear(ready, Catalog.FISHING_ROD)
 	app = _screen(ready)
+	_place(app, [{"rect": Rect2(-20.0, -20.0, 40.0, 40.0), "top": 2.0}])
+	app.ability_turn.request_ability()
+	_check(_said(app) == PlayerCopy.ABILITY_NO_EDGE and app.ability_turn.ability_press == null, "Nor where the land is drawn on past the floor's edge (%s)" % _said(app))
+	_close(app)
+	app = _screen(ready)
+	_place(app)
 	app.ability_turn.request_ability()
 	_check(_said(app).is_empty() and app.ability_turn.ability_press == [], "At an edge the tap queues the cast and says nothing")
+	_close(app)
+
+## Where a line goes in (kit/open_edge.gd): past the drawn land, the way the pip looks first, never through what stands there, and
+## away from the camera only into water.
+func _edges() -> void:
+	var land := [{"rect": Rect2(-3.0, -3.0, 4.0, 4.0), "top": 0.0}]
+	var app := _screen(_sim(level))
+	_place(app, land)
+	var line := func(yaw: float, feet: Vector3 = Vector3.ZERO) -> Vector3: return OpenEdge.line(app.world, feet, yaw)
+	var right: Vector3 = line.call(PI / 2.0)
+	_check(right.x > 1.0 + OpenEdge.CLEAR - 0.01 and is_zero_approx(right.z) and is_equal_approx(right.y, -OpenEdge.LOW), "It goes in past the edge the pip looks at, a little under its feet (%s)" % right)
+	_check((line.call(0.0) as Vector3).z > 1.1, "or the other one")
+	_check(line.call(0.0, Vector3(-1.0, 0.0, -1.0)) == Vector3.INF, "In the middle of the land it goes in nowhere")
+	_check(line.call(PI, Vector3(-1.0, 0.0, -2.8)) == Vector3.INF, "Nor behind, where a level's wall or backdrop is")
+	app.world.face = -0.5
+	app.world.blocks.water = true
+	var behind: Vector3 = line.call(PI, Vector3(-1.0, 0.0, -2.8))
+	_check(behind.z < -3.1 and is_equal_approx(behind.y, -0.5), "but into water it does, and floats on its face (%s)" % behind)
+	app.world.face = NAN
+	_check(line.call(0.0) == Vector3.INF, "A level with water takes a line nowhere dry")
+	app.world.blocks = {"grounds": land, "solids": [{"rect": Rect2(0.8, -3.0, 0.2, 6.0), "low": 0.0, "high": 0.6}], "water": false}
+	_check(is_zero_approx((line.call(PI / 2.0) as Vector3).x), "A hedge at the edge turns it to the next way")
 	_close(app)
 
 ## A room both apps don't read plays without the second set; the first set always plays.
@@ -224,11 +266,7 @@ func _catch_held_up() -> void:
 		var sim := _sim(level)
 		_wear(sim, Catalog.FISHING_ROD)
 		var app := _screen(sim)
-		app.world = _stub("extends Node3D\nvar actors := {}\nfunc throw_path_points(path: Dictionary) -> Dictionary:\n\tvar at: Dictionary = path.points[0]\n\tassert(at.has_all([\"holder\", \"spot\", \"surface_id\"]))\n\treturn {\"points\": PackedVector3Array([Vector3(at.x, at.height, at.z) / 100.0])}\n")
-		root.add_child(app.world)
-		for slot: String in ["p0", "p1"]:
-			app.world.actors[slot] = Spirit.new()
-			app.world.add_child(app.world.actors[slot])
+		_place(app)
 		if in_room: app.online_session = RefCounted.new()
 		var pip: Node3D = app.world.actors.p0
 		app.ability_turn.ability_effects(sim.step({Abilities.USE: []}), app.ability_turn.actor_spots())

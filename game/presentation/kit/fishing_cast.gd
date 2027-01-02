@@ -21,8 +21,7 @@ const CATCH_LOOKS := {
 }
 ## How a catch turns on the line where it doesn't hang upright (radians about z): the fish by its nose.
 const HANG_TURN := {"fish": 1.08}
-## How far (m) under the pip's feet the float sits where the level draws no water, and how much of it is under the water's face.
-const FLOAT_LOW := 0.2
+## How much (m) of the float is under the water's face.
 const FLOAT_SUNK := 0.02
 const HANG_SIZE := 1.35
 const HANG_YAW := 0.17

@@ -10,6 +10,7 @@ ability_back 1
 ability_back_items 1
 ability_back_report 2
 ability_back_screen 1
+ability_edges 2
 ability_every_level 3
 ability_lifesaver 1
 ability_record 2

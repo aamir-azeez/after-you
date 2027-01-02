@@ -43,6 +43,12 @@ const COURSES_UNDER := 0.35
 const BED_WIDE := 2.3
 const BED_ROWS := 40
 
+## The plan rectangle (m) the shelf and its falling water stand in, for path `rect`: no line goes in there (kit/open_edge.gd).
+static func stands(rect: Rect2) -> Rect2:
+	var along_x := rect.size.x >= rect.size.y
+	var front := LAND + FOAM
+	return rect.grow_individual(0.0 if along_x else SHELF, SHELF if along_x else 0.0, 0.0 if along_x else front, front if along_x else 0.0)
+
 ## The shelf (static) and the curtain (returned: shown while the path is shut)
 ## for path `rect` (m, plan) at `height` (m, in `parent`'s space: the deck's
 ## own, so the world's lift of the deck lifts it too), under `parent`. `pool` is

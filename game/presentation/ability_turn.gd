@@ -12,12 +12,15 @@ const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const FishingCast = preload("res://presentation/kit/fishing_cast.gd")
+const OpenEdge = preload("res://presentation/kit/open_edge.gd")
 const SquirtShot = preload("res://presentation/kit/squirt_shot.gd")
 const YoyoPull = preload("res://presentation/kit/yoyo_pull.gd")
 const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
 const YOYO_OUT := 1.0
 ## An item a yo-yo brought back was this far (m) off at least.
 const YOYO_FAR := 0.3
+## Where (m, up and ahead of the pip) an item that slipped from its hands comes back from.
+const YOYO_SLIP := Vector3(0.0, -0.45, 0.8)
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const PollenRise = preload("res://presentation/kit/pollen_rise.gd")
 const FishPay = preload("res://services/fish_pay.gd")
@@ -43,6 +46,8 @@ var _recorded_dozes: Dictionary = {}
 ## The Squirter's water in the air and the Fishing rod's line, "shot:<slot>" or "cast:<slot>" to its node (_place_ability_props),
 ## and the balloon an aim has ready, "ready:<slot>" (_ready_balloon).
 var _ability_props: Dictionary = {}
+## Slot to where its line in the water went in (_line_spot).
+var _lines: Dictionary = {}
 ## Slot to the way (its pip's own space) its item in use points, and to the ability it wears ({id, level}).
 var _toward: Dictionary = {}
 var _worn: Dictionary = {}
@@ -168,6 +173,7 @@ func refused() -> bool:
 	var why: StringName = host.sim.ability_refusal()
 	var words := PlayerCopy.ABILITY_WAITING if is_instance_valid(host.memory_wait) and host.memory_wait.waiting() else ""
 	var id := str(host.sim.ability_view().get(str(host.sim.get("active_slot")), {}).get("id", ""))
+	if why.is_empty() and id == AbilityCatalog.FISHING_ROD and _line_spot(host.world.actors[str(host.sim.get("active_slot"))]) == Vector3.INF: why = AbilityRules.NO_EDGE
 	match why if words.is_empty() else &"":
 		AbilityRules.RESTING: words = (PlayerCopy.ABILITY_RESTING if AbilityCatalog.cooldown_unit(id) == AbilityCatalog.UNIT_SECONDS else PlayerCopy.ABILITY_RESTING_TURNS) % _named(id)
 		AbilityRules.ARMED: words = PlayerCopy.ABILITY_ARMED
@@ -287,7 +293,7 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 			var slot := tag.get_slice(":", 1)
 			if actors.has(slot) and is_instance_valid(actors[slot]):
 				var pip := actors[slot] as Node3D
-				if tag.begins_with("yoyoed:"): _pull_back(slot, pip, reduced)
+				if tag.begins_with("yoyoed:"): _pull_back(slot, pip, str(state.players[slot].get("carrying", "")), reduced)
 				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
 
 	if host.sim.has_method("wears_abilities") and host.sim.wears_abilities() and host.world.has_method("item_node"):
@@ -298,8 +304,9 @@ func _world_spot(near: Node3D, at: Dictionary) -> Vector3:
 	var shown: PackedVector3Array = host.world.throw_path_points({"points": [at.merged({"holder": "", "spot": "", "surface_id": ""})]}).points
 	return (near.get_parent() as Node3D).to_local(shown[0])
 
-## The yo-yo of `slot` is out for a moment and the item that jumped on this tick comes back on its string.
-func _pull_back(slot: String, pip: Node3D, reduced: bool) -> void:
+## The yo-yo of `slot` is out for a moment and the item that jumped on this tick comes back on its string; one the pip has in
+## its hands again (`carrying`) had slipped down ahead of it.
+func _pull_back(slot: String, pip: Node3D, carrying: String, reduced: bool) -> void:
 	_yoyo_out[slot] = YOYO_OUT
 	if reduced or _item_places.is_empty(): return
 	var now: Dictionary = host.world.item_places()
@@ -309,10 +316,14 @@ func _pull_back(slot: String, pip: Node3D, reduced: bool) -> void:
 		if not now.has(id) or (now[id] as Vector3).distance_to(_item_places[id]) <= far: continue
 		far = (now[id] as Vector3).distance_to(_item_places[id])
 		found = id
-	if found.is_empty(): return
-	_use_tool(slot, pip, pip.global_basis.inverse() * ((_item_places[found] as Vector3) - pip.global_position))
+	var from: Vector3 = _item_places.get(found, Vector3.ZERO)
+	if found.is_empty():
+		if not _item_places.has(carrying): return
+		found = carrying
+		from = _item_places[carrying] + pip.global_basis * ((pip.get("facing") as Node3D).basis.z * YOYO_SLIP.z + Vector3.UP * YOYO_SLIP.y)
+	_use_tool(slot, pip, pip.global_basis.inverse() * (from - pip.global_position))
 	var seen: WeakRef = weakref(pip)
-	_ability_bursts.append(YoyoPull.start(host.world, found, _item_places[found], func() -> Vector3: return AbilityBack.tip(seen.get_ref(), _toward.get(slot, Vector3.BACK)) if seen.get_ref() != null else Vector3.ZERO))
+	_ability_bursts.append(YoyoPull.start(host.world, found, from, func() -> Vector3: return AbilityBack.tip(seen.get_ref(), _toward.get(slot, Vector3.BACK)) if seen.get_ref() != null else Vector3.ZERO))
 
 ## `slot`'s item is in use towards `toward` (its pip's own space; flat zero: as it last pointed).
 func _use_tool(slot: String, pip: Node3D, toward: Vector3) -> void:
@@ -337,13 +348,16 @@ func _place_ability_props(state: Dictionary, actors: Dictionary) -> void:
 			shot.show_at((pip.get_parent() as Node3D).to_local(_from_tip(over, AbilityBack.tip(pip, _toward[slot]), float(at.flown) / 1000.0)))
 		if view[slot].has("cast"):
 			var at: Dictionary = view[slot].cast
-			var spot := _world_spot(pip, {"x": at.x, "z": at.z, "height": 0})
-			var face: float = host.world.water_face(spot) if host.world.has_method("water_face") else NAN
-			spot.y = pip.position.y - FishingCast.FLOAT_LOW if is_nan(face) else face
-			# The pip turns to its line.
-			if pip.get("facing_target") is float: pip.set("facing_target", atan2(spot.x - pip.position.x, spot.z - pip.position.z))
+			# The line stays where it went in, and the pip turns to it.
+			if not is_instance_valid(_ability_props.get("cast:" + slot)): _lines[slot] = _line_spot(pip)
+			var spot: Vector3 = _lines[slot] if _lines[slot] != Vector3.INF else _world_spot(pip, {"x": at.x, "z": at.z, "height": int(pip.position.y * 100.0) - roundi(OpenEdge.LOW * 100.0)})
+			pip.set("facing_target", atan2(spot.x - pip.position.x, spot.z - pip.position.z))
 			(_prop("cast:" + slot, pip, now, func() -> Node3D: return FishingCast.new(AbilityCatalog.FISHING_ROD, level)) as FishingCast).show_at(spot, int(at.catch), int(at.left))
 	clear_props(now, ["shot", "cast"])
+
+## Where `pip`'s line would go in as the level is drawn (kit/open_edge.gd), Vector3.INF for nowhere.
+func _line_spot(pip: Node3D) -> Vector3:
+	return OpenEdge.line(host.world, pip.position, float(pip.get("facing_target")))
 
 ## The prop kept as `key` beside `pip`, made the first time, and noted in `now`.
 func _prop(key: String, pip: Node3D, now: Dictionary, make: Callable) -> Node3D:

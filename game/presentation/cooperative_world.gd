@@ -21,6 +21,9 @@ const FoldTable = preload("res://presentation/kit/pieces/fold_table.gd")
 const NewPieces = preload("res://presentation/kit/new_pieces.gd")
 const Drowning = preload("res://presentation/kit/drowning.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
+const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
+## The deck style that is a path behind a waterfall (kit/pieces/deck.gd).
+const FALLS_PATH := "falls_path"
 ## The opening glance at the goal (glance_at_goal): this long easing there and
 ## looking, then this long easing back to the spirit.
 const GLANCE_TO := 1.6
@@ -703,9 +706,19 @@ func _crossing_piece(definition: Dictionary, across_x: bool, low: float, high: f
 ## keeps the Lighthouse planks.
 func _finish_bridge(definition: Dictionary) -> void:
 	var deck: Node3D = _decks.get(definition.id)
-	if new_pieces == null or deck == null or new_pieces.deck_style(str(definition.id)) != "falls_path": return
+	if new_pieces == null or deck == null or new_pieces.deck_style(str(definition.id)) != FALLS_PATH: return
 	new_pieces.build_curtain(definition, deck)
 	await _build_step()
+
+## The path behind a waterfall brings its rock and its falling water (kit/pieces/falls_curtain.gd).
+func line_blocks() -> Dictionary:
+	var blocks := super.line_blocks()
+	if new_pieces == null: return blocks
+	for route: Dictionary in current_level.get("bridges", []):
+		if new_pieces.deck_style(str(route.id)) != FALLS_PATH: continue
+		var top := WalkReach.highest(route) / 100.0 + FallsCurtain.LIP_TOP
+		blocks.solids.append({"rect": FallsCurtain.stands(PropRules.rect(drawn_rect(route))), "low": -INF, "high": top})
+	return blocks
 
 func _lay_deck(definition: Dictionary, deck: Node3D, width: float, depth: float, across_x: bool, low: float, high: float) -> void:
 	if new_pieces != null and new_pieces.lays(definition): new_pieces.lay_deck(definition, deck, width, depth, across_x, low, high)
@@ -1249,11 +1262,6 @@ func throw_path_points(path: Dictionary) -> Dictionary:
 	var feet: Dictionary = path.get("feet", {"x": 0, "z": 0, "height": 0})
 	var stands := terrain.global_transform * (Vector3(float(feet.x), float(feet.height), float(feet.z)) / 100.0)
 	return {"points": points, "feet": stands, "touch": mini(touch, points.size() - 1), "lost": bool(path.get("lost", false))}
-
-## The height (terrain m) of the drawn water's face over terrain point `at`, NAN where this
-## world draws none (a water world tells, water_world.gd).
-func water_face(_at: Vector3) -> float:
-	return NAN
 
 ## Where a thing in the air is drawn (terrain m); a world with items draws its resting ones too (journey_world.gd).
 func _item_point(state: Dictionary) -> Vector3:
