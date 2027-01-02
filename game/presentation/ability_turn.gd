@@ -216,7 +216,7 @@ func _way_of(pip: Node3D, way: Vector2) -> Vector3:
 ## The rules' water leaves from over the pip's head; it is drawn leaving from `tip`, the item's own end, and lands where the
 ## rules have it: `at` after `share` (0 to 1) of its flight (both global).
 static func _from_tip(at: Vector3, tip: Vector3, share: float) -> Vector3:
-	return at.lerp(tip, (1.0 - share) * (1.0 - share))
+	return at.lerp(tip, 1.0 - share)
 
 ## An aimed throw a tick did not take (the pip dozes or the friend's turn runs fast): it
 ## never fires later from somewhere else. Sleep's and Swap's presses ([]) keep.

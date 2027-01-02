@@ -19,8 +19,6 @@ const DRIP_SIZE := 0.03
 const JET_PIECES := 16
 const JET_THIN := 0.035
 const JET_WIDE := 0.085
-## How far along (m) the jet runs before it is on the way the water flew: it leaves the nozzle and bends into it.
-const JET_JOIN := 1.2
 
 var _jet := false
 var _balloon: MeshInstance3D
@@ -64,15 +62,14 @@ func show_at(spot: Vector3) -> void:
 func tie(nozzle: Vector3) -> void:
 	if not _jet: return
 	if _way.is_empty(): return
-	var off := to_local(nozzle) + position - _way[0]
-	var flown := 0.0
+	var from := to_local(nozzle) + position
+	var flown := from.distance_to(_way[0])
 	for index in range(1, _way.size()): flown += _way[index].distance_to(_way[index - 1])
-	var join := clampf(flown, 0.01, JET_JOIN)
 	var last := Vector3.ZERO
 	for index in range(_bits.size()):
 		var share := float(index + 1) / float(_bits.size())
-		var at: Variant = _behind(flown * share) if index < _bits.size() - 1 else _way[0]
-		var next := (at as Vector3 if at is Vector3 else _way[0]) - position + off * pow(maxf(0.0, 1.0 - flown * (1.0 - share) / join), 2.0)
+		var at: Variant = _behind(flown * share)
+		var next := (at as Vector3 if at is Vector3 else from.lerp(_way[0], minf(1.0, flown * (1.0 - share) / maxf(from.distance_to(_way[0]), 0.0001)))) - position
 		_bits[index].visible = flown > 0.05
 		var wide := lerpf(JET_WIDE, JET_THIN, share)
 		Primitives.stretch(_bits[index], last, next)
