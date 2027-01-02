@@ -77,8 +77,7 @@ const GLOWS := ["light_pool"]
 const FLIES := ["butterfly"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
 ## wall, the wheel turning in the mill's race, a jetty over the water): they stand where they are put.
-const SEA := "sea"
-const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "stream", SEA, "stamp_print", "land"]
+const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "stream", "sea", "stamp_print", "land"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1, "far_hill": 0.4}
@@ -154,7 +153,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"post": radius = 0.07 * s; height = float(spec.get("height", 100)) / 100.0
 		"rug", "path": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.018
 		"land": return Land.extent(spec)
-		SEA: half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.01
+		"sea": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.01
 		"stamp_print": half = Vector2.ONE * float(spec.get("width", 20)) / 200.0; height = 0.002
 		"planter": half = Vector2(float(spec.get("width", 120)), float(spec.get("depth", 40))) / 200.0 + Vector2(0, 0.065 * s); height = 0.45 * s
 		"basket": radius = 0.16 * s; height = 0.34 * s
@@ -391,7 +390,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"story_bit": _story_bit(root, spec, s)
 		"stream": LazyScripts.fetch("res://presentation/kit/story_stream.gd").build(root, spec)
 		"raft": _raft(root, s, spec.get("tied", []))
-		SEA: _sea(root, spec)
+		"sea": _sea(root, spec)
 		"land": Land.build(root, spec)
 		"stamp_print": _stamp_print(root, str(spec.get("stamp", "")), float(spec.get("width", 20)) / 100.0)
 		"washing_line": _washing_line(root, s)

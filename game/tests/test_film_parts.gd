@@ -4,6 +4,7 @@ extends SceneTree
 ## character to a pip; the hurrah the same on a scene's clock and in play, clear over every hat; a talk the scene
 ## waits for, with a stand-in for the talk player; a film played
 ## over a talk or as a level opens, that leaves all as it was; and the goal's sign put away until the last of them is over.
+const Badges = preload("res://presentation/kit/badges.gd")
 const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
@@ -506,6 +507,10 @@ func _in_play() -> void:
 		pip.play_hurrah(false, thing)
 		for frame: int in range(roundi(0.3 / step)): pip.advance_motion(Vector3.ZERO, step, false)
 		_check(thing.get_parent() == pip and thing.position.y > 1.0, "A catch goes up over its head")
+		var tag: Label3D = Badges.make(pip)
+		tag._process(0.1)
+		_check(tag.position.y > pip.held_up_top(), "Its name stands clear of the catch")
+		tag.free()
 		pip.reset_motion()
 		_check(not pip.hurrahing() and thing.is_queued_for_deletion(), "And is put away with it")
 		pip.free()

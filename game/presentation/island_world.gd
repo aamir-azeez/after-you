@@ -1500,7 +1500,7 @@ func _open_water() -> Array:
 	if _seas_of != stage:
 		_seas_of = stage
 		var heights := PropRules.heights(current_level)
-		_seas = DressingCatalog.stage_props(dressing, _dressing_stage_id()).filter(func(spec: Dictionary) -> bool: return str(spec.get("kind", "")) == Props.SEA).map(func(spec: Dictionary) -> Dictionary:
+		_seas = DressingCatalog.stage_props(dressing, _dressing_stage_id()).filter(func(spec: Dictionary) -> bool: return str(spec.get("kind", "")) == "sea").map(func(spec: Dictionary) -> Dictionary:
 			return {"rect": Props.extent(spec).rect, "face": float(heights.get(str(spec.get("surface", "")), 0.0)) + float(spec.get("y", 0)) / 100.0})
 	return _seas
 

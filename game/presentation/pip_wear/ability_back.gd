@@ -76,7 +76,7 @@ const OUT: Array[String] = ["line", FLOAT]
 const HOLDS := {
 	# Square to the throw, the band on the pip's side.
 	"squirter:2": {"along": Vector3.BACK, "top": Vector3(-0.5, 0.87, 0.0), "end": Vector3(-0.5, 0.87, 0.0), "deep": 0.05},
-	"squirter:3": {"along": Vector3(-0.99, 0.14, 0.0)},
+	"squirter:3": {"along": Vector3(-0.99, 0.14, 0.0), "rise": 40.0},
 	# The bend it has round the back points up, so the tip nods to the water.
 	"fishingrod": {"along": Vector3(-0.59, 0.81, 0.0), "top": Vector3.FORWARD, "rise": 48.0},
 }

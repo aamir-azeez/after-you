@@ -14,6 +14,11 @@ const EASE := 14.0
 ## How fast (a second) it goes away under a friend standing on the pip.
 const AWAY := 8.0
 
+## How far (m) it stays over what a pip holds up in a hurrah.
+const OVER_HELD := 0.06
+
+## How far (m) it has risen over that now; it rises with the thing and eases back down.
+var _held := 0.0
 ## The badges this one is standing over while the two are near (instance ids).
 var _over := {}
 ## Its anchor's height as made, over the spirit's feet.
@@ -30,8 +35,10 @@ func _process(delta: float) -> void:
 	# Over something held bigger than usual (spirit_visual.gd hold_overhead), the tag stands clear of it.
 	var spirit := get_parent() as Spirit
 	var big := spirit != null and spirit.carrying_seed
+	var top := spirit.held_up_top() if spirit != null else 0.0
+	_held = maxf(_held * exp(-EASE * delta), top + OVER_HELD - _anchor if top > 0.0 else 0.0)
 	# A pip in the air has it over its head, not where it took off; one with its friend on its head shows none.
-	position.y = _anchor + (spirit.hop_lift if spirit != null and spirit.hop_true else 0.0) + (maxf(0.0, spirit.carried_radius - Spirit.CARRY_RADIUS_MOST) * 2.5 if big else 0.0)
+	position.y = _anchor + _held + (spirit.hop_lift if spirit != null and spirit.hop_true else 0.0) + (maxf(0.0, spirit.carried_radius - Spirit.CARRY_RADIUS_MOST) * 2.5 if big else 0.0)
 	_put_away(spirit != null and spirit.topped, delta)
 	var target := _lift()
 	# Rising is immediate, so a frame drawn the moment two pips meet (a turn

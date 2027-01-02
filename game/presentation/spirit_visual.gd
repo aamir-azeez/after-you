@@ -1410,6 +1410,11 @@ func _hold_hurrah_thing() -> void:
 func _hurrah_height(half: float) -> float:
 	return carry_height(0.0)+_seed_lift+HURRAH_GAP+half
 
+## The top (m) of what it holds up in a hurrah, over its feet; 0 with nothing held up.
+func held_up_top() -> float:
+	if not is_instance_valid(_hurrah_thing) or not _hurrah_thing.visible: return 0.0
+	return (_hurrah_thing.transform*_hurrah_box).end.y
+
 func hurrahing() -> bool:
 	return _hurrah_age>=0.0
 

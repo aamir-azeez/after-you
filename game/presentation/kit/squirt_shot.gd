@@ -16,9 +16,11 @@ const DRIPS := 5
 const DRIP_GAP := 0.13
 const DRIP_SIZE := 0.03
 ## The jet: how many straight pieces it bends in, and how thick it is at the nozzle and where the water is (m).
-const JET_PIECES := 10
+const JET_PIECES := 16
 const JET_THIN := 0.035
 const JET_WIDE := 0.085
+## How far along (m) the jet runs before it is on the way the water flew: it leaves the nozzle and bends into it.
+const JET_JOIN := 1.2
 
 var _jet := false
 var _balloon: MeshInstance3D
@@ -61,14 +63,16 @@ func show_at(spot: Vector3) -> void:
 ## Draws the jet from the gun's `nozzle` (global) along the way the water flew.
 func tie(nozzle: Vector3) -> void:
 	if not _jet: return
-	var from := to_local(nozzle)
+	if _way.is_empty(): return
+	var off := to_local(nozzle) + position - _way[0]
 	var flown := 0.0
 	for index in range(1, _way.size()): flown += _way[index].distance_to(_way[index - 1])
+	var join := clampf(flown, 0.01, JET_JOIN)
 	var last := Vector3.ZERO
 	for index in range(_bits.size()):
 		var share := float(index + 1) / float(_bits.size())
-		var at: Variant = _behind(flown * share) if index < _bits.size() - 1 else null
-		var next := (at as Vector3) - position if at is Vector3 else from
+		var at: Variant = _behind(flown * share) if index < _bits.size() - 1 else _way[0]
+		var next := (at as Vector3 if at is Vector3 else _way[0]) - position + off * pow(maxf(0.0, 1.0 - flown * (1.0 - share) / join), 2.0)
 		_bits[index].visible = flown > 0.05
 		var wide := lerpf(JET_WIDE, JET_THIN, share)
 		Primitives.stretch(_bits[index], last, next)
