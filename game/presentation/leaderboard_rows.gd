@@ -127,9 +127,11 @@ static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[C
 
 ## The pinned "Your best": the place when ranked (0: none), the pair, the time and Watch.
 ## `run_looks`: the ranked row's two looks, which draw the pair as that row does;
-## without them the pip at `seat` is this player's own and `partner_look` dresses the other.
+## without them the pip at `seat` is this player's own and `partner_look` dresses the other. A run
+## kept before seats (-1) draws as the host's.
 ## `pending`: the run waits for its check, so its place has the clock.
 static func own(ticks: int, rank: int, title: String, compact: bool, watch: Callable = Callable(), partner_look: Dictionary = {}, run_looks: Array = [], pending: bool = false, seat: int = 0) -> Control:
+	seat = maxi(seat, 0)
 	var box := _row(ROW_FILL, UiTokens.SOFT, 50.0)
 	box.name = "LeaderboardOwnRow"
 	var line: HBoxContainer = box.get_child(0)
