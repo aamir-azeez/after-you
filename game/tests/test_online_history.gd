@@ -25,6 +25,10 @@ func _kept(device: Node, room: String) -> Dictionary:
 	var key: String = str(device.api.base_url).sha256_text()
 	return Store.new().index(key, device.player_id, room)
 
+func _until(holds: Callable) -> void:
+	var deadline := Time.get_ticks_msec() + Harness.SETTLE_MS
+	while not holds.call() and Time.get_ticks_msec() < deadline: await h.frames(1)
+
 ## From the hub's Completed tab, Watch replay on the room (which saves its attempts first).
 func _watch(device: Node, room: String) -> void:
 	await h.to_hub(device)
