@@ -81,6 +81,7 @@ static func remember(state: Dictionary, chapter_key: String = "") -> Dictionary:
 	_track(seen, state)
 	if not chapter_key.is_empty():
 		seen["ramps"] = _ramp_poses(chapter_key, state)
+		_shared_pieces(chapter_key, state)
 		_stepped_on(_goal(chapter_key, seen, state), seen, state)
 	return seen
 
@@ -106,7 +107,7 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 	var goal := _goal(chapter_key, seen, state)
 	var stepped := _stepped_on(goal, seen, state)
 	var rang := _rang(goal, seen, state)
-	var ghost_drop := _ghost_dropped(seen, state) if cooperative else false
+	var ghost_drop := _ghost_dropped(chapter_key, seen, state) if cooperative else false
 	var ramps := _ramp_changes(chapter_key, seen, state)
 	var events: Array = state.get("events", [])
 	# Pushes into a barrier and controls a pip may not work, as the screen's
@@ -186,8 +187,13 @@ static func cues(chapter_key: String, state: Dictionary, seen: Dictionary = {}) 
 		var released := not bool(state.levers[id])
 		_add(out, SoundCues.look_cue(PieceStyles.style("lever", id, chapter, dressing), "lever_pulled", released), "lever:%s|lever:%s" % [id, id])
 	var water_moved := false
+	var joined: Dictionary = NO_TABLE if controls.is_empty() else _shared_pieces(chapter_key, state).joined
+	var set_off := {}
 	for id: String in controls:
-		_add(out, SoundCues.look_cue(PieceStyles.style("selector", id, chapter, dressing), "switch_set"), "selector:%s|selector:%s" % [id, id])
+		# Joined controls (a cart's pulls) all change with the one that was worked: one sound, named by what they share.
+		var name := str(joined.get(id, id))
+		if not set_off.has(name): _add(out, SoundCues.look_cue(PieceStyles.style("selector", id, chapter, dressing), "switch_set"), "selector:%s|selector:%s" % [name, name])
+		set_off[name] = true
 		var levels: Array = chapter.get("water_levels", NO_TABLE).get(id, NONE)
 		if not levels.is_empty():
 			var rising := levels.find(str(state.controls[id])) > levels.find(str(seen.previous_controls.get(id, "")))
@@ -334,12 +340,12 @@ static func _track(seen: Dictionary, state: Dictionary) -> void:
 	seen["goal_lit"] = bool(state.get("objective_done", false))
 	for field: String in ["levers", "controls", "mirrors", "selectors", "props", "bridges", "hold_pads"]:
 		if state.get(field) is Dictionary: _track_field(seen, field, state[field])
-	var heights := {}
+	var stood := {}
 	var players: Variant = state.get("players")
 	if players is Dictionary:
 		for slot: Variant in players:
-			if _ghost(players[slot]): heights[slot] = int(players[slot].get("height", 0))
-	seen["ghost_heights"] = heights
+			if _ghost(players[slot]): stood[slot] = [int(players[slot].get("height", 0)), str(players[slot].get("surface_id", ""))]
+	seen["ghost_stood"] = stood
 
 static func _track_field(seen: Dictionary, field: String, now: Dictionary) -> void:
 	if field == "props":
@@ -442,20 +448,41 @@ static func _ramp_poses(chapter_key: String, state: Dictionary) -> Dictionary:
 		else: RampRules.learn(chapter_key, Registry.definition(chapter_key), LazyScripts.fetch(path).DATA)
 	return RampRules.poses(chapter_key, state)
 
+## Chapter -> stage -> {"joined": {control: what it shares with the others that change with it}, "decks": {stop: its platform}}.
+static var _shared: Dictionary = {}
+
+## What the pieces of the snapshot's stage share, read from the definition once per chapter.
+static func _shared_pieces(chapter_key: String, state: Dictionary) -> Dictionary:
+	if not _shared.has(chapter_key):
+		var stages := {}
+		for stage: Dictionary in Registry.definition(chapter_key).get("stages", []):
+			var found := {"joined": {}, "decks": {}}
+			for control: Dictionary in stage.get("controls", []):
+				if control.has("joined"): found.joined[str(control.id)] = str(control.joined)
+			for platform: Dictionary in stage.get("platforms", []):
+				for stop: Variant in platform.stops: found.decks[str(stop)] = str(platform.id)
+			stages[str(stage.id)] = found
+		_shared[chapter_key] = stages
+	return _shared[chapter_key].get(str(state.get("stage_id", "")), {"joined": NO_TABLE, "decks": NO_TABLE})
+
 ## The memory spirit fell further since the last tick than any walk can
-## (DROP_FALL_CM): the drop its engine plays only for the live spirit.
-static func _ghost_dropped(seen: Dictionary, state: Dictionary) -> bool:
+## (DROP_FALL_CM): the drop its engine plays only for the live spirit. Going
+## down with a platform is a ride, no drop.
+static func _ghost_dropped(chapter_key: String, seen: Dictionary, state: Dictionary) -> bool:
 	var players: Variant = state.get("players")
 	if not players is Dictionary: return false
-	if not seen.has("ghost_heights"): seen["ghost_heights"] = {}
-	var before: Dictionary = seen.ghost_heights
+	if not seen.has("ghost_stood"): seen["ghost_stood"] = {}
+	var before: Dictionary = seen.ghost_stood
 	var dropped := false
 	for slot: Variant in players:
 		var player: Variant = players[slot]
 		if not _ghost(player): continue
 		var height := int(player.get("height", 0))
-		if before.has(slot) and int(before[slot]) > height + DROP_FALL_CM: dropped = true
-		before[slot] = height
+		var floor_id := str(player.get("surface_id", ""))
+		if before.has(slot) and int(before[slot][0]) > height + DROP_FALL_CM:
+			var decks: Dictionary = _shared_pieces(chapter_key, state).decks
+			dropped = dropped or not decks.has(floor_id) or decks[floor_id] != decks.get(before[slot][1])
+		before[slot] = [height, floor_id]
 	return dropped
 
 static func _ghost(player: Variant) -> bool:
