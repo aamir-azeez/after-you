@@ -11,6 +11,7 @@ extends RefCounted
 ##   for the next card and comes back when nothing else wants the spot.
 ## - A panel that reaches up to the spot (a level's ready panel) is named with keep_clear: a
 ##   card that would cover it sits under it instead, while there is room there.
+## - A page with no room under the spot (the stamp book) is named with quiet_while: the download bar waits while it shows.
 ## The card is placed only when something that affects it changes: it takes the spot, its
 ## size changes, the screen or safe area does (SafeArea.watch), or Main says so (changed).
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -33,6 +34,7 @@ const URGENT := 0
 const NORMAL := 1
 const YIELDS := 2
 const KEEP_CLEAR := &"toast_keep_clear"
+const QUIET := &"toast_quiet_while"
 const WATCHED := &"toast_spot_watched"
 
 ## This script. Signals and deferred calls take Callables of its static functions (hook),
@@ -114,7 +116,7 @@ static func ask(ticket: Dictionary) -> void:
 			_insert(screen, ticket)
 			_wait(screen, SLIDE_SEC + 0.05)
 		return
-	if ticket.rank == URGENT or (screen.queue.is_empty() and screen.pause <= 0.0): _grant(screen, ticket)
+	if ticket.rank == URGENT or (screen.queue.all(_hushed) and screen.pause <= 0.0 and not _hushed(ticket)): _grant(screen, ticket)
 	else: _insert(screen, ticket)
 
 ## An older answer a newer one takes the place of.
@@ -199,7 +201,7 @@ static func tick(delta: float) -> void:
 			waits = true
 			continue
 		_prune(screen)
-		if screen.now.is_empty() and not screen.queue.is_empty(): _grant(screen, screen.queue.pop_front())
+		if screen.now.is_empty() and not screen.queue.is_empty() and not _hushed(screen.queue[0]): _grant(screen, screen.queue.pop_front())
 	var tree := Engine.get_main_loop() as SceneTree
 	if not waits and tree.process_frame.is_connected(hook(&"_on_frame")): tree.process_frame.disconnect(hook(&"_on_frame"))
 
@@ -251,6 +253,27 @@ static func _prune(screen: Dictionary) -> void:
 static func keep_clear(control: Control) -> void:
 	control.add_to_group(KEEP_CLEAR)
 	for moved: Signal in [control.item_rect_changed, control.visibility_changed, control.tree_exited]: moved.connect(hook(&"changed"))
+
+## The download bar waits while `control` shows, and comes back once it has gone.
+static func quiet_while(control: Control) -> void:
+	control.add_to_group(QUIET)
+	for moved: Signal in [control.tree_entered, control.visibility_changed, control.tree_exited]: moved.connect(hook(&"_hush"), CONNECT_DEFERRED)
+
+## Whether `ticket` is a download bar on a screen with a quiet page up.
+static func _hushed(ticket: Dictionary) -> bool:
+	if ticket.rank != YIELDS or not ticket.card.is_inside_tree(): return false
+	return ticket.card.get_tree().get_nodes_in_group(QUIET).any(func(page: Control) -> bool: return page.is_visible_in_tree() and page.get_viewport() == ticket.card.get_viewport())
+
+## A quiet page came or went: the bar steps aside for it, or has its turn again.
+static func _hush() -> void:
+	for screen: Dictionary in _screens.values():
+		_prune(screen)
+		var now: Dictionary = screen.now
+		if now.is_empty():
+			if not screen.queue.is_empty() and screen.pause <= 0.0: _wait(screen, PAUSE_SEC)
+		elif _hushed(now):
+			screen.now = {}
+			if now.hide.call(false): _insert(screen, now, true)
 
 ## Something a card's place depends on changed: it is placed once, at the end of the frame.
 static func changed() -> void:

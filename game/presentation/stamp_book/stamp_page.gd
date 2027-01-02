@@ -13,6 +13,7 @@ const StampArt = preload("res://presentation/letter/stamp_art.gd")
 const Look = preload("res://presentation/stamp_book/stamp_look.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 
 const BOOK := Vector2(764, 312)
 const PAGE_WIDE := 360.0
@@ -53,6 +54,7 @@ func _init(title_font: Font, levels: Array, back: Callable, soundscape: Node = n
 	_title_font = title_font
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	SafeArea.backdrop(self).draw.connect(_stars)
+	ToastSpot.quiet_while(self)
 	var margin := PageMargin.new(22, 16)
 	_sheet = margin
 	add_child(margin)

@@ -8,6 +8,7 @@ const Copy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ToastSpot = preload("res://presentation/toast_spot.gd")
 const DownloadToast = preload("res://presentation/download_toast.gd")
+const StampPage = preload("res://presentation/stamp_book/stamp_page.gd")
 ## A synthetic friend who sends this player a request.
 const ASKER := "QQQQQQQQQQQQQQQQQQQQQQ"
 var reduced := false
@@ -561,6 +562,26 @@ func _turns() -> void:
 		if not bar.card.is_visible_in_tree(): break
 		await process_frame
 	_check(not bar.card.is_visible_in_tree() and bar.offset.y < 0.0, "The bar slides up and out")
+	# The stamp book has its stamps right under the spot: the bar waits while it is open, a line still shows, and the
+	# bar comes back once the book has closed.
+	toast.dismiss()
+	_pause_out()
+	_check(bar.on_spot(), "The bar is back on its spot")
+	var book := StampPage.new(null, [], Callable())
+	root.add_child(book)
+	for _i in 3: await process_frame
+	_check(not bar.on_spot() and bar.showing(), "With the stamp book open the bar steps aside")
+	_pause_out()
+	_check(not bar.on_spot(), "and stays away")
+	toast.post("Saved")
+	_check(toast.showing(), "A line still shows over the book")
+	toast.dismiss()
+	_pause_out()
+	_check(not bar.on_spot(), "and brings no bar back after it")
+	book.queue_free()
+	for _i in 3: await process_frame
+	_pause_out()
+	_check(bar.on_spot(), "The bar is back once the book has closed")
 	bar.close()
 	bar.queue_free()
 	toast.queue_free()
