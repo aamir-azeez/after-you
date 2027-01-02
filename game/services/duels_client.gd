@@ -64,10 +64,15 @@ const OUTCOMES := ["won", "lost", "draw", "none"]
 ## The duel limit when no lobby was read yet: the server's own (backend duels/rules.ts
 ## MAX_DUELS_PER_PAIR), one for every kind, which every lobby read reports.
 const DUEL_LIMIT := 30
+## The other pair's run reaches the server from the phone that finished it, a few seconds after the duel is decided:
+## until then the server answers "their_run_unavailable", and it is asked again after each of these waits (seconds).
+const THEIR_RUN_WAITS := [1.0, 2.0, 3.0]
 
 var _api: Node
 var _owner: String
 var _path := SAVE_PATH
+## How a wait passes; tests put their own here.
+var pause := func(seconds: float) -> void: await (Engine.get_main_loop() as SceneTree).create_timer(seconds).timeout
 var _lobby: Dictionary = {}
 var _lobby_sent_ms := -1
 var _ghosts: Dictionary = {}
@@ -207,13 +212,19 @@ func give_up(board: String, duel_id: String) -> Dictionary:
 ## {ok, parts} for the other pair's run in friend duel `view`, in chapter `chapter_key`,
 ## or {ok: false, code}. The phone's own copy plays first; otherwise the server's
 ## is fetched, kept here, and only then acknowledged, so the server lets its copy
-## go only once this phone has one (services/duel_their_run.gd).
-func their_run(view: Dictionary, chapter_key: String) -> Dictionary:
+## go only once this phone has one (services/duel_their_run.gd). `wanted`: false once nobody waits for it any more.
+func their_run(view: Dictionary, chapter_key: String, wanted: Callable = Callable()) -> Dictionary:
 	var duel_id := str(view.get("duel_id", ""))
 	var board := str(view.get("board", ""))
 	var kept := TheirRun.kept_run(_owner, duel_id)
 	if kept.is_empty():
-		var response: Dictionary = await _api.request_json(HTTPClient.METHOD_GET, "%s/%s/%s/their-run" % [PREFIX, board, duel_id])
+		var path := "%s/%s/%s/their-run" % [PREFIX, board, duel_id]
+		var response: Dictionary = await _api.request_json(HTTPClient.METHOD_GET, path)
+		for seconds: float in THEIR_RUN_WAITS:
+			if response.get("ok", false) or response.get("code") != "their_run_unavailable": break
+			await pause.call(seconds)
+			if wanted.is_valid() and not wanted.call(): break
+			response = await _api.request_json(HTTPClient.METHOD_GET, path)
 		if not response.get("ok", false): return {"ok": false, "code": str(response.get("code", ""))}
 		kept = TheirRun.valid(response.get("data"), duel_id, board)
 		if kept.is_empty(): return {"ok": false, "code": "invalid_replay"}

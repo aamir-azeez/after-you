@@ -279,6 +279,10 @@ func _pages_case() -> void:
 	check(asked == [0,100,100,200],"pages are asked for at the offsets the server sent: %s" % [asked])
 	# A refresh keeps the older rooms already loaded and merges by room id.
 	check(await client.refresh() and client.view().rooms.size() == 250 and not client.has_older() and asked[-1] == 0,"a refresh keeps loaded older rooms without duplicates and does not ask for them again")
+	# The room limit: only rooms in play on the page just read count, so an old older page never makes the list full.
+	check(client.full(),"twenty rooms in play or more are the limit")
+	for index in range(19,100): rooms[index] = server_room("r%021d" % index,2,"completed")
+	check(await client.refresh() and not client.full(),"nineteen in play and older rooms still listed are not")
 	check(client.confirmed({"api_version":2,"room_id":"r%021d" % 0}) and not client.confirmed({"api_version":2,"room_id":"r%021d" % 200}),"a room read only from an older page is not confirmed by a first page read")
 	api.queue_free()
 

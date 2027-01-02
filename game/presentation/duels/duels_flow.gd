@@ -728,6 +728,7 @@ func _queue_go(keys: Array, changing: Dictionary) -> void:
 	var control: Control = _queue_picker.multi.queue_button
 	if changing.is_empty() and energy().blocks(screen, control): return
 	screen.tap(control, func() -> void:
+		if changing.is_empty() and await _rooms_full(): return
 		var answer: Dictionary
 		if changing.is_empty(): answer = await queue().join("duel", keys)
 		else: answer = await queue().replace("duel", str(changing.entry_id), keys)
@@ -752,6 +753,17 @@ func _queue_leave(entry: Dictionary, control: Control) -> void:
 			if str(answer.get("code", "")) == "queue_matching": _read_queue()
 		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND))
 
+## Whether this player has as many rooms in play as one may, so a duel started now could never open its room: said
+## with the room limit's own line, before anything is sent or spent. What the phone last heard is checked with a fresh
+## read, since a room may have closed since; a read that fails lets the tap through, and the server decides.
+func _rooms_full() -> bool:
+	var hub: Variant = host.get("room_hub_flow")
+	if hub == null: return false
+	var rooms: RefCounted = hub.rooms_client()
+	if not rooms.full() or not await rooms.refresh() or not rooms.full(): return false
+	if is_open(): host._toast(PlayerCopy.ROOM_LIMIT_REACHED)
+	return true
+
 func _open_challenge() -> void:
 	if not is_open(): return
 	var page = LazyScripts.fetch(CHALLENGE_PAGE_PATH).new()
@@ -760,7 +772,7 @@ func _open_challenge() -> void:
 	var partner: Variant = client().last_lobby().get("party", {}).get("partner")
 	page.send_requested.connect(func(friend: String, chapter: String, control: Control) -> void:
 		if _offline() or energy().blocks(page, control): return
-		page.tap(control, func() -> void: await _challenge(page, friend, chapter, control)))
+		page.tap(control, func() -> void: if not await _rooms_full(): await _challenge(page, friend, chapter, control)))
 	screen.open_overlay(page)
 	var friends := await _friends(partner)
 	if not is_instance_valid(page): return
@@ -828,7 +840,7 @@ func _open_ghosts() -> void:
 	page.energy_cost = energy().shown()
 	page.race_requested.connect(func(chapter: String, source: String, entry_id: Variant, control: Control) -> void:
 		if _offline() or energy().blocks(page, control): return
-		page.tap(control, func() -> void: await _race(page, chapter, source, entry_id, null, control)))
+		page.tap(control, func() -> void: if not await _rooms_full(): await _race(page, chapter, source, entry_id, null, control)))
 	page.picker_requested.connect(func(chapter: String, control: Control) -> void: _open_picker(page, chapter, control))
 	screen.open_overlay(page)
 	var answer: Dictionary = await client().ghosts()
@@ -856,7 +868,7 @@ func _open_picker(page: CanvasLayer, chapter: String, opener: Control) -> void:
 func _picker_race(source: String, entry_id: Variant, control: Control, page: CanvasLayer, chapter: String, picker: Variant) -> void:
 	if _offline() or energy().blocks(page, control): return
 	page.tap(control, func() -> void:
-		if is_instance_valid(picker): await _race(page, chapter, source, entry_id, picker, control))
+		if not await _rooms_full() and is_instance_valid(picker): await _race(page, chapter, source, entry_id, picker, control))
 
 ## Reads the chapter's board (`fresh`: past the phone's minute) and redraws the
 ## picker; `full`: the server just said the pair has its limit of duels going.
@@ -922,6 +934,7 @@ func _on_duel_action(view: Dictionary, action: String, control: Control) -> void
 				return
 			if _offline() or (action == "accept" and energy().blocks(screen, control)): return
 			screen.tap(control, func() -> void:
+				if action == "accept" and await _rooms_full(): return
 				var answer: Dictionary = await client().act(view.board, view.duel_id, action)
 				var keep_note := func(words: String) -> void: if is_open(): screen.note(str(view.duel_id), words)
 				if not answer.get("ok", false) and not (action == "accept" and energy().refused(screen, answer, control, _partner_label(), keep_note)): _toast_failure(answer)
@@ -1154,7 +1167,8 @@ func _watch_theirs(page: Node, view: Dictionary) -> void:
 	_their_loading = true
 	host._toast(PlayerCopy.DUEL_THEIRS_LOADING)
 	var chapter := _chapter_key(view)
-	var answer: Dictionary = await client().their_run(view, chapter)
+	var wanted := func() -> bool: return is_open() and is_instance_valid(page) and not host.application_backgrounded
+	var answer: Dictionary = await client().their_run(view, chapter, wanted)
 	_their_loading = false
 	if not is_open() or not is_instance_valid(page) or host.application_backgrounded or is_instance_valid(host.shared_replay_child): return
 	if not answer.get("ok", false):

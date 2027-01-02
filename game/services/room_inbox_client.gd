@@ -22,6 +22,9 @@ const UNAVAILABLE_TITLE := "Unavailable room"
 const FORGOTTEN := 1 << 40
 ## Rooms one account can have listed once every page is loaded (backend MAX_INDEXED_ROOM_LINKS).
 const MAX_CACHED_ROOMS := 500
+## Rooms still in play one player may have (backend room-limit.ts MAX_ACTIVE_ROOM_LINKS), and what they read as.
+const MAX_ROOMS_IN_PLAY := 20
+const IN_PLAY := ["waiting_for_friend", "your_turn", "waiting_for_their_turn"]
 var busy := false
 var last_error := ""
 var _api: Node
@@ -229,6 +232,12 @@ func refresh() -> bool:
 	UnreadMarks.shared().touch()
 	settled.emit()
 	return true
+
+## Whether the rooms in play on the last page read (hidden ones too, never this phone's own history or an older page,
+## which may be out of date) already reach the room limit. The server may count more, never fewer.
+func full() -> bool:
+	return _bind() and _rooms.filter(func(room: Dictionary) -> bool:
+		return room.get("status") in IN_PLAY and not _older.has(room_key(int(room.api_version), str(room.room_id)))).size() >= MAX_ROOMS_IN_PLAY
 
 ## Whether an older page of rooms can be asked for.
 func has_older() -> bool:

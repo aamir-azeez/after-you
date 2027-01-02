@@ -179,7 +179,23 @@ class SlowFriends extends FakeFriends:
 		if view().is_empty(): await refresh(true)
 		return ""
 
+class FakeHub extends RefCounted:
+	var inbox: RefCounted
+	func rooms_client() -> RefCounted: return inbox
+
+## The room list as far as the room limit asks (services/room_inbox_client.gd full).
+class FakeInbox extends RefCounted:
+	var kept := false
+	var reads := true
+	var fresh := false
+	func full() -> bool: return kept
+	func refresh() -> bool:
+		await Engine.get_main_loop().process_frame
+		if reads: kept = fresh
+		return reads
+
 class FakeMain extends Node:
+	var room_hub_flow: RefCounted
 	var api: Node
 	var live_connection: Node
 	var config := {}
@@ -507,6 +523,7 @@ func _run() -> void:
 	main.friends = FakeFriends.new()
 	await _polling(main, api, flow)
 	await _giving_up(api, flow)
+	await _room_limit(main, api, flow)
 	await _already_open(main, api, flow)
 	await _hinted(main, api, flow)
 	await _picker(main, api, flow)
@@ -865,6 +882,43 @@ func _giving_up(api: FakeApi, flow: Node) -> void:
 ## A challenge the server refuses with duel_already_open: the running duel
 ## opens, one still waiting for an answer shows on the lobby with a line, and
 ## with none found only the line shows, never the generic failure.
+## At the room limit a challenge, an accept, a race and the queue say so before anything is sent, so no energy goes.
+func _room_limit(main: FakeMain, api: FakeApi, flow: Node) -> void:
+	var inbox := FakeInbox.new()
+	main.room_hub_flow = FakeHub.new()
+	main.room_hub_flow.inbox = inbox
+	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": []}}
+	flow.open()
+	flow.set_process(false)
+	await _frames(3)
+	flow._open_challenge()
+	await _frames(3)
+	var page: CanvasLayer = flow.screen.overlay()
+	var control := Button.new()
+	page.add_child(control)
+	# [what the phone kept, whether the fresh read came, what it says, whether the challenge goes out].
+	for case: Array in [[true, true, true, false], [true, true, false, true], [true, false, true, true], [false, true, true, true]]:
+		inbox.kept = case[0]
+		inbox.reads = case[1]
+		inbox.fresh = case[2]
+		main.toasts.clear()
+		api.requests.clear()
+		page.send_requested.emit(FINN, Registry.FIRST_STEPS, control)
+		await _frames(6)
+		var sent := api.requests.any(func(item: Array) -> bool: return item[1] == "/v1/duels/challenge")
+		_check(sent == case[3] and main.toasts.has(PlayerCopy.ROOM_LIMIT_REACHED) != case[3], "the room limit before a challenge, %s: sent %s, %s" % [case, sent, main.toasts])
+	inbox.kept = true
+	inbox.reads = true
+	inbox.fresh = true
+	api.requests.clear()
+	main.toasts.clear()
+	flow._on_duel_action(Client.valid_view(_view({}, "challenged")), "accept", control)
+	await _frames(6)
+	_check(not api.requests.any(func(item: Array) -> bool: return item[0] == "POST") and main.toasts == [PlayerCopy.ROOM_LIMIT_REACHED], "an accept is held too: %s" % [main.toasts])
+	main.room_hub_flow = null
+	flow.close()
+	await _frames(2)
+
 func _already_open(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	api.replies["POST /v1/duels/challenge"] = {"ok": false, "status": 409, "code": "duel_already_open"}
 	var lobby_with := func(duels: Array) -> Dictionary: return {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": duels}}

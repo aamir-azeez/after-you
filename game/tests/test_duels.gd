@@ -244,6 +244,26 @@ func _their_run() -> void:
 	for index: int in TheirRun.MAX_KEPT + 2:
 		TheirRun.keep(ME, "%032x" % index, TheirRun.valid(answer, DUEL, BOARD))
 	_check(DirAccess.get_files_at(root_dir).size() == TheirRun.MAX_KEPT, "at most MAX_KEPT runs are kept")
+	# Right after the finish the other phone may still be sending its run: one tap waits for it.
+	TheirRun.forget(ME, DUEL)
+	api.replies["GET " + path] = {"ok": false, "code": "their_run_unavailable"}
+	var waits: Array = []
+	client.pause = func(seconds: float) -> void:
+		waits.append(seconds)
+		if waits.size() == 2: api.replies["GET " + path] = {"ok": true, "data": answer}
+	_check((await client.their_run(over, chapter)).ok and waits == Client.THEIR_RUN_WAITS.slice(0, 2), "a run on its way is asked for again until it is there: %s" % [waits])
+	# Its acknowledgement lands first.
+	for _i in 3: await process_frame
+	TheirRun.forget(ME, DUEL)
+	waits.clear()
+	api.requests.clear()
+	api.replies["GET " + path] = {"ok": false, "code": "their_run_unavailable"}
+	client.pause = func(seconds: float) -> void: waits.append(seconds)
+	_check((await client.their_run(over, chapter)).code == "their_run_unavailable" and waits == Client.THEIR_RUN_WAITS, "but not for ever: %s" % [waits])
+	waits.clear()
+	api.requests.clear()
+	await client.their_run(over, chapter, func() -> bool: return false)
+	_check(waits.size() == 1 and api.requests.size() == 1, "and no longer than somebody waits for it")
 	# A kept copy that no longer decodes is dropped, so the next tap fetches it again.
 	TheirRun.keep(ME, DUEL, TheirRun.valid(answer.merged({"body": "AAAA"}, true), DUEL, BOARD))
 	api.replies["GET " + path] = {"ok": true, "data": answer}
