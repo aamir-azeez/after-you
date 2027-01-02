@@ -17,11 +17,12 @@ const FLAP_SECONDS := 0.9
 enum {REST, PECK, SHUFFLE, FLAP}
 ## What it can be given to do instead of its own beats ("doing"; a dressing row's "does", a scene's "act"): how fast its wings beat
 ## (times a second), how far they reach (times their folded length), its body's lean back and how far its head shakes; "sulk" sits on
-## the water with a frown.
+## the water with a frown, "sleep" on whatever it is put on, its head turned back on its shoulders.
 const DOINGS := {
 	"fly": {"beat": 4.0, "reach": 1.5, "lean": 0.12, "shake": 0.0},
 	"panic": {"beat": 8.0, "reach": 1.5, "lean": 0.42, "shake": 0.5},
 	"sulk": {},
+	"sleep": {},
 }
 ## Where the water stands on a gull that sits on it (its own height, m).
 const WATERLINE := 0.074
@@ -88,6 +89,7 @@ func act(index: int) -> Dictionary:
 
 func pose_at(time: float) -> void:
 	if doing == "sulk": _sulk(time)
+	elif doing == "sleep": _sleep(time)
 	elif DOINGS.has(doing): _fly(time, DOINGS[doing])
 	else: _stand(time)
 
@@ -102,6 +104,12 @@ func _fly(time: float, how: Dictionary) -> void:
 func _sulk(time: float) -> void:
 	var away := 0.55 * Motion.ease("inout", 0.5 + 1.4 * sin(time * 0.9 + float(seed_of % 7)))
 	_pose(Vector3(0, 0.007 * sin(time * 2.1), 0), Vector3(0.05 * sin(time * 1.7), 0, 0.06 * sin(time * 1.3)), Vector3(0.1, away, 0))
+	_open(0.0)
+
+## Down on its feet, its head round on its back, breathing slowly.
+func _sleep(time: float) -> void:
+	_pose(Vector3(0, -0.045 + 0.005 * sin(time * 1.5), 0), Vector3(0.016 * sin(time * 1.5), 0, 0), Vector3(0.12, 2.5, 0))
+	_head.position.y -= 0.03
 	_open(0.0)
 
 func _pose(off: Vector3, body: Vector3, head: Vector3) -> void:

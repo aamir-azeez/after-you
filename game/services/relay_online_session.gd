@@ -1445,6 +1445,8 @@ func _ready() -> bool:
 			last_error = PlayerCopy.RELAY_ONLINE_SESSION_89150FD11B4C
 			return false
 		var value: Variant = loaded.get("value", {}) if loaded.get("found", false) else {"schema_version": 1, "owner_player_id": _owner, "room_ids": [], "last_room": "", "pending": {}}
+		# A room this phone was still asking for when its level version left the game can't be made any more: the ask goes.
+		if value is Dictionary and value.get("pending") is Dictionary and Registry.retired_version(value.pending.get("body")): value.pending = {}
 		if not value is Dictionary or not _valid_index(value):
 			last_error = PlayerCopy.RELAY_ONLINE_SESSION_A9B9B58DCC87
 			return false

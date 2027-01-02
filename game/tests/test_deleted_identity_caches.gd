@@ -105,7 +105,7 @@ func _test_purge() -> void:
 		var path: String = cleanup.safety_directory.path_join(owner.sha256_text() + ".json")
 		if owner == OWNER: own.append(path)
 		else: others[path] = bytes(path)
-	var solo := directory.path_join("lighthouse-solo.json")
+	var solo := directory.path_join("paid-solo.json")
 	write(solo, {"private_solo_proof": "unchanged"})
 	others[solo] = bytes(solo)
 	# Ownership survives malformed primary through exact healthy backup.

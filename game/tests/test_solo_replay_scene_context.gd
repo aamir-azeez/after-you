@@ -9,7 +9,7 @@ const ChapterChain = preload("res://tests/chapter_chain.gd")
 var checks := 0
 var failures := 0
 var relay_context_path := "user://solo-replay-context-relay-%d.json" % Time.get_ticks_usec()
-var lighthouse_context_path := "user://solo-replay-context-lighthouse-%d.json" % Time.get_ticks_usec()
+var paid_context_path := "user://solo-replay-context-paid-%d.json" % Time.get_ticks_usec()
 var journal_path := "user://solo-replay-context-journal-%d.json" % Time.get_ticks_usec()
 
 func _initialize() -> void:
@@ -31,14 +31,14 @@ func _run() -> void:
 	_check(relay_result.get("context", {}).get("selected_stage_index") == 0 and relay_result.get("context", {}).get("accepted_pairs", []).size() == 1, "Relay playback retains the accepted prefix and selected stage")
 	_check(FileAccess.get_file_as_bytes(journal_path) == journal_before, "Consuming the relay replay context leaves the gameplay journal unchanged")
 
-	var lighthouse_chain := ChapterChain.read(RelayRegistry.LIGHTHOUSE)
-	var lighthouse_pairs: Array = lighthouse_chain.pairs.slice(0, 2).map(_pair)
-	var lighthouse_value := _context(RelayRegistry.LIGHTHOUSE, lighthouse_pairs.size() - 1, lighthouse_pairs, "lighthouse:attempt:0")
-	_write_json(lighthouse_context_path, lighthouse_value)
-	var lighthouse_result: Dictionary = SoloReplayLaunch.consume(RelayScene.solo_replay_rules(RelayRegistry.LIGHTHOUSE, RelayRegistry.definition(RelayRegistry.LIGHTHOUSE), RelayRegistry.simulation_script(RelayRegistry.LIGHTHOUSE)), lighthouse_context_path)
-	_check(lighthouse_result.get("status") == "consumed" and not FileAccess.file_exists(lighthouse_context_path), "A valid Lighthouse playback context is safely parsed then consumed")
-	_check(lighthouse_result.get("context", {}).get("accepted_pairs", []).size() == 2, "Lighthouse playback preserves all prior accepted stages for checkpoint reconstruction")
-	_check(RelayRegistry.simulation_script(RelayRegistry.LIGHTHOUSE).verify_checkpoint(RelayRegistry.definition(RelayRegistry.LIGHTHOUSE), lighthouse_chain.checkpoints[2]).get("valid", false), "The Lighthouse playback prefix is independently replay-verified")
+	var paid_chain := ChapterChain.read("long-way-home@4")
+	var paid_pairs: Array = paid_chain.pairs.slice(0, 2).map(_pair)
+	var paid_value := _context("long-way-home@4", paid_pairs.size() - 1, paid_pairs, "paid:attempt:0")
+	_write_json(paid_context_path, paid_value)
+	var paid_result: Dictionary = SoloReplayLaunch.consume(RelayScene.solo_replay_rules("long-way-home@4", RelayRegistry.definition("long-way-home@4"), RelayRegistry.simulation_script("long-way-home@4")), paid_context_path)
+	_check(paid_result.get("status") == "consumed" and not FileAccess.file_exists(paid_context_path), "A valid Long Way Home playback context is safely parsed then consumed")
+	_check(paid_result.get("context", {}).get("accepted_pairs", []).size() == 2, "Long Way Home playback preserves all prior accepted stages for checkpoint reconstruction")
+	_check(RelayRegistry.simulation_script("long-way-home@4").verify_checkpoint(RelayRegistry.definition("long-way-home@4"), paid_chain.checkpoints[2]).get("valid", false), "Long Way Home playback prefix is independently replay-verified")
 
 	var invalid_path := relay_context_path + ".invalid"
 	_write_json(invalid_path, _context(RelayRegistry.RELAY, 1, [relay_pair], "relay:bad-prefix"))
@@ -65,7 +65,7 @@ func _write_json(path: String, value: Dictionary) -> void:
 	file.close()
 
 func _cleanup() -> void:
-	for path: String in [relay_context_path, lighthouse_context_path, journal_path, journal_path + ".tmp", journal_path + ".backup", relay_context_path + ".invalid"]:
+	for path: String in [relay_context_path, paid_context_path, journal_path, journal_path + ".tmp", journal_path + ".backup", relay_context_path + ".invalid"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 func _check(condition: bool, message: String) -> void:

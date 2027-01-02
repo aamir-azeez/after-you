@@ -1617,191 +1617,6 @@
 			},
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
-		"sleeping-lighthouse@3": {
-			"definition_digest": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-			"definition_typed_digest": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-			"descriptor": {
-				"checkpoint_text": "Your friend can carry on from here.",
-				"checkpoint_title": "A path kept",
-				"completion_text": "The lighthouse is on.",
-				"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-				"ending": "sleeping_lighthouse",
-				"key": "sleeping-lighthouse@3",
-				"level_id": "sleeping-lighthouse",
-				"level_version": 3,
-				"local_path": "user://sleeping-lighthouse-journey-v3.json",
-				"opening": "",
-				"premium": true,
-				"recording_version": 7,
-				"simulation_version": 20,
-				"stage_count": 6,
-				"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
-				"title": "Sleeping Lighthouse"
-			},
-			"initial_checkpoint_hash": "4db8f2d820250a57c61b4fb1a4146686e3dff3be5f878e5f34831488895cf7db",
-			"initial_checkpoint_typed_digest": "5844a8b1b8f06878a3813907286e0618c2c4877b2f4506a1eef1383482395431",
-			"is_cooperative": true,
-			"is_journey": true,
-			"keepsake_local_path": "user://sleeping-lighthouse-journey-v3.json",
-			"keepsake_places": [
-				"sleeping-lighthouse/borrowed-light",
-				"sleeping-lighthouse/missing-piece",
-				"sleeping-lighthouse/two-promises",
-				"sleeping-lighthouse/after-the-first-bell",
-				"sleeping-lighthouse/what-carried-you",
-				"sleeping-lighthouse/a-welcome-left-on"
-			],
-			"paid_entry": {
-				"key": "sleeping-lighthouse",
-				"stages": 6,
-				"texture": "res://assets/paid_levels/sleeping-lighthouse.png",
-				"title": "Sleeping Lighthouse",
-				"together": true
-			},
-			"preferred_rules": [
-				20,
-				"int"
-			],
-			"previous_checkpoint": {
-				"both_fields": "5844a8b1b8f06878a3813907286e0618c2c4877b2f4506a1eef1383482395431",
-				"final": {
-					"fixture": "journey/sleeping-lighthouse-v3-final-checkpoint.json",
-					"fixture_hash": "a1bdbbec0a36601a64bd0c9657316ede727eda659645a439ec558563f9622db7",
-					"previous_hash": "b1e61f898f56c2f98825b059ae3e94b3139f82d90143b43fd351e3976550f0da",
-					"previous_stage_index": "f:5.000000",
-					"previous_typed_digest": "ec0c2ce303fbdd51acfece446f0d4fa4ff3c0d0d63177c60c1c147c3d985c19d"
-				},
-				"initial": {},
-				"mid": {
-					"fixture": "journey/sleeping-lighthouse-v3-borrowed-light-checkpoint.json",
-					"fixture_hash": "dbc8ca7145feebabee50c07f536ec81b187feeb8d91b7b4417d8845f79280332",
-					"previous_hash": "4db8f2d820250a57c61b4fb1a4146686e3dff3be5f878e5f34831488895cf7db",
-					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "1cfb2fdeea687117b4354593a71eec73aeee88cba145532f369c2d3e48f8ea2f"
-				},
-				"no_proof": {}
-			},
-			"reset_simulation": {
-				"default": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 20,
-					"state_hash": "c8988ee25655417d8e77c0dc6a17287c435360024cc81abcce3cdd1652fa0407"
-				},
-				"recording_1": {
-					"error": "Unsupported recording version.",
-					"ok": false,
-					"simulation_version": 7,
-					"state_hash": ""
-				},
-				"recording_20": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 20,
-					"state_hash": "c8988ee25655417d8e77c0dc6a17287c435360024cc81abcce3cdd1652fa0407"
-				},
-				"recording_25": {
-					"error": "",
-					"ok": true,
-					"simulation_version": 25,
-					"state_hash": "d95d24436abcf2e53b74de28ee73b201807d4bbe6d428f6690d223d3f4580776"
-				},
-				"recording_99": {
-					"error": "Unsupported recording version.",
-					"ok": false,
-					"simulation_version": 7,
-					"state_hash": ""
-				}
-			},
-			"resolve": {
-				"descriptor": "sleeping-lighthouse@3",
-				"float_version": "sleeping-lighthouse@3",
-				"other_version": "",
-				"tampered_hash": "",
-				"triple": "sleeping-lighthouse@3"
-			},
-			"scene": {
-				"exists": true,
-				"packed": true,
-				"properties": {
-					"chapter_key": "sleeping-lighthouse@3",
-					"script": "res://cooperative_preview.gd"
-				},
-				"root_name": "SleepingLighthouseV3",
-				"root_type": "Node3D"
-			},
-			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20, 25]",
-			"solo_scene": "res://sleeping_lighthouse_v3.tscn",
-			"stage_ids": [
-				"borrowed-light",
-				"missing-piece",
-				"two-promises",
-				"after-the-first-bell",
-				"what-carried-you",
-				"a-welcome-left-on"
-			],
-			"stage_presentation": {
-				"a-welcome-left-on": {
-					"hint_a": "Stand on the bellows by the tower door to keep the lamp burning.",
-					"hint_b": "Climb the ladder while the lamp burns, then turn the big lens until the beam lands on the harbour.",
-					"is_authored_stage": false,
-					"title": "A Welcome, Left On",
-					"typed_digest": "032e40a766817013469a8824f166a7096f2b7d86cc6aa515eeb25c16e751ce06"
-				},
-				"after-the-first-bell": {
-					"hint_a": "Hold the path pad and turn the selector: the first path, then the second.",
-					"hint_b": "Cross each path as it lights, and turn the mirrors to keep it lit.",
-					"is_authored_stage": false,
-					"title": "After the First Bell",
-					"typed_digest": "48e1fd009dcb4ba3cb8f3e2af64363ae3ed077ebc8421173c21e25cf1312e5d7"
-				},
-				"borrowed-light": {
-					"hint_a": "The lamp shines while someone stands on the light pad.",
-					"hint_b": "Turn the mirrors toward the bridge. Leave a light on for your friend.",
-					"is_authored_stage": false,
-					"title": "Borrowed Light",
-					"typed_digest": "43afa72891d381666913ff2fab802ab89f580aca913a9e5a0d73f53c904a2461"
-				},
-				"missing-piece": {
-					"hint_a": "The court lamp shines while someone stands on its pad.",
-					"hint_b": "Bring the lens over the lit bridge and set it in its cradle.",
-					"is_authored_stage": false,
-					"title": "The Missing Piece",
-					"typed_digest": "bfd5e2db4841a5c61e303311260f7f0231c0d9f3b26e630d26cf7e27e1f42c26"
-				},
-				"two-promises": {
-					"hint_a": "Send the lens's light north, then hold the pad on the north isle.",
-					"hint_b": "Cross south while the bridge is lit and turn the mirror to the south promise.",
-					"is_authored_stage": false,
-					"title": "Two Promises",
-					"typed_digest": "ea6dae9f348412ac08b31fef2e594597f21c5366b28d7016f659a82cae9b2356"
-				},
-				"what-carried-you": {
-					"hint_a": "Hold the tower pad so the tower bridge stays lit.",
-					"hint_b": "Taking the lens darkens its path. Throw it from the court's edge to Rest Rock.",
-					"is_authored_stage": false,
-					"title": "What Carried You Can Come With You",
-					"typed_digest": "f2ec224119c97027d12721b2d9be786b13c54542ed364274bf95a99b4c4baa3d"
-				}
-			},
-			"supported_rules": [
-				[
-					20,
-					"int"
-				],
-				[
-					25,
-					"int"
-				]
-			],
-			"supported_rules_text": "[20, 25]",
-			"thumbnail": {
-				"key": "sleeping-lighthouse@3",
-				"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
-			},
-			"world_script": "res://presentation/journey_world.gd"
-		},
 		"the-falls@1": {
 			"definition_digest": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
 			"definition_typed_digest": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
@@ -2553,24 +2368,6 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-						"ending": "sleeping_lighthouse",
-						"key": "sleeping-lighthouse@3",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 3,
-						"local_path": "user://sleeping-lighthouse-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 6,
-						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
-						"title": "Sleeping Lighthouse"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
 						"definition_hash": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
 						"ending": "",
@@ -2774,11 +2571,6 @@
 				"valid": false
 			},
 			"flipped_premium_rolling-home@2": {
-				"chapters": [],
-				"error": "The chapter version or access policy of the service is not supported.",
-				"valid": false
-			},
-			"flipped_premium_sleeping-lighthouse@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -3001,24 +2793,6 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-						"ending": "sleeping_lighthouse",
-						"key": "sleeping-lighthouse@3",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 3,
-						"local_path": "user://sleeping-lighthouse-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 25,
-						"stage_count": 6,
-						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
-						"title": "Sleeping Lighthouse"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
@@ -3300,24 +3074,6 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-						"ending": "sleeping_lighthouse",
-						"key": "sleeping-lighthouse@3",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 3,
-						"local_path": "user://sleeping-lighthouse-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 6,
-						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
-						"title": "Sleeping Lighthouse"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
@@ -3628,24 +3384,6 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "The lighthouse is on.",
-						"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-						"ending": "sleeping_lighthouse",
-						"key": "sleeping-lighthouse@3",
-						"level_id": "sleeping-lighthouse",
-						"level_version": 3,
-						"local_path": "user://sleeping-lighthouse-journey-v3.json",
-						"opening": "",
-						"premium": true,
-						"recording_version": 7,
-						"simulation_version": 20,
-						"stage_count": 6,
-						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
-						"title": "Sleeping Lighthouse"
-					},
-					{
-						"checkpoint_text": "Your friend can carry on from here.",
-						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
 						"definition_hash": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
 						"ending": "",
@@ -3872,11 +3610,6 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"unsupported_version_sleeping-lighthouse@3": {
-				"chapters": [],
-				"error": "The chapter version or access policy of the service is not supported.",
-				"valid": false
-			},
 			"unsupported_version_the-falls@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -3952,11 +3685,6 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
-			"wrong_recording_version_sleeping-lighthouse@3": {
-				"chapters": [],
-				"error": "The chapter version or access policy of the service is not supported.",
-				"valid": false
-			},
 			"wrong_recording_version_the-falls@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -3990,7 +3718,6 @@
 				"the-wishing-well@3",
 				"fog-marsh@1",
 				"long-way-home@4",
-				"sleeping-lighthouse@3",
 				"turn-of-the-tide@3"
 			],
 			"rows": [
@@ -4135,48 +3862,6 @@
 					"title": "A Place Beside You"
 				},
 				{
-					"chapter_key": "sleeping-lighthouse@3",
-					"family": "sleeping-lighthouse",
-					"id": "sleeping-lighthouse/borrowed-light",
-					"stage_id": "borrowed-light",
-					"title": "Borrowed Light"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@3",
-					"family": "sleeping-lighthouse",
-					"id": "sleeping-lighthouse/missing-piece",
-					"stage_id": "missing-piece",
-					"title": "The Missing Piece"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@3",
-					"family": "sleeping-lighthouse",
-					"id": "sleeping-lighthouse/two-promises",
-					"stage_id": "two-promises",
-					"title": "Two Promises"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@3",
-					"family": "sleeping-lighthouse",
-					"id": "sleeping-lighthouse/after-the-first-bell",
-					"stage_id": "after-the-first-bell",
-					"title": "After the First Bell"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@3",
-					"family": "sleeping-lighthouse",
-					"id": "sleeping-lighthouse/what-carried-you",
-					"stage_id": "what-carried-you",
-					"title": "What Carried You Can Come With You"
-				},
-				{
-					"chapter_key": "sleeping-lighthouse@3",
-					"family": "sleeping-lighthouse",
-					"id": "sleeping-lighthouse/a-welcome-left-on",
-					"stage_id": "a-welcome-left-on",
-					"title": "A Welcome, Left On"
-				},
-				{
 					"chapter_key": "turn-of-the-tide@3",
 					"family": "turn-of-the-tide",
 					"id": "turn-of-the-tide/set-the-tide",
@@ -4201,7 +3886,6 @@
 			"conservatory@2",
 			"the-wishing-well@2",
 			"long-way-home@3",
-			"sleeping-lighthouse@3",
 			"turn-of-the-tide@3",
 			"the-falls@1",
 			"fog-marsh@1",
@@ -4221,7 +3905,6 @@
 			"the-wishing-well@3",
 			"fog-marsh@1",
 			"long-way-home@4",
-			"sleeping-lighthouse@3",
 			"turn-of-the-tide@3"
 		],
 		"paid_levels": [
@@ -4229,7 +3912,6 @@
 			"a-house-for-two",
 			"conservatory",
 			"long-way-home",
-			"sleeping-lighthouse",
 			"turn-of-the-tide"
 		],
 		"solo_replay": {
@@ -4283,14 +3965,6 @@
 					"key": "rolling-home@2",
 					"texture": "res://assets/paid_levels/rolling-home.png"
 				},
-				"sleeping-lighthouse": {
-					"key": "sleeping-lighthouse",
-					"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
-				},
-				"sleeping-lighthouse@3": {
-					"key": "sleeping-lighthouse@3",
-					"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
-				},
 				"the-falls@1": {
 					"key": "the-falls@1",
 					"texture": "res://assets/chapter_thumbnails/the-falls.png"
@@ -4310,7 +3984,6 @@
 			},
 			"keys": [
 				"first-steps@2",
-				"sleeping-lighthouse",
 				"relay-isles@3",
 				"high-and-low@2",
 				"rolling-home@2",
@@ -4318,7 +3991,6 @@
 				"conservatory@2",
 				"the-wishing-well@2",
 				"long-way-home@3",
-				"sleeping-lighthouse@3",
 				"turn-of-the-tide@3",
 				"the-falls@1",
 				"fog-marsh@1",

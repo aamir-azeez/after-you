@@ -32,12 +32,20 @@ const OPTIONAL := {
 	## offered, with its Home keepsake (newest()). "" for a chapter's only
 	## version.
 	"version_of": "",
+	## {"level": level id, "stages": [its stage ids], "journal": its solo save}: a level that is gone from the game, whose
+	## place this one has. Its clears still count for what comes after it and keep the keepsake and hat (standing()); its
+	## own saves, rooms, duels and replays are put aside like those of a version that is gone (ChapterRegistry.retired_key).
+	## "released" is the one switch: nothing else tells the two apart.
+	"replaces": {},
 	## The Full Journey card's picture (services/paid_level_catalog.gd), where the
 	## picker's "thumbnail" is framed differently. "": the thumbnail.
 	"store_picture": "",
 	## Where the Chapters page's wide, short frame centres the thumbnail, 0 its
 	## top to 1 its bottom.
 	"thumbnail_focus": 0.5,
+	## The button that goes straight into this level on the page shown once Full Journey is bought, while the player has
+	## reached it; one level has it, "" for the rest.
+	"store_button": "",
 	## {"fruits": n}: a free player opens the chapter once for n Fruits (Full
 	## Journey plays it free), through the Fruits spend
 	## (services/chapter_unlocks.gd, presentation/fruit_spend_flow.gd
@@ -87,9 +95,7 @@ const OPTIONAL := {
 	## isle of presentation/keepsakes/home_isles.gd; never worked out from the
 	## price), "slot": [x, z] metres from that island's middle, optionally
 	## "yaw" (radians; it faces the Home camera without one), "copy": {"name",
-	## "action" (the Explore button's words), optionally "held_action" (its
-	## words while it is on, for a keepsake that holds its end state and is
-	## switched off by the next press: the Lighthouse's lamp), and the
+	## "action" (the Explore button's words), and the
 	## names of its "together", "hard" and "top" pieces, none for a "solo_only" chapter, whose keepsake never
 	## changes} as PlayerCopy constants,
 	## "sounds": {beat ("base", "together", "hard", "top"): a cue name of
@@ -194,7 +200,7 @@ const CHAPTERS := [
 	preload("res://content/chapters/conservatory_v2.gd"),
 	preload("res://content/chapters/the_wishing_well_v2.gd"),
 	preload("res://content/chapters/long_way_home_v3.gd"),
-	preload("res://content/chapters/sleeping_lighthouse_v3.gd"),
+	preload("res://content/chapters/level_next.gd"),
 	preload("res://content/chapters/turn_of_the_tide_v3.gd"),
 	preload("res://content/chapters/the_falls.gd"),
 	preload("res://content/chapters/fog_marsh.gd"),
@@ -226,6 +232,8 @@ static var _keys: Array[String] = _ordered_keys()
 ## Key -> the released version that took over from it (filled by _by_key).
 static var _newer: Dictionary = {}
 static var _data: Dictionary = _by_key()
+## Level id that is gone -> {"by": the key in its place, "stages", "journal"} ("replaces").
+static var _replaced: Dictionary = _replaced_levels()
 static var _shown: Array[String] = _shown_order()
 
 ## STORY, for this run: a player's build that lost its words plays on without the story.
@@ -241,6 +249,13 @@ static func _tells() -> bool:
 static func story_on() -> bool:
 	return _told or (OS.has_feature("editor") and OS.get_environment(STORY_ENV) == "1")
 
+## A level held back (released: false) that a run from source offers as if it were released, by its level id: how a suite
+## plays the game with the level in it before it is. Read once as the game starts, like STORY_ENV; a player's build never reads it.
+const OFFER_ENV := "AFTER_YOU_OFFER"
+
+static func _offered_here(key: String) -> bool:
+	return OS.has_feature("editor") and OS.get_environment(OFFER_ENV) == key.get_slice("@", 0)
+
 ## Registered keys in order. A copy: callers may change it.
 static func keys() -> Array[String]:
 	return _keys.duplicate()
@@ -255,6 +270,24 @@ static func shown_keys() -> Array[String]:
 static func newest(key: String) -> String:
 	while _newer.has(key): key = _newer[key]
 	return key
+
+## The levels that are gone, by level id: {"by": the key in its place, "stages", "journal"}. Read-only.
+static func replaced() -> Dictionary:
+	return _replaced
+
+## The level id that has `level`'s place now: `level`, unless another one replaced it.
+static func standing(level: String) -> String:
+	return str(_replaced[level].by).get_slice("@", 0) if _replaced.has(level) else level
+
+static func _replaced_levels() -> Dictionary:
+	var result: Dictionary = {}
+	for key: String in _data:
+		var gone: Dictionary = _data[key].replaces
+		if gone.is_empty(): continue
+		result[gone.level] = {"by": key, "stages": gone.stages, "journal": gone.journal}
+		result[gone.level].make_read_only()
+	result.make_read_only()
+	return result
 
 ## A chapter's keepsake on Home by its level id (the part of a key before
 ## "@"): {"key": the descriptor holding it, "keepsake": its home_keepsake}, or
@@ -345,8 +378,8 @@ static func _by_key() -> Dictionary:
 		var earlier := str(file.DATA.get("version_of", ""))
 		if not earlier.is_empty(): data.merge(written[earlier].duplicate(true), true)
 		data.merge(file.DATA, true)
-		if not file.DATA.has("released"): data.released = true
 		var key := str(data.get("key", ""))
+		if not file.DATA.has("released") or _offered_here(key): data.released = true
 		assert(not result.has(key), "Two chapter descriptors share the key %s" % key)
 		written[key] = data.duplicate(true)
 		_tell(data)

@@ -155,9 +155,9 @@ func _run() -> void:
 	var reopened := _keepsakes(prefix + ".json")
 	reopened.load_data()
 	_check(reopened.earned_descriptors() == ledger.earned_descriptors(), "Variants survive actual disk reload")
-	Keepsakes.record_friend_prefix(Registry.LIGHTHOUSE, 6)
-	var earned_places := 7
-	_check(ledger.earned_descriptors().size() == earned_places, "Lighthouse friend variants cover its six stages")
+	Keepsakes.record_friend_prefix("long-way-home@4", 2)
+	var earned_places := 3
+	_check(ledger.earned_descriptors().size() == earned_places, "Long Way Home friend variants cover its two stages")
 	var private_fields := FileAccess.get_file_as_string(prefix + ".json")
 	_check(not private_fields.contains(HOST) and not private_fields.contains("room_id") and not private_fields.contains("recording"), "Ledger persists no private identity or replay fields")
 	ledger.deactivate()
@@ -239,8 +239,8 @@ func _run() -> void:
 			_check(native_turns.all(func(turn: Dictionary) -> bool: return native.accept_recording(turn)), "Prepare accepted current journal: " + stage_id)
 	if native.pairs().size() == 2: _check(native.fork_from_stage(0), "Archive completed source before fork")
 	Keepsakes._unclaimed.clear()
-	var lighthouse_source := _journal_file(Registry.LIGHTHOUSE, 6)
-	_write(str(source_paths[Registry.LIGHTHOUSE]), lighthouse_source)
+	var paid_source := _journal_file("long-way-home@4", 2)
+	_write(str(source_paths["long-way-home@4"]), paid_source)
 	var historical := _keepsakes(prefix + "-historical.json")
 	historical.load_data()
 	var started := Time.get_ticks_usec()
@@ -253,7 +253,7 @@ func _run() -> void:
 		longest_us = maxi(longest_us, Time.get_ticks_usec() - started)
 		await process_frame
 	_check(_mark(historical, "high-and-low/upper-path", "solo") and _mark(historical, "high-and-low/down-and-around", "solo"), "Retroactive archived accepted stages survive restart/fork")
-	_check(_mark(historical, "sleeping-lighthouse/a-welcome-left-on", "solo"), "Complete six-stage Lighthouse history backfills through validation")
+	_check(_mark(historical, "long-way-home/a-place-beside-you", "solo"), "Complete two-stage Long Way Home history backfills through validation")
 	var cancelled := _keepsakes(prefix + "-cancelled.json")
 	cancelled.load_data()
 	cancelled.reconcile_solo()
@@ -277,17 +277,17 @@ func _run() -> void:
 	_check(owner_ledger.earned_descriptors().is_empty(), "Identity replacement discards prior participant worker result")
 	current_player = HOST
 	identity_epoch += 1
-	var lighthouse_path := str(source_paths[Registry.LIGHTHOUSE])
-	_write(lighthouse_path + ".backup", lighthouse_source)
-	_write(lighthouse_path, "{interrupted-history")
-	var untouched := FileAccess.get_sha256(lighthouse_path)
+	var paid_path := str(source_paths["long-way-home@4"])
+	_write(paid_path + ".backup", paid_source)
+	_write(paid_path, "{interrupted-history")
+	var untouched := FileAccess.get_sha256(paid_path)
 	var readonly_backfill := _keepsakes(prefix + "-readonly-backfill.json")
 	readonly_backfill.load_data()
 	readonly_backfill.reconcile_solo()
 	while readonly_backfill.backfill_pending():
 		readonly_backfill.advance_backfill()
 		await process_frame
-	_check(_mark(readonly_backfill, "sleeping-lighthouse/a-welcome-left-on", "solo") and FileAccess.get_sha256(lighthouse_path) == untouched and not FileAccess.file_exists(lighthouse_path + ".unreadable-" + untouched), "Worker can validate retained backup without repairing or writing the gameplay journal")
+	_check(_mark(readonly_backfill, "long-way-home/a-place-beside-you", "solo") and FileAccess.get_sha256(paid_path) == untouched and not FileAccess.file_exists(paid_path + ".unreadable-" + untouched), "Worker can validate retained backup without repairing or writing the gameplay journal")
 	await _late_receipt_cache()
 	await _raw_friend_cache()
 	await _house_awards()

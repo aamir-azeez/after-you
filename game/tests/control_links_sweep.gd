@@ -104,7 +104,7 @@ const GROUPS := {
 	"water": ["fog-marsh", "the-falls"],
 	"tide": ["turn-of-the-tide"],
 	"garden": ["high-and-low", "rolling-home", "a-house-for-two", "the-wishing-well"],
-	"journey": ["conservatory", "first-steps", "relay-isles", "sleeping-lighthouse", "long-way-home", "pip-school"],
+	"journey": ["conservatory", "first-steps", "relay-isles", "long-way-home", "pip-school", "level-next"],
 }
 
 ## The group this suite sweeps; "" for the routing checks and the group list.

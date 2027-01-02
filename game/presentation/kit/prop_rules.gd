@@ -54,7 +54,7 @@ const PROP_SHARE := 0.3
 ## wider than SMALL_STAND reaches into a pip there (stands_in()): from STEP_ON
 ## over the spot's floor to the top of its head (STEP_HEAD; a lantern or bell
 ## hung above it is fine), within the spot's radius less MARGIN. STEP_ON
-## clears every pad and plate rim already shipped (8 to 12 cm, the Lighthouse
+## clears every pad and plate rim already shipped (8 to 12 cm, the light
 ## cradles' and plates' rings).
 const STEP_ON := 0.15
 const STEP_HEAD := Look.HEAD_CENTER.y + Look.HEAD_HALF.y
@@ -62,7 +62,7 @@ const SMALL_STAND := 0.18
 ## The view lists whose spots a pip stands inside.
 const STAND_IN := ["sockets", "props", "plates", "plate", "pressure_pads", "ball_pads", "hold_pads", "goals", "goal", "landing"]
 ## Kinds whose footprint is a rectangle; every other kind is judged as a circle.
-const SQUARE_KINDS := ["bench", "cottage", "rug", "path", "planter", "boat", "raft", "lobster_pot", "shelf", "frame", "fence", "hedge", "wall", "washing_line", "fishing_rod", "dock", "net_rack", "driftwood", "gull", "lighthouse"]
+const SQUARE_KINDS := ["bench", "cottage", "rug", "path", "planter", "boat", "raft", "lobster_pot", "shelf", "frame", "fence", "hedge", "wall", "washing_line", "fishing_rod", "dock", "net_rack", "driftwood", "gull"]
 
 static func rect(r: Array) -> Rect2:
 	return Rect2(Vector2(float(r[0]), float(r[1])) / 100.0, Vector2(float(r[2] - r[0]), float(r[3] - r[1])) / 100.0)
@@ -161,8 +161,7 @@ static func covers(foot: Dictionary, place: Dictionary) -> bool:
 static func low(foot: Dictionary) -> bool:
 	return float(foot.top) - float(foot.ground) <= Props.LOW or bool(foot.flat)
 
-## A fixture that carries its own decks ("holds": the Lighthouse keep and its gallery, ladder and porch
-## landing) stands over them by design: they are neither blocked nor hidden by it. "*" holds every floor: a space
+## A fixture that carries its own decks ("holds") stands over them by design: they are neither blocked nor hidden by it. "*" holds every floor: a space
 ## level's scenery stands where pips jump (content/space/kit.gd).
 static func carries(foot: Dictionary, target: Dictionary) -> bool:
 	var held: Array = foot.get("holds", [])
@@ -173,7 +172,7 @@ static func hides_target(foot: Dictionary, target: Dictionary) -> bool:
 	# A wall-hung prop sits above head height against its own room's back wall.
 	if bool(foot.wall) and on_back_wall(foot.rect, float(foot.base), target): return false
 	if in_kept(foot.rect, target): return false
-	# A fixture carries its own deck (the Lighthouse keep and its gallery): it hides nothing of it.
+	# A fixture carries its own deck: it hides nothing of it.
 	if carries(foot, target): return false
 	# A nook prop stands on its own floor, in its corner: it hides nothing of it.
 	if bool(foot.get("nook", false)) and str(target.get("id", "")) == str(foot.get("surface", "")): return false
@@ -267,7 +266,9 @@ static func grounds(view: Dictionary, banks: Array = []) -> Array:
 static func bank_ground(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
 	return {"rect": Props.extent(spec).rect, "top": float(floor_heights.get(str(spec.get("surface", "")), 0.0)) + Props.bank_top(spec) / 100.0}
 
-## A pier's: its planks.
+## Kinds of prop that are ground for the rest.
+const LAID := ["pier", "land"]
+## A pier's: its planks; a land's: its top.
 static func pier_ground(spec: Dictionary, floor_heights: Dictionary) -> Dictionary:
 	return {"rect": Props.extent(spec).rect, "top": float(floor_heights.get(str(spec.get("surface", "")), 0.0)) + float(spec.get("y", 0)) / 100.0, "name": "pier"}
 

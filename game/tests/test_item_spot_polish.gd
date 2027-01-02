@@ -20,7 +20,6 @@ const CATALOGS := {
 	"first-steps-v2": "res://core/journey/first_steps_v2_catalog.gd",
 	"fog-marsh": "res://core/journey/fog_marsh_catalog.gd",
 	"relay-isles-v3": "res://core/journey/relay_isles_v3_catalog.gd",
-	"sleeping-lighthouse-v3": "res://core/journey/sleeping_lighthouse_v3_catalog.gd",
 	"the-falls": "res://core/journey/the_falls_catalog.gd",
 	"the-wishing-well-v2": "res://core/journey/the_wishing_well_v2_catalog.gd"}
 const CHECKPOINT := "res://tests/fixtures/journey/catch-the-pipsport-checkpoint.json"
@@ -204,6 +203,10 @@ func _snap_drawing() -> void:
 	var rest := Vector3(1.0, SocketKit.rest_height("desk"), 2.0)
 	piece.rest(rest, holder, false)
 	_check(piece.root.rotation == Vector3.ZERO and piece.root.position.is_equal_approx(rest), "A set-down item takes the spot's place and facing (the outline's, upright)")
+	piece.lies = SocketKit.rest_turn("40_sack_rest")
+	piece.rest(rest, holder, false)
+	_check(piece.lies != 0.0 and is_equal_approx(piece.root.rotation.y, piece.lies) and SocketKit.rest_turn("desk") == 0.0, "and lies turned where the spot says so")
+	piece.lies = 0.0
 	var spot_root := Node3D.new()
 	holder.add_child(spot_root)
 	var outline := SocketKit.item_spot("desk", spot_root, {"id": "d", "radius_cm": 68, "solid": {"radius_cm": 36, "reach_cm": 20}}, "pipsport")

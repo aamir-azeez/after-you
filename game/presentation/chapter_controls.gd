@@ -70,6 +70,7 @@ var hud: Control
 var overlay: Control
 var stick: Control
 var action_button: Button
+const WHY_FADE := 0.6
 ## The action pop-up's pair letter (kit/pair_chip.gd), at the button's left end.
 var pair_chip: PairChip
 ## Keeps room for the chip on the button's left (an icon that draws nothing).
@@ -180,7 +181,9 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	objective_panel.show_objective(objective, str(state.get("progress_message", "")))
 	var action: Dictionary = state.get("context_action", {})
 	action_button.text = PlayerCopy.from_canonical(str(action.get("label", "Interact")))
-	action_button.disabled = not bool(action.get("enabled", false))
+	# A press that would do nothing but can say why ("why") is still taken, and shows a little faded.
+	action_button.disabled = not bool(action.get("enabled", false)) and not action.has("why")
+	action_button.self_modulate.a = 1.0 if bool(action.get("enabled", false)) or not action.has("why") else WHY_FADE
 	# Open turns (core/physical/open_turns.gd): a later turn may end at any time; it passes once its memory is over.
 	finish_button.disabled = not (bool(state.get("can_commit", false)) or bool(state.get("can_pass", false)) or bool(state.get("can_end_early", false)) or bool(state.get("lands_first", false)))
 	stick.visible = interactive or _watching
@@ -572,7 +575,7 @@ func _build_ui() -> void:
 	_protect_world_label(brand)
 	brand.position=Vector2(36,26)
 	hud.add_child(brand)
-	chapter_label = _label("THE SLEEPING LIGHTHOUSE",18)
+	chapter_label = _label("",18)
 	chapter_label.add_theme_color_override("font_color",MUTED)
 	_protect_world_label(chapter_label)
 	chapter_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

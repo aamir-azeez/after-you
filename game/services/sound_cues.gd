@@ -13,7 +13,7 @@ const NO_BEDS := []
 ## Where each music track may start, in seconds, keyed by the track file's base
 ## name. A track plays through once, rests, then starts at the next of these.
 ## No entry means the whole track from 0.
-const MUSIC_SECTIONS := {"home": [0.0, 25.0, 65.0, 105.0, 130.0], "first-steps": [0.0, 20.0, 55.0, 85.0], "relay-isles": [0.0, 20.0, 55.0, 85.0], "high-and-low": [0.0, 20.0, 55.0, 85.0], "rolling-home": [0.0, 20.0, 55.0, 85.0], "a-house-for-two": [0.0, 20.0, 55.0, 85.0], "conservatory": [0.0, 20.0, 55.0, 85.0], "the-wishing-well": [0.0, 20.0, 55.0, 85.0], "long-way-home": [0.0, 20.0, 55.0, 85.0], "sleeping-lighthouse": [0.0, 20.0, 55.0, 85.0], "turn-of-the-tide": [0.0, 20.0, 55.0, 85.0], "the-falls": [0.0, 20.0, 55.0, 85.0], "fog-marsh": [0.0, 20.0, 55.0, 85.0], "pip-school": [0.02, 20.45, 40.87, 61.3, 81.73]}
+const MUSIC_SECTIONS := {"home": [0.0, 25.0, 65.0, 105.0, 130.0], "first-steps": [0.0, 20.0, 55.0, 85.0], "relay-isles": [0.0, 20.0, 55.0, 85.0], "high-and-low": [0.0, 20.0, 55.0, 85.0], "rolling-home": [0.0, 20.0, 55.0, 85.0], "a-house-for-two": [0.0, 20.0, 55.0, 85.0], "conservatory": [0.0, 20.0, 55.0, 85.0], "the-wishing-well": [0.0, 20.0, 55.0, 85.0], "long-way-home": [0.0, 20.0, 55.0, 85.0], "turn-of-the-tide": [0.0, 20.0, 55.0, 85.0], "the-falls": [0.0, 20.0, 55.0, 85.0], "fog-marsh": [0.0, 20.0, 55.0, 85.0], "pip-school": [0.02, 20.45, 40.87, 61.3, 81.73]}
 const MUSIC_DEFAULT_SECTIONS := [0.0]
 ## The rest between two plays of a track, in seconds (nature sounds only).
 const MUSIC_GAP_MIN := 30.0
@@ -198,11 +198,11 @@ const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
 ## The key of each music track, by the file's base name (a place's second track "-2"
 ## shares it): the pitch class (0 C, 1 C sharp ... 11 B) of the tonic of the major
 ## pentatonic its music sits in. A minor track names its relative major (Wishing Well
-## D minor is F, Lighthouse A minor is C, Fog Marsh E dorian is G), whose five notes are
+## D minor is F, Fog Marsh E dorian is G), whose five notes are
 ## the same. Cues read it through soundscape music_key(); agent-docs/AUDIO.md, Key.
 const MUSIC_KEYS := {
 	"home": 7, "first-steps": 7, "relay-isles": 5, "high-and-low": 9, "rolling-home": 0, "a-house-for-two": 3,
-	"conservatory": 4, "the-wishing-well": 5, "long-way-home": 10, "sleeping-lighthouse": 0, "turn-of-the-tide": 7,
+	"conservatory": 4, "the-wishing-well": 5, "long-way-home": 10, "turn-of-the-tide": 7,
 	"the-falls": 2, "fog-marsh": 7, "pip-school": 8,
 	"autumn_leaves": 0, "firefly_garden": 4, "lantern_walk": 9, "little_boat": 2, "low_tide": 5, "morning_kettle": 7,
 	"night_porch": 3, "picnic_hill": 0, "rain_on_the_roof": 2, "sleepy_train": 5, "snow_day": 10, "stargazing": 1,
@@ -292,7 +292,7 @@ const CUES := {
 	# Stretches of existing clips.
 	"keeper_hum": {"clip": "res://assets/audio/stamp-keeper-work.wav", "from": 4.6, "for": 3.5, "db": 2.0, "range": Vector2(0.0, 0.0), "fixed": true},
 	"snooze": {"clip": ABILITY_DOZE, "db": 2.0, "range": Vector2(-1.0, 0.0), "fixed": true},
-	# The Lighthouse tower bell: the same bell, a fourth or so lower.
+	# The same bell, a fourth or so lower.
 	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3, "clear": true},
 	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0), "with": "ball_cradle"},
 	"ball_cradle": {"clip": BALL_CRADLE, "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
@@ -353,6 +353,11 @@ const CUES := {
 	"item_up_cloth_2": {"clip": ITEM_UP_CLOTH_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
 	"item_down_cloth_1": {"clip": ITEM_DOWN_CLOTH_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_down_cloth_2": {"clip": ITEM_DOWN_CLOTH_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
+	# Stand-ins, as the cart_ cues are.
+	"item_up_puff_1": {"clip": "res://assets/audio/raspberry-1.wav", "range": Vector2(3.0, 5.0), "db": -4.0, "priority": 2},
+	"item_up_puff_2": {"clip": "res://assets/audio/raspberry-2.wav", "range": Vector2(3.0, 5.0), "db": -4.0, "priority": 2},
+	"item_down_puff_1": {"clip": "res://assets/audio/raspberry-1.wav", "range": Vector2(-1.0, 1.0), "db": -2.0, "priority": 2},
+	"item_down_puff_2": {"clip": "res://assets/audio/raspberry-2.wav", "range": Vector2(-1.0, 1.0), "db": -2.0, "priority": 2},
 	"item_up_fruit_seed_1": {"clip": ITEM_UP_FRUIT_SEED_1, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
 	"item_up_fruit_seed_2": {"clip": ITEM_UP_FRUIT_SEED_2, "range": Vector2(0.0, 3.0), "db": -3.0, "priority": 2},
 	"item_down_fruit_seed_1": {"clip": ITEM_DOWN_FRUIT_SEED_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
@@ -468,9 +473,6 @@ const CUES := {
 	"ending_glug": {"clip": FUEL_GLUG, "range": Vector2(-1.0, 1.0), "db": -7.0, "fixed": true},
 	"ending_puff": {"clip": FUEL_PUFF, "range": Vector2(-1.0, 2.0), "db": -8.0, "fixed": true},
 	"ending_burp": {"clip": POP, "range": Vector2(-3.0, -1.0), "db": -6.0, "fixed": true},
-	"foghorn_burp": {"clip": "res://assets/audio/foghorn-burp.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
-	"gull_fall": {"clip": "res://assets/audio/gull-fall.wav", "range": Vector2(0.0, 0.0), "db": 0.0, "fixed": true},
-	"bellows": {"clip": "res://assets/audio/bellows.wav", "range": Vector2(-1.0, 1.0), "db": 0.0, "fixed": true},
 	"ending_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
 	"ending_rocket_liftoff": {"clip": LIFTOFF, "range": Vector2(-1.0, 1.0), "db": 6.0, "fixed": true},
 	# A rope that runs out: its creak as it pays out, and its twang when it snaps taut.
@@ -510,6 +512,11 @@ const CUES := {
 	"whistle": {"clip": "res://assets/audio/whistle.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"raspberry_1": {"clip": "res://assets/audio/raspberry-1.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	"raspberry_2": {"clip": "res://assets/audio/raspberry-2.wav", "range": Vector2(0.0, 0.0), "fixed": true},
+	# The rolling deck's films (content/endings/next_film_1.gd, _2.gd). Stand-ins until they have clips of their own.
+	"cart_far": {"clip": "res://assets/audio/noise-boat-hooter.wav", "range": Vector2(-5.0, -5.0), "db": -3.0, "voice": "long", "fixed": true},
+	"cart_call": {"clip": "res://assets/audio/noise-bike-horn.wav", "range": Vector2(-4.0, -4.0), "db": 3.0, "voice": "long", "priority": 3, "fixed": true},
+	"cart_puff": {"clip": "res://assets/audio/raspberry-1.wav", "range": Vector2(0.0, 0.0), "db": -2.0, "fixed": true},
+	"cart_squeak": {"clip": "res://assets/audio/noise-wheelbarrow.wav", "range": Vector2(0.0, 0.0), "db": -3.0, "fixed": true},
 	"bell_ting": {"clip": "res://assets/audio/bell-ting.wav", "range": Vector2(0.0, 0.0), "fixed": true},
 	# The musical moments (scripts/generate_cues.py, agent-docs/AUDIO.md Motif): each opens
 	# with the After You motif and is played in the level's key (flourish). A stage finished
@@ -765,7 +772,7 @@ static func look_cue(look: String, fallback: String, released: bool = false) -> 
 ## The materials an item sounds as (item_cue): each has two takes of a pick-up and of a put-down. A
 ## style's "material" (content/dressing/prop_styles.gd) picks one; "sound" overrides it with another set
 ## named here. ITEM_DEFAULT_SOUND plays for a style with neither.
-const ITEM_SOUNDS := ["wood", "stone", "metal", "glass", "cloth", "fruit_seed", "shell", "paper", "tech", "crystal"]
+const ITEM_SOUNDS := ["wood", "stone", "metal", "glass", "cloth", "fruit_seed", "shell", "paper", "tech", "crystal", "puff"]
 const ITEM_TAKES := 2
 const ITEM_DEFAULT_SOUND := "wood"
 

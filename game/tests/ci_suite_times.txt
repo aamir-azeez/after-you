@@ -225,7 +225,7 @@ ios_platform 9.6
 item_spot_polish 5
 item_throws 6.4
 journey_proofs 17.8
-keepsake_held 15.6
+keepsake_ride_press 15.6
 keepsake_leave 3
 keepsake_prefetch 10.4
 keepsake_props 5.6
@@ -247,6 +247,7 @@ letter_lock 6
 letter_view 10.4
 level_checker 22.8
 level_music 12.4
+level_swap 20
 level_tools 20.4
 level_unlocks 5
 level_view 37.4
@@ -257,7 +258,6 @@ license_catalog 0.6
 licenses 15.4
 lifecycle 10.4
 light_pieces 6
-lighthouse_v2_join 5.6
 link_pipes 4
 live_connection 2.2
 long_way_home_v3 6.4
@@ -482,6 +482,7 @@ room_hide_current 4
 room_hub_activity 5.4
 room_hub_fit 8.4
 room_inbox_client 3.4
+room_level_join 5.6
 room_limit_message 1
 room_probe 5.4
 room_refresh_noop 2.4
@@ -517,8 +518,6 @@ shared_replay_removal 10.8
 shared_replays 22
 shared_room_followups 9.2
 skins_trails 4.2
-sleeping_lighthouse_v3 18.2
-sleeping_lighthouse_v3_world 29.2
 solid_footprint 5.2
 solo_draft_writer 22.2
 solo_redo 10

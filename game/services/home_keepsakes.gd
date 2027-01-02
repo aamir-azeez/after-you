@@ -14,6 +14,7 @@ const Reaper = preload("res://services/worker_reaper.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const RelayJourney = preload("res://services/relay_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Index = preload("res://content/chapters/index.gd")
 const StopRequest = preload("res://services/stop_request.gd")
 const PATH := "user://home-keepsakes-v1.json"
 const MAX_BYTES := 16384
@@ -158,6 +159,8 @@ func load_data() -> void:
 			return
 	_load_scan()
 
+## Earned places as the menus and Home read them, then the marks of a level that is gone ("gone": its id), which only
+## the keepsake in its place and the unlocks count.
 func earned_descriptors() -> Array[Dictionary]:
 	_ensure_loaded()
 	var result: Array[Dictionary] = []
@@ -167,6 +170,10 @@ func earned_descriptors() -> Array[Dictionary]:
 		item.solo = mark.get("solo", false)
 		item.friend = mark.get("friend", false)
 		result.append(item)
+	for id: String in Catalog.GONE:
+		var mark: Dictionary = _earned.get(id, {})
+		if mark.get("solo", false) or mark.get("friend", false):
+			result.append({"id": id, "gone": Catalog.GONE[id], "solo": mark.get("solo", false), "friend": mark.get("friend", false)})
 	return result
 
 ## Level ids of chapters whose every place this player has earned solo: the chapters
@@ -177,6 +184,9 @@ func solo_finished_levels() -> Array[String]:
 	for chapter: String in Catalog.CHAPTERS:
 		var level := chapter.get_slice("@", 0)
 		if not level in levels and _chapter_earned(chapter, "solo"): levels.append(level)
+	# One finished before its level was replaced may still wait for its pay.
+	for level: String in Index.replaced():
+		if Catalog.gone_places(level).all(func(id: String) -> bool: return _has_award(id, "solo")): levels.append(level)
 	return levels
 
 func reconcile_solo() -> bool:
@@ -418,8 +428,7 @@ func adopt_earned(marks: Dictionary) -> bool:
 	for id: Variant in marks:
 		var mark: Variant = marks[id]
 		if not id is String or not mark is Dictionary: continue
-		var item := Catalog.by_id(id)
-		if item.is_empty(): continue
+		if not Catalog.known(id): continue
 		var value := {"solo": Typed.equal(mark.get("solo"), true), "friend": Typed.equal(mark.get("friend"), true)}
 		if value.solo or value.friend: _merge_mark(_pending_awards, id, value)
 	return _flush_pending()
@@ -561,13 +570,11 @@ static func _valid_envelope(value: Variant) -> bool:
 	for key: String in ["attempts", "completed", "replays", "room"]:
 		if not value[key] is Dictionary or not value[key].is_empty(): return false
 	var state: Variant = value.home_keepsakes
-	if not state is Dictionary or state.size() != 2 or not Typed.whole_number(state.get("schema_version")) or state.schema_version != 1 or not state.get("earned") is Dictionary or state.earned.size() > Catalog.ROWS.size() + Catalog.RETIRED_PLACES: return false
+	if not state is Dictionary or state.size() != 2 or not Typed.whole_number(state.get("schema_version")) or state.schema_version != 1 or not state.get("earned") is Dictionary or state.earned.size() > Catalog.most_marks(): return false
 	for id: Variant in state.earned:
 		if not id is String: return false
-		var item := Catalog.by_id(id)
 		var mark: Variant = state.earned[id]
-		if item.is_empty() and id.begins_with(Catalog.RETIRED_PREFIX): item = {"retired": true}
-		if item.is_empty() or not mark is Dictionary or mark.size() != 2 or not mark.get("solo") is bool or not mark.get("friend") is bool or (not mark.solo and not mark.friend): return false
+		if not (Catalog.known(id) or id.begins_with(Catalog.RETIRED_PREFIX)) or not mark is Dictionary or mark.size() != 2 or not mark.get("solo") is bool or not mark.get("friend") is bool or (not mark.solo and not mark.friend): return false
 	return true
 
 func _preserve_unreadable(path: String) -> bool:

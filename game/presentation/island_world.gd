@@ -16,6 +16,7 @@ signal teetered(spirit: String)
 signal mechanism_moving(kind: String, id: String, direction: int)
 ## Visuals consume simulation snapshots. No gameplay state is owned here.
 
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
@@ -436,7 +437,7 @@ func _regather_scenery() -> void:
 ## Shows stage as a chapter screen does: through the world's show_stage, except
 ## a stage the last staged build has just built itself, which stays as built.
 ## A world whose show_stage builds a stage again even when it shows it
-## already (the Lighthouse) also keeps a stage it still shows as built.
+## already also keeps a stage it still shows as built.
 func present_stage(stage: Dictionary) -> void:
 	var id := str(stage.get("id", ""))
 	var kept := (not _built_stage_id.is_empty() and id == _built_stage_id) or _shows_as_built(id)
@@ -1501,7 +1502,7 @@ func pose_actors(delta: float) -> void:
 	_idle_card_frame()
 
 ## The rest of a card frame: what a spirit carries back on its carry anchor
-## (worlds add their own, such as Lighthouse lenses and settled bubbles).
+## (worlds add their own, such as lenses and settled bubbles).
 func _idle_card_frame() -> void:
 	if is_instance_valid(seed) and not _seed_status.is_empty() and actors.has(_seed_holder):
 		seed.position=actors[_seed_holder].carry_point()
@@ -1729,7 +1730,7 @@ func show_stage(_stage: Dictionary) -> void:
 ## memories, replays and the level tools all call it before presenting).
 ## Remembered state is a landmark only: it adds no controls or collision. By
 ## default it notes the crossings kept; a world that draws more of the past
-## (the Lighthouse's mirrors) extends it.
+## (the light world's mirrors) extends it.
 func present_history(checkpoint: Dictionary) -> void:
 	_latched_bridge_ids = kept_crossings(checkpoint)
 
@@ -2040,9 +2041,11 @@ func _marks_state(state: Dictionary) -> Dictionary:
 	return state
 
 ## The line to show when `event` (one of `state`'s "refused" events) is a push into something the world can say
-## more about, such as a ramp the water spoils; "" for none (a world with such pieces overrides it).
-func refusal_note(_state: Dictionary, _event: Dictionary) -> String:
-	return ""
+## more about, such as a ramp the water spoils, or a press that does nothing; "" for none (a world with pieces of its own
+## that refuse adds them, and asks this one for the rest).
+func refusal_note(_state: Dictionary, event: Dictionary) -> String:
+	var lines := {RouteBarriers.PULL: PlayerCopy.PULL_REFUSED, RouteBarriers.THROW: PlayerCopy.THROW_REFUSED}
+	return str(lines.get(event.get("kind"), {}).get(str(event.get("why", "")), ""))
 
 ## Shows the snapshot on the route barriers; a new push into one (the
 ## snapshot's "refused") bumps the spirit back, and a step cut at a drop
@@ -2059,6 +2062,7 @@ func _present_barriers(state: Dictionary) -> void:
 	for event: Variant in route_barriers.present(state):
 		var slot := str(event.get("slot", "")) if event is Dictionary else ""
 		if not actors.has(slot): continue
+		if event.kind == RouteBarriers.PULL: continue
 		if event.kind == RouteBarriers.EDGE: pip_life.teeter(slot, event.get("push", Vector2.ZERO))
 		else: pip_life.bump(slot)
 
@@ -2301,7 +2305,7 @@ var _landed: Dictionary = {}
 
 ## Where crossing `crossing`'s deck may land in a notch of the floor it meets
 ## (WalkReach landings). None by default: a world whose crossings hang slack
-## between their banks (lighthouse_world) names them.
+## between their banks names them.
 func _landings(_crossing: Dictionary) -> Array:
 	return []
 

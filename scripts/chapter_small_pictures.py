@@ -25,7 +25,7 @@ OVER = 4            # corners drawn large, then shrunk, so they are smooth
 # five are; turn-of-the-tide's picker picture is its chapter thumbnail.
 FOLDERS = {
     "chapter_thumbnails": None,
-    "paid_levels": ("a-house-for-two", "conservatory", "long-way-home", "rolling-home", "sleeping-lighthouse"),
+    "paid_levels": ("a-house-for-two", "conservatory", "long-way-home", "rolling-home"),
 }
 
 

@@ -11,8 +11,6 @@ const FILES := {
 	"long-way-home-2": {"file": "long-way-home-2.c1185b9dd590.ogg", "bytes": 1553214, "sha256": "c1185b9dd590caf47f62c116b1c0f53a929b3dfe890f97327e6fa5ca450b1952"},
 	"rolling-home": {"file": "rolling-home.866c22a95908.ogg", "bytes": 1523915, "sha256": "866c22a959081868e2e45fe5bcec2947ee308eaa7b0f8e7b66c54eee263b308f"},
 	"rolling-home-2": {"file": "rolling-home-2.bda5b28dabbe.ogg", "bytes": 1616405, "sha256": "bda5b28dabbe0840cab6eaafe027278dfe619be50ee377b99f37a2761b13f322"},
-	"sleeping-lighthouse": {"file": "sleeping-lighthouse.fb2112ad5b9d.ogg", "bytes": 1504521, "sha256": "fb2112ad5b9df7c106250f44d5fa239eb72e6d1ed7fe18e8afbc0c3c49f60dd1"},
-	"sleeping-lighthouse-2": {"file": "sleeping-lighthouse-2.96013855521c.ogg", "bytes": 1572071, "sha256": "96013855521cf0a051dee26656ac5396128b45cc72d637f693c996387a70ca0b"},
 	"turn-of-the-tide": {"file": "turn-of-the-tide.6f149dabb020.ogg", "bytes": 1539647, "sha256": "6f149dabb020b4b1a3c5ebeed9e249ae16b6b3e90e221306578ddd5d5e0900cf"},
 	"turn-of-the-tide-2": {"file": "turn-of-the-tide-2.d3232aa61774.ogg", "bytes": 1479262, "sha256": "d3232aa61774c94189b9640320ce49112e887fe0975fb4937f14dd20763c9177"},
 }

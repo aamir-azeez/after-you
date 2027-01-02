@@ -1,9 +1,10 @@
 import { FRUIT_PREFIX, purse, setPurse } from "./currency";
-import { DORMANT_TRACKS, FRUIT_RULES, goalOf, type Achievement, type FruitRules, type Track } from "./fruits";
+import { DORMANT_TRACKS, FRUIT_RULES, goalChapters, goalOf, type Achievement, type FruitRules, type Track } from "./fruits";
 import { applyLedger, inLedger, ledgerLine, ledgerLines, type FruitsReceipt, type LedgerEntry } from "./wallet";
 import { pairGoalWins } from "./duel-pay";
 import { earnedItems } from "./earned";
 import { RATES, type Rates } from "./rates";
+import { levelPlace } from "../v2/replaced-levels";
 
 /**
  * Achievements (PLAN v2 section 8): one-time goals for playing together and playing well, each paying its Fruits once
@@ -39,7 +40,7 @@ function togetherLevels(storage: DurableObjectStorage): Set<string> {
   return new Set(ledgerLines(storage, MARK, 128).map(line => line.key.slice(MARK.length)));
 }
 function mark(level: string, rates: Rates): LedgerEntry | null {
-  return Object.hasOwn(rates.chapters, level) ? { key: MARK + level, kind: "fruitmark", amount: 0, detail: { level_id: level } } : null;
+  return Object.hasOwn(rates.chapters, levelPlace(level)) ? { key: MARK + level, kind: "fruitmark", amount: 0, detail: { level_id: level } } : null;
 }
 
 /**
@@ -72,10 +73,10 @@ function sweep(storage: DurableObjectStorage, now: number, rates: Rates): { frie
 /** Each track's progress now. */
 function progress(storage: DurableObjectStorage, rates: Rates): Record<Track, number> {
   const earned = earnedItems(storage);
-  const chapters = new Set(Object.keys(rates.chapters));
+  const chapters = goalChapters(rates);
   return {
-    together_clears: [...togetherLevels(storage)].filter(level => chapters.has(level)).length,
-    hard_clears: ledgerLines(storage, "hardclear:", 256).length,
+    together_clears: new Set([...togetherLevels(storage)].map(levelPlace).filter(level => chapters.has(level))).size,
+    hard_clears: new Set(ledgerLines(storage, "hardclear:", 256).map(line => levelPlace(String(line.detail.level_id)))).size,
     every_hard: earned.has("every_hard") ? 1 : 0,
     duel_wins: purse(storage, COUNTERS.duel_wins).balance,
     ghost_wins: ledgerLines(storage, "ghostwin:", 256).length,
@@ -117,7 +118,7 @@ export function settleAchievements(storage: DurableObjectStorage, now: number, m
   if (moment.duel_win && !swept.friend) add(COUNTERS.duel_wins);
   if (moment.public_win && !swept.public) add(COUNTERS.public_wins);
   if (moment.public_duel) { const row = purse(storage, COUNTERS.public_duels); if (row.balance < 1) setPurse(storage, COUNTERS.public_duels, { balance: 1, earned: row.earned }); }
-  const now_progress = progress(storage, rates), chapters = Object.keys(rates.chapters).length;
+  const now_progress = progress(storage, rates), chapters = goalChapters(rates).size;
   const due = rules.achievements.filter(item => !DORMANT_TRACKS.has(item.track) && now_progress[item.track] >= goalOf(item, chapters) && !inLedger(storage, achKey(item.id)));
   if (!due.length) return null;
   const detail = (item: Achievement) => ({ id: item.id, ...(moment.level_id && (item.track === "together_clears" || item.track === "hard_clears" || item.track === "every_hard") ? { level_id: moment.level_id } : {}),
@@ -128,7 +129,7 @@ export function settleAchievements(storage: DurableObjectStorage, now: number, m
 
 /** The wallet read's list: every goal in order with its progress (capped at its goal) and when it was paid. Read only. */
 export function achievementsView(storage: DurableObjectStorage, rules: FruitRules = FRUIT_RULES, rates: Rates = RATES): AchievementView[] {
-  const now_progress = progress(storage, rates), chapters = Object.keys(rates.chapters).length;
+  const now_progress = progress(storage, rates), chapters = goalChapters(rates).size;
   return rules.achievements.map(item => {
     const goal = goalOf(item, chapters), line = ledgerLine(storage, achKey(item.id)), live = !DORMANT_TRACKS.has(item.track);
     // A paid goal shows what it paid (public_duel_first paid 10 before it became 5).

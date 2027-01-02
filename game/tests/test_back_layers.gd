@@ -146,7 +146,7 @@ func _lists_and_faces() -> void:
 		await _settle()
 		row.open_faces())
 	await _sheet("A leaderboard celebration", func(page: Control) -> void:
-		_script("leaderboard_celebration").open(page, {"entry_id": "B".repeat(22), "board": Runs.board_key(Registry.LIGHTHOUSE), "rank": 3, "ticks": 6300, "names": null, "gold_leaf": false, "partner": ""}, true))
+		_script("leaderboard_celebration").open(page, {"entry_id": "B".repeat(22), "board": Runs.board_key("long-way-home@4"), "rank": 3, "ticks": 6300, "names": null, "gold_leaf": false, "partner": ""}, true))
 
 func _pages() -> void:
 	await _sheet("Your friend asks to play again", func(page: Control) -> void: page.add_child(_redo_screen()))

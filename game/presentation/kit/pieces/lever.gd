@@ -103,7 +103,12 @@ var _works: RefCounted
 static func build(lever_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/lever.gd").new()
 	piece._make(lever_style if lever_style in HANDLES + MACHINES else "plain", at, parent, Parts.owner_color(str(options.get("owner", "p0"))))
-	if Sets.fits("lever", lever_style): piece._works = SetWorks.new(lever_style, Sets.row(lever_style).lever.beside, piece.root)
+	if Sets.fits("lever", lever_style):
+		var row: Dictionary = Sets.row(lever_style).lever
+		piece._works = SetWorks.new(lever_style, row.beside, piece.root)
+		if row.get("bare", false):
+			for part: Node in piece.anchor.get_children() + piece.root.get_children():
+				if part is Node3D and part != piece._works.model: part.visible = false
 	return piece
 
 ## Shows the lever pulled or let go: eased from here, or at once.

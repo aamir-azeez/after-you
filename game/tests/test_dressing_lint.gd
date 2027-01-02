@@ -512,7 +512,7 @@ static func dressing_faults(world: Node3D, view: Dictionary) -> Array[String]:
 			walls.append(shape)
 			continue
 		if str(prop.get_meta("dressing_kind")) == "bank": grounds.append(shape.merged({"bank": prop}))
-		if str(prop.get_meta("dressing_kind")) == "pier": grounds.append(shape)
+		if str(prop.get_meta("dressing_kind")) in PropRules.LAID: grounds.append(shape)
 		if not parts.has(prop): parts[prop] = []
 		parts[prop].append(shape)
 	var found: Array[String] = []
@@ -736,7 +736,7 @@ static func _loose_banks(props: Array, grounds: Array, view: Dictionary) -> Arra
 
 ## Every built mesh standing where a pip must stand on this stage (the
 ## shared rule, kit/prop_rules.gd stands_in()), one line each. The pips, the
-## carried things (the seed, the Lighthouse lens, a ball at its own spot) and
+## carried things (the seed, Long Way Home lens, a ball at its own spot) and
 ## the garden's four leaves (a plant that opens as it readies, walked through
 ## like grass) are not bodies in the way, nor are a goal bell's two pull ropes
 ## (bell.gd add_pulls(): each thin, drawn as one mesh, there to be taken hold

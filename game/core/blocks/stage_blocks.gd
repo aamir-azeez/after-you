@@ -67,6 +67,7 @@ extends RefCounted
 ##                            (core/physical/low_gravity.gd); with "rim"
 ##                            {"centre_cm": [x, height], "turn"} it is a cabin on a
 ##                            wheel and goes round between them (pieces_rules.gd)
+##                            (a deck on a cart pulled from place to place: the static rolling_deck writes it and its pulls)
 ##   weight_lift           J  platform "id" at "high" while something heavy
 ##                            sits in one of "pads" (a pip, or one of "items")
 ##                            or "also" holds, and none in "top_pads"; at "low"
@@ -399,6 +400,7 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 			var more := {}
 			if bool(block.get("solid", false)): more["solid"] = true
 			if block.has("pace_cm"): more["pace_cm"] = int(block.pace_cm)
+			if block.has("cart_cm"): more["cart_cm"] = block.cart_cm
 			if block.has("rim"): more["rim"] = block.rim
 			_platform(level, stage, str(block.id), block.stops, "", more)
 		"weight_lift":
@@ -516,6 +518,8 @@ static func _place(level: Dictionary, stage: Dictionary, given: Variant, field: 
 static func _point(spec: Dictionary, kind: String, family: String) -> Dictionary:
 	var point := {"id": spec.id, "position_cm": spec.at.duplicate(), "surface_id": spec.surface, "radius_cm": int(spec.get("radius", RADIUS[kind])), "owner_slot": spec.owner}
 	if family == JOURNEY: point["height_cm"] = int(spec.get("height", 0))
+	# A lever that stays as it is once worked (pieces_rules.gd).
+	if spec.get("once", false): point["once"] = true
 	return point
 
 static func _selector(spec: Dictionary) -> Dictionary:
@@ -524,6 +528,8 @@ static func _selector(spec: Dictionary) -> Dictionary:
 	# What a turn button calls it, when "switch" is wrong ("reel").
 	if spec.has("word"): control["word"] = str(spec.word)
 	if spec.has("joined"): control["joined"] = str(spec.joined)
+	# A pull (pieces_rules.gd "moves").
+	if spec.has("moves"): control.merge({"moves": spec.moves.duplicate(true), "deck": str(spec.deck)})
 	return control
 
 static func _value(control: String, value: Variant) -> Dictionary:
@@ -570,6 +576,54 @@ static func big_wheel(spec: Dictionary) -> Dictionary:
 			# No gate opens a stop: the wheel stands where it was wound to.
 			stops[id] = {"any": []}
 		found.blocks.append({"block": "platform", "id": "%s-%d" % [spec.id, cabin], "stops": stops, "rim": {"centre_cm": [int(spec.centre[0]), int(spec.height)], "turn": 0, "winds": spec.winds.duplicate(true)}})
+	return found
+
+## A deck on a cart that is pulled along a track of places and tips at every roll, for a level's source: {"bridges",
+## "blocks"} to add to it, as big_wheel: one platform (its "cart_cm" the cart's own [x, z] at each stop) and one pull
+## (pieces_rules.gd "moves") for each of "pulls", all on one value, "up-<place>" or "down-<place>". Only the values the
+## cart can ever stand at are made.
+## `spec`: {"id", "places": [x, ...], "z", "size": [across, deep], "up", "down": [the deck's middle past the cart's x,
+## its height], "start" (a value), "pulls": [{"id", "at", "surface", "height", "way": 1 on or -1 back}], "from", "to" (the
+## floors it joins), "pace" cm a second, "wet"?: {gap: when}, "held"?: {gap: when}}. Gap i lies between places i and
+## i + 1. Rolling over a gap tips the deck from up to down or down to up, but over a wet one, while its when holds, the
+## cart floats and the deck stays as it is. A held gap is passed only while its when holds.
+static func rolling_deck(spec: Dictionary) -> Dictionary:
+	var places: Array = spec.places
+	var values: Array = [str(spec.start)]
+	var moves := {1: {}, -1: {}}
+	var head := 0
+	while head < values.size():
+		var value: String = values[head]
+		head += 1
+		var pose := value.get_slice("-", 0)
+		var place := int(value.get_slice("-", 1))
+		for way: int in [1, -1]:
+			if place + way < 0 or place + way >= places.size(): continue
+			var gap := mini(place, place + way)
+			var ways: Array = []
+			if spec.get("wet", {}).has(gap): ways.append({"to": "%s-%d" % [pose, place + way], "when": spec.wet[gap]})
+			ways.append({"to": "%s-%d" % ["down" if pose == "up" else "up", place + way]})
+			if spec.get("held", {}).has(gap):
+				for move: Dictionary in ways: move["when"] = {"all": [spec.held[gap], move.when]} if move.has("when") else spec.held[gap]
+			moves[way][value] = ways
+			for move: Dictionary in ways:
+				if move.to not in values: values.append(move.to)
+	values.sort_custom(func(a: String, b: String) -> bool: return [int(a.get_slice("-", 1)), a] < [int(b.get_slice("-", 1)), b])
+	var found := {"bridges": [], "blocks": []}
+	var stops: Dictionary = {}
+	var cart: Dictionary = {}
+	for value: String in [spec.start] + values.filter(func(each: String) -> bool: return each != spec.start):
+		var at: Array = spec[value.get_slice("-", 0)]
+		var x := int(places[int(value.get_slice("-", 1))])
+		var left := x + int(at[0]) - int(spec.size[0]) / 2
+		var top := int(spec.z) - int(spec.size[1]) / 2
+		var id := "%s-%s" % [spec.id, value]
+		found.bridges.append({"id": id, "rect_cm": [left, top, left + int(spec.size[0]), top + int(spec.size[1])], "from_surface": str(spec.from), "to_surface": str(spec.to), "height_cm": int(at[1])})
+		stops[id] = _value(str(spec.pulls[0].id), value)
+		cart[id] = [x, int(spec.z)]
+	for pull: Dictionary in spec.pulls:
+		found.blocks.append({"block": "selector", "id": pull.id, "at": pull.at, "surface": pull.surface, "owner": pull.get("owner", "p0"), "height": pull.get("height", 0), "values": values, "initial": spec.start, "joined": spec.id, "moves": moves[int(pull.way)], "deck": spec.id})
+	found.blocks.append({"block": "platform", "id": spec.id, "stops": stops, "pace_cm": int(spec.pace), "cart_cm": cart})
 	return found
 
 ## A moving platform (rules 20): a gate for each stop, in order, and the

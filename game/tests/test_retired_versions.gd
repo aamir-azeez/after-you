@@ -100,7 +100,7 @@ func _duels() -> void:
 			{"members": [HOST, GUEST], "you": true, "steps": 3, "ticks": 3240, "turn": 0, "finished": false, "left": false, "check": "none", "room_id": OLD_ROOM, "invite_code": "abcdefabcdefabcdefab", "hosting": true},
 			{"members": ["FFFFFFFFFFFFFFFFFFFFFF", null], "you": false, "steps": 2, "ticks": 2760, "turn": 1, "finished": false, "left": false, "check": "none"}]}
 	var current := view.duplicate(true)
-	current.board = Runs.board_key(Registry.LIGHTHOUSE)
+	current.board = Runs.board_key("long-way-home@4")
 	current.duel_id = "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0"
 	var lobby := Duels.valid_lobby({"schema_version": 1, "party": {"partner": GUEST, "intact": true, "invites_in": [], "invite_out": null}, "duels": [view, current]})
 	_check(not lobby.is_empty() and lobby.duels.size() == 1 and lobby.duels[0].board == current.board, "a duel on a retired version is not in the lobby, the current one stays")

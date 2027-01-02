@@ -66,6 +66,10 @@
 		"item_up_cloth_2",
 		"item_down_cloth_1",
 		"item_down_cloth_2",
+		"item_up_puff_1",
+		"item_up_puff_2",
+		"item_down_puff_1",
+		"item_down_puff_2",
 		"item_up_fruit_seed_1",
 		"item_up_fruit_seed_2",
 		"item_down_fruit_seed_1",
@@ -147,9 +151,6 @@
 		"ending_glug",
 		"ending_puff",
 		"ending_burp",
-		"foghorn_burp",
-		"gull_fall",
-		"bellows",
 		"ending_liftoff",
 		"ending_rocket_liftoff",
 		"rope_creak",
@@ -178,6 +179,10 @@
 		"whistle",
 		"raspberry_1",
 		"raspberry_2",
+		"cart_far",
+		"cart_call",
+		"cart_puff",
+		"cart_squeak",
 		"bell_ting",
 		"flourish_stage",
 		"flourish_keepsake",
@@ -282,30 +287,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -346,14 +327,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -379,14 +352,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -619,14 +584,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -882,30 +839,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -923,14 +856,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -1090,14 +1015,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -1250,14 +1167,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_landed:lens"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -1290,20 +1199,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -1311,7 +1212,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -1319,7 +1220,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -1330,20 +1231,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -1351,7 +1244,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -1359,7 +1252,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -1368,14 +1261,6 @@
 					],
 					"cues": [
 						"item_thrown:handle"
-					]
-				},
-				"item_thrown:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_thrown:lens"
 					]
 				},
 				"item_thrown:probe-item": {
@@ -1482,14 +1367,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -1530,14 +1407,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -1554,31 +1423,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -1610,22 +1455,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -1635,22 +1464,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -1808,17 +1621,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -1865,22 +1667,18 @@
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
-				"item_landed:lens",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_thrown:handle",
-				"item_thrown:lens",
 				"item_thrown:probe-item",
 				"item_thrown:seed",
 				"spirit_knocked",
@@ -1891,15 +1689,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -2025,30 +1814,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -2089,14 +1854,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -2122,14 +1879,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -2362,14 +2111,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -2625,30 +2366,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -2666,14 +2383,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -2833,14 +2542,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -2993,14 +2694,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -3033,20 +2726,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -3054,7 +2739,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -3062,7 +2747,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -3073,20 +2758,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -3094,7 +2771,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -3102,18 +2779,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -3225,14 +2894,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -3273,14 +2934,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -3297,31 +2950,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -3353,22 +2982,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -3378,22 +2991,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -3551,17 +3148,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -3610,19 +3196,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -3634,15 +3216,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -3768,30 +3341,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -3832,14 +3381,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -3865,14 +3406,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -4105,14 +3638,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -4368,30 +3893,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -4409,14 +3910,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -4576,14 +4069,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -4736,14 +4221,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -4776,20 +4253,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -4797,7 +4266,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -4805,7 +4274,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -4816,20 +4285,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -4837,7 +4298,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -4845,18 +4306,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -4968,14 +4421,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -5016,14 +4461,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -5040,31 +4477,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -5096,22 +4509,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -5121,22 +4518,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -5294,17 +4675,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -5353,19 +4723,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -5377,15 +4743,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -5511,30 +4868,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -5575,14 +4908,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -5608,14 +4933,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -5848,14 +5165,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -6111,30 +5420,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -6152,14 +5437,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -6319,14 +5596,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -6479,14 +5748,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -6519,20 +5780,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -6540,7 +5793,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -6559,20 +5812,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -6580,7 +5825,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -6592,14 +5837,6 @@
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -6711,14 +5948,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -6759,14 +5988,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -6783,31 +6004,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -6839,22 +6036,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -6864,22 +6045,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -7037,17 +6202,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -7096,19 +6250,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_fruit_seed_2",
-				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_fruit_seed_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -7120,15 +6270,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -7254,30 +6395,6 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -7318,14 +6435,6 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -7351,14 +6460,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -7591,14 +6692,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -7854,30 +6947,6 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -7895,14 +6964,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -8055,14 +7116,6 @@
 					]
 				},
 				"closing:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:rest-tower": {
 					"audible": [
 						true
 					],
@@ -8222,14 +7275,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -8262,20 +7307,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -8283,7 +7320,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -8291,7 +7328,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -8302,20 +7339,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -8323,7 +7352,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -8331,18 +7360,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -8454,14 +7475,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -8502,14 +7515,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -8526,31 +7531,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -8582,22 +7563,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -8607,22 +7572,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -8780,17 +7729,6 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -8839,19 +7777,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -8867,16 +7801,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"switch_set",
 				"valve_turned",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -8997,30 +7922,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -9061,14 +7962,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -9094,14 +7987,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -9334,14 +8219,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -9597,30 +8474,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -9638,14 +8491,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -9798,14 +8643,6 @@
 					]
 				},
 				"closing:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rest-tower": {
 					"audible": [
 						true
 					],
@@ -9965,14 +8802,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_landed:lens"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -10005,20 +8834,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -10026,7 +8847,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -10034,7 +8855,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -10045,20 +8866,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -10066,7 +8879,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -10074,7 +8887,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -10083,14 +8896,6 @@
 					],
 					"cues": [
 						"item_thrown:handle"
-					]
-				},
-				"item_thrown:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_thrown:lens"
 					]
 				},
 				"item_thrown:probe-item": {
@@ -10197,14 +9002,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -10245,14 +9042,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -10269,31 +9058,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -10325,22 +9090,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -10350,22 +9099,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -10523,17 +9256,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -10580,22 +9302,18 @@
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
-				"item_landed:lens",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_thrown:handle",
-				"item_thrown:lens",
 				"item_thrown:probe-item",
 				"item_thrown:seed",
 				"spirit_knocked",
@@ -10606,15 +9324,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -10740,30 +9449,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -10804,14 +9489,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -10837,14 +9514,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -11077,14 +9746,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -11340,30 +10001,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -11381,14 +10018,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -11548,14 +10177,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -11708,14 +10329,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_landed:lens"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -11748,20 +10361,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -11769,7 +10374,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -11777,7 +10382,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -11788,20 +10393,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -11809,7 +10406,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -11817,7 +10414,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -11826,14 +10423,6 @@
 					],
 					"cues": [
 						"item_thrown:handle"
-					]
-				},
-				"item_thrown:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_thrown:lens"
 					]
 				},
 				"item_thrown:probe-item": {
@@ -11940,14 +10529,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -11988,14 +10569,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -12012,31 +10585,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -12068,22 +10617,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -12093,22 +10626,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -12266,17 +10783,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -12323,22 +10829,18 @@
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
-				"item_landed:lens",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_thrown:handle",
-				"item_thrown:lens",
 				"item_thrown:probe-item",
 				"item_thrown:seed",
 				"spirit_knocked",
@@ -12349,15 +10851,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -12483,30 +10976,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -12547,14 +11016,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -12580,14 +11041,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -12820,14 +11273,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -13083,30 +11528,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -13124,14 +11545,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -13291,14 +11704,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -13451,14 +11856,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -13491,20 +11888,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -13512,7 +11901,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -13520,7 +11909,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -13531,20 +11920,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -13552,7 +11933,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -13560,18 +11941,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -13683,14 +12056,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -13731,14 +12096,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -13755,31 +12112,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -13811,22 +12144,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -13836,22 +12153,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -14009,17 +12310,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -14068,19 +12358,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -14092,15 +12378,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -14226,30 +12503,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -14290,14 +12543,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -14323,14 +12568,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -14563,14 +12800,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -14826,30 +13055,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -14867,14 +13072,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -15034,14 +13231,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -15194,14 +13383,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -15234,20 +13415,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -15255,7 +13428,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -15263,7 +13436,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -15274,20 +13447,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -15295,7 +13460,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -15303,18 +13468,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -15426,14 +13583,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -15474,14 +13623,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -15498,31 +13639,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -15554,22 +13671,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -15579,22 +13680,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -15752,17 +13837,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -15811,19 +13885,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -15835,15 +13905,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -15969,30 +14030,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -16033,14 +14070,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -16066,14 +14095,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -16306,14 +14327,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -16569,30 +14582,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -16610,14 +14599,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -16770,14 +14751,6 @@
 					]
 				},
 				"closing:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rest-tower": {
 					"audible": [
 						true
 					],
@@ -16937,14 +14910,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -16977,20 +14942,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -16998,7 +14955,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -17017,20 +14974,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -17038,7 +14987,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -17050,14 +14999,6 @@
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -17169,14 +15110,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -17217,14 +15150,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -17241,31 +15166,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -17297,22 +15198,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -17322,22 +15207,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -17495,17 +15364,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -17554,19 +15412,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_fruit_seed_2",
-				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_fruit_seed_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -17578,15 +15432,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -17712,30 +15557,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -17776,14 +15597,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -17809,14 +15622,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -18049,14 +15854,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -18312,30 +16109,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -18353,14 +16126,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -18513,14 +16278,6 @@
 					]
 				},
 				"closing:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rest-tower": {
 					"audible": [
 						true
 					],
@@ -18680,14 +16437,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_landed:lens"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -18720,20 +16469,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -18741,7 +16482,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -18749,7 +16490,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -18760,20 +16501,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -18781,7 +16514,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -18789,7 +16522,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
@@ -18798,14 +16531,6 @@
 					],
 					"cues": [
 						"item_thrown:handle"
-					]
-				},
-				"item_thrown:lens": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_thrown:lens"
 					]
 				},
 				"item_thrown:probe-item": {
@@ -18912,14 +16637,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -18960,14 +16677,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -18984,31 +16693,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -19040,22 +16725,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -19065,22 +16734,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -19238,17 +16891,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -19295,22 +16937,18 @@
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
-				"item_landed:lens",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_thrown:handle",
-				"item_thrown:lens",
 				"item_thrown:probe-item",
 				"item_thrown:seed",
 				"spirit_knocked",
@@ -19321,1758 +16959,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"flourish_stage",
-				"spirit_teeter",
-				"swap_sparkle",
-				"seed_thrown",
-				"winch_unwound",
-				"spirit_teeter",
-				"turn_finished",
-				"unknown-probe-event"
-			]
-		},
-		"sleeping-lighthouse@3": {
-			"single": {
-				"ability:sleep:p0": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"ability_sleep"
-					]
-				},
-				"bell": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bell_rung"
-					]
-				},
-				"bridge_opened": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:attic-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:balcony-hatch": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:bank-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:bend-boards": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:blue-stair": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:bollard-step": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:boom-jetty": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:boom-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:cliff-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:door": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:far-gate": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:far-home": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:friend-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:garden-arch": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:garden-door": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:gate-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:high-boards": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:high-stair": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:jetty-1": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:jetty-2": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:jetty-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:lift-high": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:lift-low": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:line-step": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:lock-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:loft-stairs": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:long-stair": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:low-boards": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:lower-causeway": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:lower-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:lower-hall-passage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:middle-far": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:middle-jetty": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:middle-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:mill-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:mole-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:north-boards": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:plank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:porch-door": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:probe-route": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:quay-step": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:red-passage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:reed-stones": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:riverbed": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:room-return": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-bridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-span": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rope-walk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:s1": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:s2": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:s3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:s4": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:sand-1": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:sea-gate-in": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:sea-gate-out": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:shore-middle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:stair": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:stones": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:stones-1": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:stones-2": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:sunroom-entry": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:well-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:west-boards": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:west-relay": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:wheel-high": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:wheel-low": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:workshop-entry": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:workshop-return": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"closing:bar-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:blue-stair": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:bollard-step": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:boom-jetty": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:cliff-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:door": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:far-home": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:jetty-1": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:jetty-2": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:jetty-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:line-step": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:lock-west": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:log": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:long-stair": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:low-boards": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:lower-causeway": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:lower-hall-passage": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:middle-jetty": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:middle-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:mill-steps": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:near-crossing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:plank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:quay-catwalk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:quay-step": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:riverbed": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:room-return": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-bridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-span": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rope-walk": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:sand-1": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:stones-1": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:stones-2": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:stones-3": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:well-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:west-relay": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"drop": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
-				"handoff_claim": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_caught"
-					]
-				},
-				"handoff_offer": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"handoff_offered"
-					]
-				},
-				"item_caught:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_caught"
-					]
-				},
-				"item_caught:probe-item": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_caught"
-					]
-				},
-				"item_caught:seed": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_caught"
-					]
-				},
-				"item_drifted:pipsport": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"item_drifted:pipsport"
-					]
-				},
-				"item_given:probe-item": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_given"
-					]
-				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
-				"item_landed:probe-item": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
-				"item_landed:seed": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
-				"item_lost:probe-item": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_lost"
-					]
-				},
-				"item_put:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_1"
-					]
-				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_glass_1"
-					]
-				},
-				"item_put:pipsport": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
-				"item_put:probe-item": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_1"
-					]
-				},
-				"item_put:seed": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
-				"item_taken:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_1"
-					]
-				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_glass_1"
-					]
-				},
-				"item_taken:pipsport": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
-				"item_taken:probe-item": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_1"
-					]
-				},
-				"item_taken:seed": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
-				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:probe-item": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:seed": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"knocked:probe-swing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"spirit_knocked"
-					]
-				},
-				"lever": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"lever_pulled"
-					]
-				},
-				"lifesaved:p0": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"lifesaver_pop"
-					]
-				},
-				"rode:lift": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"platform_rode"
-					]
-				},
-				"rode:little-lift": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"platform_rode"
-					]
-				},
-				"rode:probe-platform": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"platform_rode"
-					]
-				},
-				"rode:wheel": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"platform_rode"
-					]
-				},
-				"sank:probe-stone": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"stone_sank"
-					]
-				},
-				"selector:bank-swing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:basin": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:court-fork": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:crossing-return": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:current": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:final-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:garden-return": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:hall-lamp": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:high-return": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:home-swing": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:pool": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:porch-shutter": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:probe-selector": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:stream": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:walk-gate": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"stage_complete": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"flourish_stage"
-					]
-				},
-				"stepped_back:p0": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"spirit_teeter"
-					]
-				},
-				"swapped": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"swap_sparkle"
-					]
-				},
-				"swing:well-crane": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"swing_creak:well-crane": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"winch_unwound"
-					]
-				},
-				"tipping:probe-wheel": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"spirit_teeter"
-					]
-				},
-				"turn_finished": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"turn_finished"
-					]
-				},
-				"unknown-probe-event": {
-					"audible": [
-						false
-					],
-					"cues": [
-						"unknown-probe-event"
-					]
-				}
-			},
-			"together": [
-				"ability_sleep",
-				"bell_rung",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"seed_landed",
-				"seed_caught",
-				"handoff_offered",
-				"seed_caught",
-				"seed_caught",
-				"seed_caught",
-				"item_drifted:pipsport",
-				"item_given",
-				"seed_landed",
-				"seed_landed",
-				"seed_landed",
-				"item_lost",
-				"item_down_paper_1",
-				"item_down_glass_2",
-				"item_down_paper_2",
-				"item_down_paper_1",
-				"item_down_paper_2",
-				"item_up_paper_1",
-				"item_up_glass_2",
-				"item_up_paper_2",
-				"item_up_paper_1",
-				"item_up_paper_2",
-				"seed_thrown",
-				"seed_thrown",
-				"seed_thrown",
-				"seed_thrown",
-				"spirit_knocked",
-				"lever_pulled",
-				"lifesaver_pop",
-				"platform_rode",
-				"platform_rode",
-				"platform_rode",
-				"platform_rode",
-				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -21198,30 +17084,6 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -21262,14 +17124,6 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -21295,14 +17149,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -21535,14 +17381,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -21798,30 +17636,6 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -21839,14 +17653,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -22006,14 +17812,6 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -22166,14 +17964,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -22206,20 +17996,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -22227,7 +18009,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -22235,7 +18017,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -22246,20 +18028,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -22267,7 +18041,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -22275,18 +18049,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -22398,14 +18164,6 @@
 						"valve_turned"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -22446,14 +18204,6 @@
 						"valve_turned"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -22470,31 +18220,7 @@
 						"valve_turned"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -22526,22 +18252,6 @@
 						"valve_turned"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -22551,22 +18261,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"valve_turned"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -22724,17 +18418,6 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -22783,19 +18466,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -22807,15 +18486,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"valve_turned",
-				"valve_turned",
-				"valve_turned",
-				"valve_turned",
-				"valve_turned",
-				"valve_turned",
-				"valve_turned",
-				"valve_turned",
-				"valve_turned",
 				"valve_turned",
 				"valve_turned",
 				"valve_turned",
@@ -22941,30 +18611,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -23005,14 +18651,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -23038,14 +18676,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -23278,14 +18908,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -23541,30 +19163,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -23582,14 +19180,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -23749,14 +19339,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -23909,14 +19491,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -23949,20 +19523,12 @@
 						"item_down_metal_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_1"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:probe-item": {
@@ -23970,7 +19536,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:seed": {
@@ -23978,7 +19544,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -23989,20 +19555,12 @@
 						"item_up_metal_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_1"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:probe-item": {
@@ -24010,7 +19568,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:seed": {
@@ -24018,18 +19576,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -24141,14 +19691,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -24189,14 +19731,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -24213,31 +19747,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -24269,22 +19779,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -24294,22 +19788,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -24467,17 +19945,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -24526,19 +19993,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
 				"item_down_metal_2",
-				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_up_metal_2",
-				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -24550,15 +20013,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -24684,30 +20138,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -24748,14 +20178,6 @@
 						"bridge_opened"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -24781,14 +20203,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -25021,14 +20435,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -25284,30 +20690,6 @@
 						"bridge_closed"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -25325,14 +20707,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -25485,14 +20859,6 @@
 					]
 				},
 				"closing:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed"
-					]
-				},
-				"closing:rest-tower": {
 					"audible": [
 						true
 					],
@@ -25652,14 +21018,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -25692,20 +21050,12 @@
 						"item_down_metal_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_1"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:probe-item": {
@@ -25713,7 +21063,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:seed": {
@@ -25721,7 +21071,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -25732,20 +21082,12 @@
 						"item_up_metal_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_1"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:probe-item": {
@@ -25753,7 +21095,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:seed": {
@@ -25761,18 +21103,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -25884,14 +21218,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -25932,14 +21258,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -25956,31 +21274,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -26012,22 +21306,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -26037,22 +21315,6 @@
 					]
 				},
 				"selector:tide": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
 					"audible": [
 						true
 					],
@@ -26210,17 +21472,6 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_opened",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
-				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -26269,19 +21520,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
 				"item_down_metal_2",
-				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_up_metal_2",
-				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -26293,15 +21540,6 @@
 				"platform_rode",
 				"platform_rode",
 				"stone_sank",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"switch_set",
 				"switch_set",
@@ -26427,30 +21665,6 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
 				"bridge_opened:door": {
 					"audible": [
 						true
@@ -26491,14 +21705,6 @@
 						"bridge_opened_water"
 					]
 				},
-				"bridge_opened:gallery-ladder": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
 				"bridge_opened:garden-arch": {
 					"audible": [
 						true
@@ -26524,14 +21730,6 @@
 					]
 				},
 				"bridge_opened:gate-post": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:harbour-court": {
 					"audible": [
 						true
 					],
@@ -26764,14 +21962,6 @@
 					]
 				},
 				"bridge_opened:relay-east": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_opened_water"
-					]
-				},
-				"bridge_opened:rest-tower": {
 					"audible": [
 						true
 					],
@@ -27027,30 +22217,6 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:court-north": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:court-rest": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:court-south": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
 				"closing:door": {
 					"audible": [
 						true
@@ -27068,14 +22234,6 @@
 					]
 				},
 				"closing:footbridge": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
-				"closing:gallery-ladder": {
 					"audible": [
 						true
 					],
@@ -27235,14 +22393,6 @@
 						"bridge_closed_water"
 					]
 				},
-				"closing:rest-tower": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"bridge_closed_water"
-					]
-				},
 				"closing:riverbed": {
 					"audible": [
 						true
@@ -27395,14 +22545,6 @@
 						"item_given"
 					]
 				},
-				"item_landed:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_landed"
-					]
-				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -27435,20 +22577,12 @@
 						"item_down_paper_1"
 					]
 				},
-				"item_put:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_down_paper_2"
-					]
-				},
 				"item_put:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -27456,7 +22590,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -27464,7 +22598,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_taken:handle": {
@@ -27475,20 +22609,12 @@
 						"item_up_paper_1"
 					]
 				},
-				"item_taken:lens": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"item_up_paper_2"
-					]
-				},
 				"item_taken:pipsport": {
 					"audible": [
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -27496,7 +22622,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -27504,18 +22630,10 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_thrown:handle": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"seed_thrown"
-					]
-				},
-				"item_thrown:lens": {
 					"audible": [
 						true
 					],
@@ -27627,14 +22745,6 @@
 						"switch_set"
 					]
 				},
-				"selector:court-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:crossing-return": {
 					"audible": [
 						true
@@ -27675,14 +22785,6 @@
 						"switch_set"
 					]
 				},
-				"selector:harbour-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:high-return": {
 					"audible": [
 						true
@@ -27699,31 +22801,7 @@
 						"switch_set"
 					]
 				},
-				"selector:lens-crank": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:lock": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:north-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:path-selector": {
 					"audible": [
 						true
 					],
@@ -27755,22 +22833,6 @@
 						"switch_set"
 					]
 				},
-				"selector:rest-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:south-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
 				"selector:stream": {
 					"audible": [
 						true
@@ -27785,22 +22847,6 @@
 					],
 					"cues": [
 						"valve_turned"
-					]
-				},
-				"selector:tower-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
-					]
-				},
-				"selector:upper-mirror": {
-					"audible": [
-						true
-					],
-					"cues": [
-						"switch_set"
 					]
 				},
 				"selector:walk-gate": {
@@ -27953,17 +22999,6 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_opened_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
-				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -28012,19 +23047,15 @@
 				"item_given",
 				"seed_landed",
 				"seed_landed",
-				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
-				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -28051,16 +23082,7 @@
 				"switch_set",
 				"switch_set",
 				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
-				"switch_set",
 				"valve_turned",
-				"switch_set",
-				"switch_set",
 				"switch_set",
 				"flourish_stage",
 				"spirit_teeter",
@@ -28086,20 +23108,15 @@
 		"bridge_opened:boom-jetty",
 		"bridge_opened:boom-post",
 		"bridge_opened:cliff-steps",
-		"bridge_opened:court-north",
-		"bridge_opened:court-rest",
-		"bridge_opened:court-south",
 		"bridge_opened:door",
 		"bridge_opened:far-gate",
 		"bridge_opened:far-home",
 		"bridge_opened:footbridge",
 		"bridge_opened:friend-crossing",
-		"bridge_opened:gallery-ladder",
 		"bridge_opened:garden-arch",
 		"bridge_opened:garden-door",
 		"bridge_opened:gate-catwalk",
 		"bridge_opened:gate-post",
-		"bridge_opened:harbour-court",
 		"bridge_opened:high-boards",
 		"bridge_opened:high-stair",
 		"bridge_opened:jetty-1",
@@ -28129,7 +23146,6 @@
 		"bridge_opened:red-passage",
 		"bridge_opened:reed-stones",
 		"bridge_opened:relay-east",
-		"bridge_opened:rest-tower",
 		"bridge_opened:riverbed",
 		"bridge_opened:room-return",
 		"bridge_opened:rope-bridge",
@@ -28161,13 +23177,9 @@
 		"closing:bollard-step",
 		"closing:boom-jetty",
 		"closing:cliff-steps",
-		"closing:court-north",
-		"closing:court-rest",
-		"closing:court-south",
 		"closing:door",
 		"closing:far-home",
 		"closing:footbridge",
-		"closing:gallery-ladder",
 		"closing:gate-post",
 		"closing:jetty-1",
 		"closing:jetty-2",
@@ -28187,7 +23199,6 @@
 		"closing:quay-catwalk",
 		"closing:quay-step",
 		"closing:relay-east",
-		"closing:rest-tower",
 		"closing:riverbed",
 		"closing:room-return",
 		"closing:rope-bridge",
@@ -28207,22 +23218,18 @@
 		"item_caught:seed",
 		"item_drifted:pipsport",
 		"item_given:probe-item",
-		"item_landed:lens",
 		"item_landed:probe-item",
 		"item_landed:seed",
 		"item_lost:probe-item",
 		"item_put:handle",
-		"item_put:lens",
 		"item_put:pipsport",
 		"item_put:probe-item",
 		"item_put:seed",
 		"item_taken:handle",
-		"item_taken:lens",
 		"item_taken:pipsport",
 		"item_taken:probe-item",
 		"item_taken:seed",
 		"item_thrown:handle",
-		"item_thrown:lens",
 		"item_thrown:probe-item",
 		"item_thrown:seed",
 		"knocked:probe-swing",
@@ -28236,28 +23243,19 @@
 		"selector:bank-swing",
 		"selector:basin",
 		"selector:court-fork",
-		"selector:court-mirror",
 		"selector:crossing-return",
 		"selector:current",
 		"selector:final-mirror",
 		"selector:garden-return",
 		"selector:hall-lamp",
-		"selector:harbour-mirror",
 		"selector:high-return",
 		"selector:home-swing",
-		"selector:lens-crank",
 		"selector:lock",
-		"selector:north-mirror",
-		"selector:path-selector",
 		"selector:pool",
 		"selector:porch-shutter",
 		"selector:probe-selector",
-		"selector:rest-mirror",
-		"selector:south-mirror",
 		"selector:stream",
 		"selector:tide",
-		"selector:tower-mirror",
-		"selector:upper-mirror",
 		"selector:walk-gate",
 		"stage_complete",
 		"stepped_back:p0",

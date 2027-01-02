@@ -1969,6 +1969,8 @@ func _step_watch() -> void:
 ## One tick of the friend's turn, by its recorded input.
 func _advance_watch(_input: Dictionary) -> void:
 	if mode != "watch" or bool(sim.get("finished")) or not memory_wait.waiting(): return
+	# The camera goes with whatever either pip of the turn shown sets going.
+	if "drift_own_only" in world: world.drift_own_only = false
 	var before := ability_turn.actor_spots()
 	var input: Dictionary = memory_wait.playback_input()
 	var state: Dictionary = sim.step(input)
@@ -2353,7 +2355,9 @@ func _physics_process(_delta: float) -> void:
 			return
 		_step_replay()
 		return
-	elif _fast_forward_wait():
+	# A touch wakes a pip dozing on a ride, whatever is stepping its wait.
+	if memory_wait.riding() and (stick.value != Vector2.ZERO or _keyboard_move() != Vector2.ZERO): memory_wait.wake_up()
+	if _fast_forward_wait():
 		ability_turn.drop_throw_press()
 		return
 	elif _standing_still():
@@ -2364,7 +2368,7 @@ func _physics_process(_delta: float) -> void:
 	else:
 		var move: Vector2 = stick.value
 		var aiming := ability_turn.throw_aiming()
-		var keyboard := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+		var keyboard := _keyboard_move()
 		if keyboard.length() > 0:
 			move = keyboard.limit_length()
 		move = ability_turn.throw_still(move)
@@ -2386,6 +2390,10 @@ func _physics_process(_delta: float) -> void:
 	if bool(sim.get("finished")): ability_turn.close_throw_aim()
 	if ability_turn.sleep_due: ability_turn.begin_sleep()
 
+
+## The way the arrow or WASD keys held now point.
+static func _keyboard_move() -> Vector2:
+	return Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 
 ## The solo ticks played since the last hand-over go to the phone's solo tally.
 func _hand_solo_time() -> void:
@@ -2432,6 +2440,7 @@ func advance_input(input: Dictionary) -> void:
 	if mode == "replay":
 		if not _replay_ready() or replay_cursor >= replay_frames.size(): return
 		input = replay_frames[replay_cursor]
+	memory_wait.note_input(input)
 	# Both touch/keyboard input and input-driven QA use this single tick path.
 	var before := ability_turn.actor_spots()
 	var state: Dictionary = sim.step(input)
@@ -2815,8 +2824,12 @@ func _request_jump() -> void:
 	elif LowGravity.jump_late(sim, sim.active_slot): _toast(PlayerCopy.JUMP_NO_TIME)
 	else: jump_pressed = true
 
+## Whether a press on `action` is played: one that works, or one that does nothing but can say why ("why").
+static func _takes_press(action: Dictionary) -> bool:
+	return bool(action.get("enabled", false)) or action.has("why")
+
 func _request_action() -> void:
-	if running and not backgrounded and mode=="play" and not ability_turn.throw_aiming() and sim.context_action().get("enabled",false):
+	if running and not backgrounded and mode=="play" and not ability_turn.throw_aiming() and _takes_press(sim.context_action()):
 		action_pressed=true
 
 

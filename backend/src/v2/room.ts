@@ -16,10 +16,10 @@ import { clearTurnHints, deliverTurnHints, initializeNotifications, queueRedoHin
 import type { RoomHint } from "../notifications";
 import { ApiError, IDEMPOTENCY_PATTERN, canonicalJson, digest, equalHash, fail, integer, object, ok, text, type Outcome } from "../protocol";
 import { MAX_V2_BODY_BYTES, acceptedRecording, chapter, boundedTurnValue, checkpointV2, exact, initialCheckpoint, recordingV2, type CheckpointV2, type RecordingV2, type Slot } from "./protocol";
-import { paid, sameChapter } from "./chapters";
+import { paid, replaced, sameChapter } from "./chapters";
 import { checkpointAt } from "./checkpoint-chain";
 import { MAX_ROOM_PAIRS, MAX_ROOM_TURNS } from "./row-bound";
-import { carryFits, fingerprint, firstSlot, isFingerprint, joinNeeds, mustFinish, turnId, turnSlot } from "./open-turns";
+import { carryFits, fingerprint, firstSlot, isFingerprint, joinNeeds, LET_GO_JOIN, mustFinish, turnId, turnSlot } from "./open-turns";
 import { isStub } from "./history-blob";
 import { clearAttempts, clearHistory, noteHistorySupport, storedAttempts, type AttemptRecord, type HistorySupport } from "./history";
 import { v1Transferred, offloadedCount, stubReleased, acknowledgeAttempt, archived, attemptDownload, checkedUpload, historyView, loadChain, parseAck, parseWant, restoreAttempt, wantAttempt, type HistoryRoom, type HistoryView } from "./history-room";
@@ -1129,6 +1129,8 @@ export class RoomV2 extends DurableObject<Env> {
     if (this.member(state, player)) { recordMemberName(this.ctx.storage, player, name); recordMember(this.ctx.storage, player, pollen); recordMemberLook(this.ctx.storage, player, look); recordPersonality(this.ctx.storage, this.seatOf(state, player), personality); return ok(this.view(state, player)); }
     if (Date.parse(state.invite_expires_at) < Date.now()) return fail(410, "invite_expired");
     if (state.guest_id) return fail(409, "room_full");
+    // An app that came with the level in its place has no way to open this one: refused before it takes the seat.
+    if (replaced(selected) && supportedVersions?.includes(LET_GO_JOIN)) return fail(422, "unsupported_chapter");
     if (!chapterOpen(state.level_id, open)) return fail(403, CHAPTER_NOT_OPEN);
     if (admission) admitToDuelLink(this.ctx.storage, player, admission.known);
     // Anyone outside the pair gets a refusal every app has words for. A public duel's open seat answers as a gone duel,

@@ -91,9 +91,9 @@ func _run() -> void:
 	var screens: Array = [
 		[_screen, CONSERVATORY], [_screen, WISHING_WELL], [_screen, WISHING_WELL, true],
 		[_screen, TURN_OF_THE_TIDE], [_screen, TURN_OF_THE_TIDE, true], [_screen, Registry.FIRST_STEPS, true],
-		[_screen, Registry.RELAY], [_screen, Registry.LIGHTHOUSE],
+		[_screen, Registry.RELAY], [_screen, "long-way-home@4"],
 		[_finished_screen, WISHING_WELL], [_replay_screen, WISHING_WELL],
-		[_back_mid_build, CONSERVATORY], [_back_mid_build, TURN_OF_THE_TIDE], [_back_mid_build, Registry.LIGHTHOUSE],
+		[_back_mid_build, CONSERVATORY], [_back_mid_build, TURN_OF_THE_TIDE], [_back_mid_build, "long-way-home@4"],
 	]
 	var started := Time.get_ticks_msec()
 	for entry: Array in screens:

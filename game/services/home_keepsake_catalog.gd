@@ -84,6 +84,31 @@ static func _paid_chapters() -> Array:
 	_paid_known = true
 	return _paid_keys
 
+## The ledger's places of a level that is gone (a descriptor's "replaces"), in stage order: kept as saved and never
+## shown as places, but the keepsake in its place still counts them (home_keepsake_states.gd gone_marks()).
+static func gone_places(level: String) -> Array[String]:
+	var result: Array[String] = []
+	for stage: String in Index.replaced().get(level, {}).get("stages", []): result.append(level + "/" + stage)
+	return result
+
+## Every place a ledger may hold that is not shown, {place id: level id}.
+static var GONE: Dictionary = _gone()
+
+static func _gone() -> Dictionary:
+	var result: Dictionary = {}
+	for level: String in Index.replaced():
+		for id: String in gone_places(level): result[id] = level
+	result.make_read_only()
+	return result
+
+## Whether a saved mark is one this build keeps: a place, or one of a level that is gone.
+static func known(id: String) -> bool:
+	return GONE.has(id) or not by_id(id).is_empty()
+
+## The most marks a ledger can hold.
+static func most_marks() -> int:
+	return ROWS.size() + GONE.size() + RETIRED_PLACES
+
 static func by_id(id: String) -> Dictionary:
 	for item: Dictionary in all():
 		if item.id == id: return item

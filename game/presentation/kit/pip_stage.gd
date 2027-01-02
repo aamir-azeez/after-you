@@ -27,12 +27,20 @@ const ZOOM_OUT := 1.12
 ## Wardrobe's Hat and Leaf tiles, so the item reads big. The pip keeps its size and a wide item may clip.
 const HEAD_FOV := 17.0
 const HEAD_AT := Vector3(0.0, 0.72, 0.0)
+const HEAD_PULL := 1.3
 ## With a tall item: how much farther the camera stands, and how much higher
 ## it looks.
 ## An item reaching more than this (metres) past the pip's outline pulls the views back.
 const REACH_MIN := 0.01
 const REACH_PULL := 1.15
 const REACH_LIFT := 0.04
+## An item that reaches further than TALL_FROM: this much more, by the metre past it.
+const TALL_FROM := 0.3
+const TALL_PULL := 1.1
+const TALL_LIFT := 0.5
+## Home's small pips stand closer to begin with, so a tall item takes more there.
+const SMALL_TALL_PULL := 1.8
+const SMALL_TALL_LIFT := 0.85
 ## With a wide item: how much farther the camera stands, and how far it moves
 ## toward the item's side (+x: the view turns the pip's right side away).
 const WIDE_PULL := 1.25
@@ -93,19 +101,20 @@ static func pip(color: Color, outfit: Dictionary, face: StringName = REST_FACE) 
 ## pip's outline or a wide one (as the
 ## pip wears it: cleaned, so an item it can't wear never moves the camera).
 static func frame(camera: Camera3D, outfit: Dictionary, record_player := false, fixed_fov := 0.0) -> void:
-	# A fixed view (Home's small pips) ignores the outfit: the pip keeps its size and a worn item may clip.
-	camera.fov = fixed_fov if fixed_fov > 0.0 else FOV
-	if is_equal_approx(fixed_fov, HEAD_FOV):
-		camera.look_at_from_position(HEAD_AT + (CAMERA_AT - LOOK_AT) * 1.3, HEAD_AT)
-		return
-	if fixed_fov > 0.0:
-		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
-		return
 	var worn := Outfit.from(outfit)
+	var reach := 0.0
+	for id: String in Outfit.items(worn): reach = maxf(reach, WearFit.reach(id))
+	var tall := maxf(0.0, reach - TALL_FROM)
+	# A fixed view (Home's small pips, the head view) keeps the pip its size and a worn item may clip, except a tall one.
+	camera.fov = fixed_fov if fixed_fov > 0.0 else FOV
+	if fixed_fov > 0.0:
+		var head := is_equal_approx(fixed_fov, HEAD_FOV)
+		var at := HEAD_AT + Vector3(0, tall * TALL_LIFT, 0) if head else LOOK_AT + Vector3(0, tall * SMALL_TALL_LIFT, 0)
+		var away := HEAD_PULL + tall * TALL_PULL if head else 1.0 + tall * SMALL_TALL_PULL
+		camera.look_at_from_position(at + (CAMERA_AT - LOOK_AT) * away, at)
+		return
 	var wide := Outfit.wide(worn)
-	var reaching := false
-	for id: String in Outfit.items(worn):
-		if WearFit.reach(id) > REACH_MIN: reaching = true
+	var reaching := reach > REACH_MIN
 	var rise := WearFit.lift_for(str(worn.hat)) if worn.has("hat") else 0.0
 	if not wide and not reaching and rise <= 0.0 and not record_player:
 		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
@@ -115,6 +124,6 @@ static func frame(camera: Camera3D, outfit: Dictionary, record_player := false, 
 	if record_player:
 		target.x += PLAYER_PAN
 		pull = maxf(pull, PLAYER_PULL)
-	target.y += rise * RISE_LIFT
-	pull += rise * RISE_PULL
+	target.y += rise * RISE_LIFT + tall * TALL_LIFT
+	pull += rise * RISE_PULL + tall * TALL_PULL
 	camera.look_at_from_position(target + (CAMERA_AT - LOOK_AT) * pull, target)

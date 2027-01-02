@@ -4,7 +4,8 @@ extends Control
 ##
 ## A look is two files in assets/talk/window: <look>.webp, its square drawings in a row, made beforehand (so it costs the level
 ## no triangles), and <look>.json: {"holds": seconds each drawing is held, "loop": it goes round again (else the last one stays), "rang":
-## the drawing on which the bell's sound arrives (rings travel from the bell until then), "shoved": pushed wide a moment after it
+## the drawing on which the bell's sound arrives (rings travel from the bell until then), "shuts": it is gone after its last drawing, and
+## what is said comes after it, "shoved": pushed wide a moment after it
 ## opened, "scenes": the drawings a new scene starts with, 0 first, when it shows more than one, "pips": {slot: [x, y]}: the players' own two pips stand there (parts of the frame, at their feet)}. A variant is
 ## <look>_<variant>.webp with the look's own .json, or its own; one that is not drawn yet is the plain look.
 ##
@@ -119,8 +120,18 @@ func place() -> Rect2:
 
 ## Seconds until its last drawing is up, whole: what somebody who saw it would say something about. 0 for one that goes round.
 static func arrives(look_rows: Dictionary, still: bool) -> float:
+	# One that shuts is over what is said until it has gone, still or not.
+	if look_rows.get("shuts", false): return length(look_rows) + (0.0 if still else SHUT)
 	if still: return 0.0
 	return POP if look_rows.get("loop", false) else maxf(length(look_rows) - float(look_rows.holds[-1]), 0.0) + POP
+
+## Seconds until one that "shuts" is gone; 0 for one that stays.
+func shuts_in() -> float:
+	return maxf(arrives(_rows, reduced) - _time, 0.0) if _rows.get("shuts", false) and _shut < 0.0 else 0.0
+
+## The view is another one at once: it looks for its place in that.
+func place_again() -> void:
+	if _shut < 0.0: visible = false
 
 ## Shut again; it frees itself.
 func close() -> void:
@@ -140,7 +151,7 @@ static func room(words: bool, little := false) -> float:
 
 ## `look_rows` with the last drawing of each scene held long enough for a look at all of it.
 static func held(look_rows: Dictionary) -> Dictionary:
-	if look_rows.get("loop", false): return look_rows
+	if look_rows.get("loop", false) or look_rows.get("shuts", false): return look_rows
 	var holds: Array = look_rows.holds.duplicate()
 	holds[-1] = maxf(holds[-1], LAST)
 	var starts: Array = look_rows.get("scenes", [0])
@@ -199,6 +210,7 @@ func _process(delta: float) -> void:
 		_shut += delta
 		if _shut >= SHUT: queue_free()
 	_index = drawing(_rows, _time, reduced)
+	if _rows.get("shuts", false) and _time >= length(_rows): close()
 	if not _seen and _time >= length(_rows) and _open >= _grown_at(_rows) + FULL:
 		_seen = true
 		played.emit()

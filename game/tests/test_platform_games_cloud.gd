@@ -319,29 +319,30 @@ func _read_by_090(bytes: PackedByteArray) -> Dictionary:
 
 ## The record of what the old chapter order had open travels with cloud save.
 func _kept_record(dir: String) -> void:
-	var lighthouse := Unlocks.chain_key("sleeping-lighthouse")
+	var kept_level := Unlocks.chain_key("turn-of-the-tide")
 	# A new player: an empty record, made at the first clear, then on past Rolling Home.
 	var newcomer := _phone(dir, "new")
 	_clear(newcomer, ["first-steps"])
 	_levels_open(newcomer)
 	_clear(newcomer, ["relay-isles", "high-and-low", "the-falls", "rolling-home"])
 	var had := _levels_open(newcomer)
-	_check(not lighthouse in had and newcomer.sources.stamp().contains("new-kept.json"), "A new player has no Sleeping Lighthouse, and the record alone changes the sources' stamp")
+	_check(not kept_level in had and newcomer.sources.stamp().contains("new-kept.json"), "A new player has nothing beyond their clears, and the record alone changes the sources' stamp")
 	var copy: Dictionary = await newcomer.sources.collect()
 	_check(Bundle.kept_record(copy) == [], "An empty record is carried too")
 	var restored: Dictionary = await _restored(dir, "new-restored", newcomer)
 	_check(Unlocks.record(restored.sources.kept_path) == [] and _levels_open(restored) == had, "Restored, a new player has exactly the levels they had: %s" % [_levels_open(restored)])
-	# A player who updated: the old order's levels and no others after later clears.
+	# A player whose record holds one of the old order's levels: that one and no others after later clears.
 	var updated := _phone(dir, "updated")
 	_clear(updated, ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh"])
+	Unlocks.add_record(["turn-of-the-tide"], updated.sources.kept_path)
 	_levels_open(updated)
 	_clear(updated, ["rolling-home"])
 	had = _levels_open(updated)
-	_check(lighthouse in had, "An updated player keeps the Sleeping Lighthouse")
+	_check(kept_level in had, "An updated player keeps what the old order had open")
 	var moved: Dictionary = await _restored(dir, "updated-restored", updated)
 	_check(_levels_open(moved) == had, "Restored, an updated player has exactly the levels they had: %s" % [_levels_open(moved)])
 	var raw := _read_by_090(Bundle.encode(await updated.sources.collect()))
-	_check(raw.completed.has(Bundle.KEPT) and raw.completed.has(Bundle.KEPT_PREFIX + "sleeping-lighthouse"), "0.9.0 keeps the record's entries: %s" % [raw.completed])
+	_check(raw.completed.has(Bundle.KEPT) and raw.completed.has(Bundle.KEPT_PREFIX + "turn-of-the-tide"), "0.9.0 keeps the record's entries: %s" % [raw.completed])
 	# Every level finished, recorded and stamped at once still fits what 0.9.0 reads, and comes back whole.
 	var levels: Array = Registry.offered_keys().map(func(key: String) -> String: return key.get_slice("@", 0))
 	var cleared := {}
@@ -360,15 +361,15 @@ func _kept_record(dir: String) -> void:
 	var bare: Dictionary = await older.sources.collect()
 	_check(Bundle.kept_record(bare) == null, "A phone with no record says nothing about one")
 	var from_older: Dictionary = await _restored(dir, "older-restored", older)
-	_check(Unlocks.record(from_older.sources.kept_path) == null and lighthouse in _levels_open(from_older), "An older copy restores as before")
+	_check(Unlocks.record(from_older.sources.kept_path) == null and _levels_open(from_older) == _levels_open(older), "An older copy restores as before")
 	# Both phones have a record: the union, in the joined copy and on the phone.
 	var one := _phone(dir, "one")
 	var two := _phone(dir, "two")
-	_check(Unlocks.add_record(["sleeping-lighthouse"], one.sources.kept_path) and Unlocks.add_record(["rolling-home"], two.sources.kept_path), "Two records")
+	_check(Unlocks.add_record(["turn-of-the-tide"], one.sources.kept_path) and Unlocks.add_record(["rolling-home"], two.sources.kept_path), "Two records")
 	var both := Bundle.merge(_through_slot(await one.sources.collect()), await two.sources.collect())
 	var joined: Array = Bundle.kept_record(both)
 	joined.sort()
-	_check(joined == ["rolling-home", "sleeping-lighthouse"], "The joined copy holds both")
+	_check(joined == ["rolling-home", "turn-of-the-tide"], "The joined copy holds both")
 	_check(await two.sources.apply(both), "It applies")
 	var on_phone: Array = Unlocks.record(two.sources.kept_path)
 	on_phone.sort()

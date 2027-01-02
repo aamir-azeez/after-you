@@ -32,10 +32,12 @@ const STYLES := {
 	"tile": {"top": Color("d6bb98"), "trim": Color("c08a62"), "skirt": Color("b07a55"), "band": Color("9c7a5a"), "rock": Color("b49a76"), "lines": "xz", "line": Color("f0e2c8"), "spacing": 0.64},
 	# Warm sandstone flags.
 	"sandstone": {"top": Color("d3bc94"), "trim": Color("e2d0ad"), "skirt": Color("b39a74"), "band": Color("9c835f"), "rock": Color("a68d69"), "lines": "xz", "line": Color("bba27c"), "spacing": 0.9},
-	# Harbour stone with a mossy lip, for the Lighthouse at dusk.
+	# Harbour stone with a mossy lip.
 	"harbour": {"top": Color("a89f8e"), "trim": Color("8fa56c"), "skirt": Color("7d9460"), "band": Color("8c7b63"), "rock": Color("8f7f68"), "lines": "xz", "line": Color("9c8d74"), "spacing": 1.1},
 	# Pale harbour sand with a darker wet edge.
 	"sand": {"top": Color("e6d6ac"), "trim": Color("ad9870"), "skirt": Color("b39d74"), "band": Color("9c835f"), "rock": Color("a68d69"), "lines": ""},
+	# A beach's damp sand, darker than what is pale on it.
+	"beach": {"top": Color("cdb48a"), "trim": Color("b2966b"), "skirt": Color("a3885f"), "band": Color("8a7356"), "rock": Color("8a7356"), "lines": ""},
 	# Terracotta flags with a brick coping.
 	"terracotta": {"top": Color("d39c74"), "trim": Color("a5553a"), "skirt": Color("b87a58"), "band": Color("9a5f45"), "rock": Color("a68d69"), "lines": "xz", "line": Color("c08560"), "spacing": 0.6},
 	# Warm honey granite cobbles with a timber edge.
@@ -77,7 +79,7 @@ static func has_style(name: String) -> bool:
 	return STYLES.has(name)
 
 ## What each style's ground sounds like underfoot (SoundCues.STEP_SURFACES): wood, stone, grass or sand.
-const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand",
+const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand", "beach": "sand",
 	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone",
 	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "mattress": "grass", "tabletop": "wood", "hall_tile": "stone", "towel": "sand", "star_glass": "stone",
 	"book_page": "wood", "book_page_teal": "wood", "book_page_gold": "wood"}

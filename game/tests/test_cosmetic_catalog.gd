@@ -132,7 +132,7 @@ func _rules() -> void:
 		_check(Catalog.sleeve(id) == "res://assets/ui/records/%s.png" % id and ResourceLoader.exists(Catalog.sleeve(id)), "%s has its sleeve" % id)
 		_check(Catalog.music(id) != "" and not Catalog.display_name(id).is_empty(), "%s has a name" % id)
 	_check(Catalog.music("daisy").is_empty() and Catalog.sleeve("daisy").is_empty(), "No other item has music or a sleeve")
-	_check(Catalog.item("lighthouse_lamp").unlock == "sleeping-lighthouse", "The Lighthouse lamp opens after Sleeping Lighthouse")
+	_check(Catalog.item("lighthouse_lamp").unlock == "level-next", "The hat of level-next opens after it, under the id it took over")
 	_check(Catalog.wide("lantern") and not Catalog.wide("daisy") and not Catalog.wide("nothing"), "Only the Lantern, hanging on the far side, pulls the view back further")
 	_check(is_equal_approx(Catalog.leaf_lift("straw_hat"), 0.075), "The Straw hat lifts the leaf 7.5 cm through its brim")
 	for id: String in Catalog.ids():

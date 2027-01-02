@@ -96,7 +96,7 @@ static func start(root: Node3D, owners: Array, options: Dictionary = {}) -> Dict
 	# under its root, past the parts kept because they move.
 	ContactShadows.measure_under(root, kept)
 	# Only what is there now can fold. A node made while the job runs over
-	# frames (a Lighthouse beam made by present(), say) was made to change.
+	# frames (a beam made by present(), say) was made to change.
 	var existing: Dictionary = {}
 	for node: Node in root.find_children("*", "", true, false): existing[node.get_instance_id()] = true
 	var job := {"root": root, "root_id": root.get_instance_id(), "owners": owners.duplicate(), "owner_list": owners.duplicate(), "held": {}, "kept": kept, "still": _ids(options.get("still", [])), "containers": bool(options.get("containers", false)),

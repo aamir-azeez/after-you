@@ -614,7 +614,7 @@ func _drawn() -> void:
 	_drawing = {}
 	_glide = 0.0
 	_stand_for(drawing.id)
-	if _keeps: _stay_here()
+	if float(drawing.until) in compiled.keeps: _stay_here()
 	_give_lens(TalkCamera.of_ortho(_world.get("camera")) if is_instance_valid(_world.get("camera")) else {})
 	drawing.then.call()
 
@@ -628,6 +628,9 @@ func _have_talk(id: String) -> void:
 	if talk_due.get_connections().is_empty(): return
 	_stand_for(id)
 	talk_due.emit(id, _talk_over.bind(id))
+	if _talk == id and compiled.talks.any(func(talk: Dictionary) -> bool: return talk.id == id and talk.at in compiled.keeps):
+		_lens = _talk_lens()
+		_stay_here()
 
 func _stand_for(id: String) -> void:
 	_talk = id
@@ -1229,6 +1232,7 @@ func _standing(spec: Dictionary) -> Node3D:
 static func standing(world: Node3D, spec: Dictionary) -> Node3D:
 	if spec.has("node"): return world.find_child(str(spec.node), true, false) as Node3D
 	if spec.has("talker"): return (world.get("talkers") as Dictionary).get(str(spec.talker)) if world.get("talkers") is Dictionary else null
+	if spec.has("goal"): return world.goal_pieces[spec.goal].root.get_node_or_null("SetGoalModel") if (world.get("goal_pieces") as Dictionary).has(spec.goal) else null
 	if spec.has("ball"): return world.call("ball_node", str(spec.ball)) if world.has_method("ball_node") else null
 	var item: Node3D = world.call("item_node", str(spec.item)) if world.has_method("item_node") else null
 	# A part of that item, looked for inside it: the sign on a goal stands a second one of the same model.
@@ -1241,10 +1245,11 @@ func _move_placed(id: String, prop: Dictionary) -> void:
 	if not is_instance_valid(node): return
 	var rest: Transform3D = node.get_meta(REST_META)
 	var way: Vector3 = prop.position - (compiled.props[id].start as Vector3)
-	node.position = rest.origin + (node.get_parent() as Node3D).global_basis.inverse() * (_world.global_basis * way)
+	var at := rest.origin + (node.get_parent() as Node3D).global_basis.inverse() * (_world.global_basis * way)
 	var turned: Basis = prop.basis if prop.posed else Basis(Vector3.UP, float(prop.spin))
 	if _turned.has(id) and not reduced_motion: turned = Basis(Vector3.UP, float(_turned[id]) * (1.0 - smoothstep(0.0, TURN_BACK, _turned_at))) * turned
-	node.basis = rest.basis * turned * Basis.from_scale((prop.stretch if prop.posed else Vector3.ONE) * float(prop.scale))
+	# In one go: a film's handle (kit/film_handle.gd) poses its whole piece at every change of where it is.
+	node.transform = Transform3D(rest.basis * turned * Basis.from_scale((prop.stretch if prop.posed else Vector3.ONE) * float(prop.scale)), at)
 	if not node.has_method("act"): return
 	node.visible = bool(prop.shown) and float(prop.alpha) > 0.0
 	if float(prop.alpha) < 1.0 and not _item_fades.has(id): _item_fades[id] = Fade.new(node)
@@ -1632,7 +1637,10 @@ static func _waterline_cuts(mesh: Mesh, level: float) -> Array[Rect2]:
 ## it hums for a moment while taut. Rebuilt every frame (a few dozen faces).
 func _draw_rope(node: MeshInstance3D, spec: Dictionary, now: Dictionary) -> void:
 	var origin: Vector3 = compiled.get("origin_point", Vector3.ZERO)
-	var from: Vector3 = (_props[spec.from] as Node3D).transform * _spec_point(spec.get("hangs", [0, 0, 0])) if spec.from is String else _spec_point(spec.from) + origin
+	var from := _spec_point(spec.get("hangs", [0, 0, 0]))
+	if spec.from is not String: from = _spec_point(spec.from) + origin
+	elif _placed.has(spec.from): from = _world.to_local((_placed[spec.from] as Node3D).to_global(from))
+	else: from = (_props[spec.from] as Node3D).transform * from
 	var raft: Node3D = _props.get(str(spec.to))
 	var tie := _spec_point(spec.get("tie", [0, 0, 0]))
 	var to: Vector3 = raft.position + Basis(Vector3.UP, raft.rotation.y) * tie

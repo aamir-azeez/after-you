@@ -103,7 +103,7 @@ func _run() -> void:
 	print("REPLAY LOADING FEEDBACK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## Completed First Steps and Relay journals plus a Lighthouse archive, in a private
+## Completed First Steps and Relay journals plus a Long Way Home archive, in a private
 ## directory. Every other chapter path is left missing.
 func _seed_solo() -> Dictionary:
 	var paths := {}
@@ -127,12 +127,12 @@ func _seed_solo() -> Dictionary:
 		envelope.generation = 1
 		envelope["relay"] = complete
 		_write(str(paths[chapter]), envelope)
-	var lighthouse := Registry.definition(Registry.LIGHTHOUSE)
-	var first: Dictionary = ChapterChain.read(Registry.LIGHTHOUSE).pairs[0]
+	var paid := Registry.definition("long-way-home@4")
+	var first: Dictionary = ChapterChain.read("long-way-home@4").pairs[0]
 	var kept := {"a": first.a, "b": first.b}
 	if first.turns.size() > 2: kept["passes"] = first.turns.slice(1, first.turns.size() - 1)
-	var stopped := {"schema_version": lighthouse.schema_version, "simulation_version": int(first.a.simulation_version), "level_id": lighthouse.id, "level_version": lighthouse.version, "definition_hash": Canonical.digest(lighthouse), "pairs": [kept], "a": {}, "draft": {}}
-	_check(Archive.save(str(paths[Registry.LIGHTHOUSE]), "relay", stopped, Journey.MAX_SAVE_BYTES, Journey.MAX_ARCHIVED_ATTEMPTS).is_empty(), "An earlier Lighthouse attempt is kept")
+	var stopped := {"schema_version": paid.schema_version, "simulation_version": int(first.a.simulation_version), "level_id": paid.id, "level_version": paid.version, "definition_hash": Canonical.digest(paid), "pairs": [kept], "a": {}, "draft": {}}
+	_check(Archive.save(str(paths["long-way-home@4"]), "relay", stopped, Journey.MAX_SAVE_BYTES, Journey.MAX_ARCHIVED_ATTEMPTS).is_empty(), "An earlier Long Way Home attempt is kept")
 	return paths
 
 func _solo_scan(app: Node, paths: Dictionary) -> void:
@@ -179,7 +179,7 @@ func _solo_scan(app: Node, paths: Dictionary) -> void:
 	await _frames(2)
 	_check(app.mode == "collection" and not is_instance_valid(app.replays_flow._solo_scan_bar) and app.replays_flow._solo_scan_bar == null, "The bar goes away when the scan finishes")
 	var titles: Array = _rows(app).map(func(button: Button) -> String: return button.text)
-	_check(titles.size() == 3 and [Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE].all(func(key: String) -> bool: return titles.has(str(Registry.descriptor(key).title))), "Finished results appear on the open screen without leaving it: " + str(titles))
+	_check(titles.size() == 3 and [Registry.FIRST_STEPS, Registry.RELAY, "long-way-home@4"].all(func(key: String) -> bool: return titles.has(str(Registry.descriptor(key).title))), "Finished results appear on the open screen without leaving it: " + str(titles))
 	_check(not _has_text(app.overlay, ReplaysFlow.EMPTY_SOLO_COLLECTION), "A populated finished scan never shows the empty message")
 	var settled: int = app.replays_flow._solo_collection_entries().size()
 	app.replays_flow.service_solo_collection()

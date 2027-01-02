@@ -78,6 +78,7 @@ var _glance_target := Vector3.ZERO
 ## The wide view being shown ({"at", "size"}), {} for none: it runs on the glance's clock.
 var _wide_spot: Dictionary = {}
 var _drift_id := ""
+var _drift_longest := DRIFT_FOLLOW
 var _drift_age := 0.0
 var _drift_still := 0.0
 var _drift_back_left := 0.0
@@ -126,6 +127,7 @@ func show_stage(stage: Dictionary) -> void:
 	if stage_id.is_empty() or stage_id == displayed_stage_id: return
 	var view := CooperativeCatalog.stage_definition(chapter_definition, stage_id)
 	if view.is_empty(): return
+	NewPieces.drop_other_carts(view, chapter_definition.get("stages", []))
 	displayed_stage_id = stage_id
 	_completion_view = false
 	drowning.forget()
@@ -153,6 +155,7 @@ func show_stage(stage: Dictionary) -> void:
 	_ball_radii.clear()
 	_ball_outlines.clear()
 	_clear_stage_marks()
+	var cart_from := NewPieces.cart_before(chapter_definition.get("stages", []), chapter_definition.get("bridges", []), stage_id, new_pieces) if not reduced_motion else {}
 	# These are presentation defaults for the shared Lighthouse builder.
 	_configure_shared_view(view)
 	_heard = {}
@@ -197,6 +200,8 @@ func show_stage(stage: Dictionary) -> void:
 	for lever: Dictionary in view.get("levers", []):
 		if _piece_style("lever", str(lever.id)) == "lantern": lanterns[str(lever.id)] = _at(lever)
 	new_pieces.build(lanterns)
+	await new_pieces.build_track(chapter_definition)
+	new_pieces.roll_in(cart_from)
 	hang_letters(new_pieces.letter_posts())
 	new_pieces.set_quality(graphics_quality())
 	new_pieces.show_paths(turn_paths)
@@ -365,12 +370,13 @@ func _drift_point(_id: String) -> Variant:
 ## rests, DRIFT_FOLLOW passes, or end_drift (any input from the player), then
 ## eases back. Returns whether it started: not over a finished stage, not
 ## while the opening glance runs, only where the camera follows and the item
-## has a body shown.
-func follow_drift(id: String) -> bool:
+## has a body shown. `longest`: seconds it may take, for what is known to stop (a cart on its way).
+func follow_drift(id: String, longest: float = DRIFT_FOLLOW) -> bool:
 	if _completion_view or _glance_left > 0.0 or not _uses_scrolling_camera() or not is_instance_valid(camera): return false
 	var at: Variant = _drift_point(id)
 	if not at is Vector3: return false
 	_drift_id = id
+	_drift_longest = longest
 	_drift_age = 0.0
 	_drift_still = 0.0
 	_drift_last = at
@@ -411,7 +417,7 @@ func _advance_drift(delta: float) -> void:
 		if (at as Vector3).distance_to(_drift_last) / delta < DRIFT_REST_SPEED: _drift_still += delta
 		else: _drift_still = 0.0
 	_drift_last = at
-	if _drift_age >= DRIFT_FOLLOW or (_drift_age >= DRIFT_START_GRACE and _drift_still >= DRIFT_REST_HOLD): end_drift()
+	if _drift_age >= _drift_longest or (_drift_age >= DRIFT_START_GRACE and _drift_still >= DRIFT_REST_HOLD): end_drift()
 
 ## The beacon shows and hides with play and changes nothing, so it never folds.
 func _piece_models() -> Dictionary:
@@ -841,8 +847,15 @@ func _build_lever(lever: Dictionary) -> void:
 		# and it stands on the very thing it turns: no pipe and no letter.
 		control_links.skip(str(lever.id))
 		pair_tags.skip(str(lever.id))
+	# A pull stands by the track its cart rolls on and shows which way it goes: no pipe, and no letter while its rope and
+	# every other pull's run to the one cart.
+	var pull: int = new_pieces.pull_way(lever) if new_pieces != null else 0
+	if pull != 0:
+		options.merge({"way": pull, "post": new_pieces.pull_post(lever), "drop": _surface_height(str(lever.surface_id)) - NewPieces.Cart.BED, "sinks": new_pieces.track_sinks()})
+		control_links.skip(str(lever.id))
+		if new_pieces.roped_alone(str(lever.id)): pair_tags.skip(str(lever.id))
 	var kit: Script = SelectorPiece if slot == "selector" else LeverPiece
-	var piece: RefCounted = kit.build(SelectorPiece.TILLER if tiller else _piece_style(slot, str(lever.id)), _at(lever), terrain, options)
+	var piece: RefCounted = kit.build(SelectorPiece.TILLER if tiller else SelectorPiece.PULL if pull != 0 else _piece_style(slot, str(lever.id)), _at(lever), terrain, options)
 	_lever_pieces[lever.id] = piece
 	_hand_controls[lever.id] = lever
 	_physical_levers[lever.id] = piece.anchor
@@ -1088,6 +1101,10 @@ func _hold_stair(id: String, first: int) -> void:
 func _present_drowned(state: Dictionary) -> void:
 	var drowned: Dictionary = state.get("drowned", {})
 	drowning.show(drowned, _knock_shove(drowned))
+
+## The soft ground a fall at `at` (terrain space) ends in: {"y", "sinks" (m), "color"}, {} for none (kit/drowning.gd).
+func soft_ground(at: Vector3) -> Dictionary:
+	return new_pieces.soft_ground(at) if new_pieces != null else {}
 
 ## Where the pip the snapshot's drowned record `knocked` names is shoved to
 ## before it falls (terrain space), null when nothing knocked it off: where the

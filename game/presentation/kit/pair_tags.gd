@@ -25,7 +25,7 @@ extends RefCounted
 ## its gates stands open, and its inputs are what a pip works to light it (_light_inputs:
 ## the mirrors and selectors on its paths, the pads and levers that light their lamps),
 ## which carry its letter in the pop-up and show its pair near.
-## A world overrides with skip() (only a control that stands on the very thing it moves)
+## A world overrides with skip() (only a control that stands on the very thing it moves, or the pulls all roped to one cart)
 ## and tag() (a tile on a sign it builds itself); it supplies the floor
 ## point of a control (_pair_control_anchor), of a gate's crossing's ends,
 ## the entrance first (_pair_gate_anchors), a receiver's lamp post

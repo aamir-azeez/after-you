@@ -1,0 +1,2440 @@
+{
+	"bridges": [
+		{
+			"from_surface": "low-1",
+			"height_cm": 240,
+			"id": "cart-one-up-0",
+			"rect_cm": [
+				390,
+				-75,
+				530,
+				75
+			],
+			"to_surface": "high-1"
+		},
+		{
+			"from_surface": "low-1",
+			"height_cm": 0,
+			"id": "cart-one-down-1",
+			"rect_cm": [
+				1190,
+				-75,
+				1330,
+				75
+			],
+			"to_surface": "high-1"
+		},
+		{
+			"from_surface": "low-1",
+			"height_cm": 240,
+			"id": "cart-one-up-2",
+			"rect_cm": [
+				1710,
+				-75,
+				1850,
+				75
+			],
+			"to_surface": "high-1"
+		},
+		{
+			"from_surface": "low-2",
+			"height_cm": 240,
+			"id": "cart-two-up-0",
+			"rect_cm": [
+				3090,
+				-75,
+				3230,
+				75
+			],
+			"to_surface": "high-2"
+		},
+		{
+			"from_surface": "low-2",
+			"height_cm": 0,
+			"id": "cart-two-down-0",
+			"rect_cm": [
+				3230,
+				-75,
+				3370,
+				75
+			],
+			"to_surface": "high-2"
+		},
+		{
+			"from_surface": "low-2",
+			"height_cm": 0,
+			"id": "cart-two-down-1",
+			"rect_cm": [
+				3890,
+				-75,
+				4030,
+				75
+			],
+			"to_surface": "high-2"
+		},
+		{
+			"from_surface": "low-2",
+			"height_cm": 240,
+			"id": "cart-two-up-1",
+			"rect_cm": [
+				3750,
+				-75,
+				3890,
+				75
+			],
+			"to_surface": "high-2"
+		},
+		{
+			"from_surface": "low-3",
+			"height_cm": 0,
+			"id": "cart-three-down-0",
+			"rect_cm": [
+				5380,
+				-75,
+				5520,
+				75
+			],
+			"to_surface": "high-3"
+		},
+		{
+			"from_surface": "low-3",
+			"height_cm": 240,
+			"id": "cart-three-up-0",
+			"rect_cm": [
+				5240,
+				-75,
+				5380,
+				75
+			],
+			"to_surface": "high-3"
+		},
+		{
+			"from_surface": "low-3",
+			"height_cm": 0,
+			"id": "cart-three-down-1",
+			"rect_cm": [
+				6040,
+				-75,
+				6180,
+				75
+			],
+			"to_surface": "high-3"
+		},
+		{
+			"from_surface": "low-3",
+			"height_cm": 240,
+			"id": "cart-three-up-1",
+			"rect_cm": [
+				5900,
+				-75,
+				6040,
+				75
+			],
+			"to_surface": "high-3"
+		},
+		{
+			"from_surface": "edge-3",
+			"height_cm": 0,
+			"id": "cart-four-down-1",
+			"rect_cm": [
+				7520,
+				-75,
+				7660,
+				75
+			],
+			"to_surface": "high-4"
+		},
+		{
+			"from_surface": "edge-3",
+			"height_cm": 240,
+			"id": "cart-four-up-0",
+			"rect_cm": [
+				6720,
+				-75,
+				6860,
+				75
+			],
+			"to_surface": "high-4"
+		},
+		{
+			"from_surface": "edge-3",
+			"height_cm": 240,
+			"id": "cart-four-up-2",
+			"rect_cm": [
+				8040,
+				-75,
+				8180,
+				75
+			],
+			"to_surface": "high-4"
+		},
+		{
+			"from_surface": "edge-4",
+			"height_cm": 240,
+			"id": "cart-five-up-1",
+			"rect_cm": [
+				9300,
+				-75,
+				9440,
+				75
+			],
+			"to_surface": "shore"
+		},
+		{
+			"from_surface": "edge-4",
+			"height_cm": 0,
+			"id": "cart-five-down-0",
+			"rect_cm": [
+				8780,
+				-75,
+				8920,
+				75
+			],
+			"to_surface": "shore"
+		},
+		{
+			"from_surface": "edge-4",
+			"height_cm": 240,
+			"id": "cart-five-up-0",
+			"rect_cm": [
+				8640,
+				-75,
+				8780,
+				75
+			],
+			"to_surface": "shore"
+		},
+		{
+			"from_surface": "edge-4",
+			"height_cm": 0,
+			"id": "cart-five-down-1",
+			"rect_cm": [
+				9440,
+				-75,
+				9580,
+				75
+			],
+			"to_surface": "shore"
+		},
+		{
+			"from_surface": "edge-4",
+			"height_cm": 0,
+			"id": "cart-five-down-2",
+			"rect_cm": [
+				10540,
+				-75,
+				10680,
+				75
+			],
+			"to_surface": "shore"
+		},
+		{
+			"from_surface": "edge-4",
+			"height_cm": 240,
+			"id": "cart-five-up-2",
+			"rect_cm": [
+				10400,
+				-75,
+				10540,
+				75
+			],
+			"to_surface": "shore"
+		}
+	],
+	"closing_ticks": 30,
+	"drops": [],
+	"id": "level-next",
+	"islands": [
+		{
+			"height_cm": 0,
+			"id": "low-1",
+			"rect_cm": [
+				0,
+				-475,
+				1390,
+				-75
+			]
+		},
+		{
+			"height_cm": 240,
+			"id": "high-1",
+			"rect_cm": [
+				1500,
+				-475,
+				2100,
+				-75
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "low-2",
+			"rect_cm": [
+				2520,
+				-475,
+				3390,
+				-75
+			]
+		},
+		{
+			"height_cm": 240,
+			"id": "high-2",
+			"rect_cm": [
+				3650,
+				-475,
+				4250,
+				-75
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "low-3",
+			"rect_cm": [
+				4670,
+				-475,
+				5540,
+				-75
+			]
+		},
+		{
+			"height_cm": 240,
+			"id": "high-3",
+			"rect_cm": [
+				5800,
+				-475,
+				6620,
+				-75
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "islet",
+			"rect_cm": [
+				5960,
+				75,
+				6460,
+				475
+			]
+		},
+		{
+			"height_cm": 240,
+			"id": "edge-3",
+			"rect_cm": [
+				6620,
+				-475,
+				7020,
+				-225
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "low-4",
+			"rect_cm": [
+				7280,
+				-475,
+				7680,
+				-75
+			]
+		},
+		{
+			"height_cm": 240,
+			"id": "high-4",
+			"rect_cm": [
+				7940,
+				-475,
+				8540,
+				-75
+			]
+		},
+		{
+			"height_cm": 240,
+			"id": "edge-4",
+			"rect_cm": [
+				8540,
+				-475,
+				8940,
+				-225
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "low-5",
+			"rect_cm": [
+				9200,
+				-475,
+				9780,
+				-75
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "shore",
+			"rect_cm": [
+				10470,
+				-475,
+				11250,
+				-75
+			]
+		}
+	],
+	"item_spots": [
+		{
+			"height_cm": 0,
+			"id": "islet-rest",
+			"position_cm": [
+				6340,
+				320
+			],
+			"surface_id": "islet"
+		},
+		{
+			"height_cm": 240,
+			"id": "deck-four",
+			"position_cm": [
+				6790,
+				0
+			],
+			"surface_id": "cart-four-up-0"
+		},
+		{
+			"height_cm": 240,
+			"id": "deck-five",
+			"position_cm": [
+				8710,
+				0
+			],
+			"surface_id": "cart-five-up-0"
+		},
+		{
+			"height_cm": 240,
+			"id": "three-goal-pedestal",
+			"position_cm": [
+				6030,
+				-267
+			],
+			"radius_cm": 36,
+			"solid": {
+				"radius_cm": 28,
+				"reach_cm": 20
+			},
+			"surface_id": "high-3"
+		},
+		{
+			"height_cm": 240,
+			"id": "four-goal-pedestal",
+			"position_cm": [
+				8170,
+				-267
+			],
+			"radius_cm": 36,
+			"solid": {
+				"radius_cm": 28,
+				"reach_cm": 20
+			},
+			"surface_id": "high-4"
+		},
+		{
+			"height_cm": 0,
+			"id": "five-goal-pedestal",
+			"position_cm": [
+				10800,
+				-130
+			],
+			"radius_cm": 36,
+			"solid": {
+				"radius_cm": 28,
+				"reach_cm": 20
+			},
+			"surface_id": "shore"
+		}
+	],
+	"items": [
+		{
+			"at": "islet-rest",
+			"id": "parcel"
+		}
+	],
+	"premium": true,
+	"props": [],
+	"schema_version": 7,
+	"simulation_version": 20,
+	"stages": [
+		{
+			"ball_pads": [],
+			"controls": [
+				{
+					"deck": "cart-one",
+					"height_cm": 0,
+					"id": "one-low-1-back",
+					"initial": "up-0",
+					"joined": "cart-one",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0",
+								"when": {
+									"lever_id": "wedge"
+								}
+							}
+						],
+						"up-2": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						660,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-1",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-one",
+					"height_cm": 0,
+					"id": "one-low-1-on",
+					"initial": "up-0",
+					"joined": "cart-one",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1",
+								"when": {
+									"lever_id": "wedge"
+								}
+							}
+						]
+					},
+					"position_cm": [
+						780,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-1",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-one",
+					"height_cm": 240,
+					"id": "one-high-1-back",
+					"initial": "up-0",
+					"joined": "cart-one",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0",
+								"when": {
+									"lever_id": "wedge"
+								}
+							}
+						],
+						"up-2": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						1900,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-1",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-one",
+					"height_cm": 240,
+					"id": "one-high-1-on",
+					"initial": "up-0",
+					"joined": "cart-one",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1",
+								"when": {
+									"lever_id": "wedge"
+								}
+							}
+						]
+					},
+					"position_cm": [
+						2020,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-1",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				}
+			],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"route_id": "cart-one-up-0",
+					"when": {
+						"control_id": "one-low-1-back",
+						"value": "up-0"
+					}
+				},
+				{
+					"route_id": "cart-one-down-1",
+					"when": {
+						"control_id": "one-low-1-back",
+						"value": "down-1"
+					}
+				},
+				{
+					"route_id": "cart-one-up-2",
+					"when": {
+						"control_id": "one-low-1-back",
+						"value": "up-2"
+					}
+				}
+			],
+			"goal": {
+				"height_cm": 240,
+				"id": "one-goal",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					1630,
+					-330
+				],
+				"radius_cm": 60,
+				"surface_id": "high-1"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {}
+			},
+			"id": "next-one",
+			"kind": "route_endpoint",
+			"levers": [
+				{
+					"height_cm": 0,
+					"id": "wedge",
+					"position_cm": [
+						430,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-1"
+				}
+			],
+			"platforms": [
+				{
+					"cart_cm": {
+						"cart-one-down-1": [
+							960,
+							0
+						],
+						"cart-one-up-0": [
+							300,
+							0
+						],
+						"cart-one-up-2": [
+							1620,
+							0
+						]
+					},
+					"id": "cart-one",
+					"pace_cm": 200,
+					"stops": [
+						"cart-one-up-0",
+						"cart-one-down-1",
+						"cart-one-up-2"
+					]
+				}
+			],
+			"pressure_pads": [],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					1630,
+					-330
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"turn_cap": 20,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [
+				{
+					"deck": "cart-two",
+					"height_cm": 0,
+					"id": "two-low-2-back",
+					"initial": "up-0",
+					"joined": "cart-two",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "down-0",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-0"
+							}
+						],
+						"up-1": [
+							{
+								"to": "up-0",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-0"
+							}
+						]
+					},
+					"position_cm": [
+						2820,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-2",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"deck": "cart-two",
+					"height_cm": 0,
+					"id": "two-low-2-on",
+					"initial": "up-0",
+					"joined": "cart-two",
+					"kind": "selector",
+					"moves": {
+						"down-0": [
+							{
+								"to": "down-1",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-1"
+							}
+						],
+						"up-0": [
+							{
+								"to": "up-1",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						2940,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-2",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"deck": "cart-two",
+					"height_cm": 240,
+					"id": "two-high-2-back",
+					"initial": "up-0",
+					"joined": "cart-two",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "down-0",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-0"
+							}
+						],
+						"up-1": [
+							{
+								"to": "up-0",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-0"
+							}
+						]
+					},
+					"position_cm": [
+						4010,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-2",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"deck": "cart-two",
+					"height_cm": 240,
+					"id": "two-high-2-on",
+					"initial": "up-0",
+					"joined": "cart-two",
+					"kind": "selector",
+					"moves": {
+						"down-0": [
+							{
+								"to": "down-1",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-1"
+							}
+						],
+						"up-0": [
+							{
+								"to": "up-1",
+								"when": {
+									"control_id": "sluice-2",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						4130,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-2",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"height_cm": 0,
+					"id": "sluice-2",
+					"initial": "IN",
+					"kind": "selector",
+					"position_cm": [
+						3130,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-2",
+					"values": [
+						"OUT",
+						"IN"
+					]
+				}
+			],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"route_id": "cart-two-up-0",
+					"when": {
+						"control_id": "two-low-2-back",
+						"value": "up-0"
+					}
+				},
+				{
+					"route_id": "cart-two-down-0",
+					"when": {
+						"control_id": "two-low-2-back",
+						"value": "down-0"
+					}
+				},
+				{
+					"route_id": "cart-two-down-1",
+					"when": {
+						"control_id": "two-low-2-back",
+						"value": "down-1"
+					}
+				},
+				{
+					"route_id": "cart-two-up-1",
+					"when": {
+						"control_id": "two-low-2-back",
+						"value": "up-1"
+					}
+				},
+				{
+					"route_id": "slope-1"
+				},
+				{
+					"route_id": "ladder-2",
+					"when": {
+						"lever_id": "rolled-2"
+					}
+				}
+			],
+			"goal": {
+				"height_cm": 240,
+				"id": "two-goal",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					3880,
+					-330
+				],
+				"radius_cm": 60,
+				"surface_id": "high-2"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {}
+			},
+			"id": "next-two",
+			"kind": "route_endpoint",
+			"levers": [
+				{
+					"height_cm": 240,
+					"id": "rolled-2",
+					"once": true,
+					"position_cm": [
+						3710,
+						-160
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-2"
+				}
+			],
+			"platforms": [
+				{
+					"cart_cm": {
+						"cart-two-down-0": [
+							3000,
+							0
+						],
+						"cart-two-down-1": [
+							3660,
+							0
+						],
+						"cart-two-up-0": [
+							3000,
+							0
+						],
+						"cart-two-up-1": [
+							3660,
+							0
+						]
+					},
+					"id": "cart-two",
+					"pace_cm": 200,
+					"stops": [
+						"cart-two-up-0",
+						"cart-two-down-0",
+						"cart-two-down-1",
+						"cart-two-up-1"
+					]
+				}
+			],
+			"pressure_pads": [],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					3880,
+					-330
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"turn_cap": 10,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [
+				{
+					"deck": "cart-three",
+					"height_cm": 0,
+					"id": "three-low-3-back",
+					"initial": "down-0",
+					"joined": "cart-three",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "down-0",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-0"
+							}
+						],
+						"up-1": [
+							{
+								"to": "up-0",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-0"
+							}
+						]
+					},
+					"position_cm": [
+						4970,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-3",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"deck": "cart-three",
+					"height_cm": 0,
+					"id": "three-low-3-on",
+					"initial": "down-0",
+					"joined": "cart-three",
+					"kind": "selector",
+					"moves": {
+						"down-0": [
+							{
+								"to": "down-1",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-1"
+							}
+						],
+						"up-0": [
+							{
+								"to": "up-1",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						5090,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-3",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"deck": "cart-three",
+					"height_cm": 240,
+					"id": "three-high-3-back",
+					"initial": "down-0",
+					"joined": "cart-three",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "down-0",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-0"
+							}
+						],
+						"up-1": [
+							{
+								"to": "up-0",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-0"
+							}
+						]
+					},
+					"position_cm": [
+						6180,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-3",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"deck": "cart-three",
+					"height_cm": 240,
+					"id": "three-high-3-on",
+					"initial": "down-0",
+					"joined": "cart-three",
+					"kind": "selector",
+					"moves": {
+						"down-0": [
+							{
+								"to": "down-1",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-1"
+							}
+						],
+						"up-0": [
+							{
+								"to": "up-1",
+								"when": {
+									"control_id": "sluice-3",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						6300,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-3",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1"
+					]
+				},
+				{
+					"height_cm": 0,
+					"id": "sluice-3",
+					"initial": "OUT",
+					"kind": "selector",
+					"position_cm": [
+						5280,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-3",
+					"values": [
+						"OUT",
+						"IN"
+					]
+				}
+			],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"route_id": "cart-three-down-0",
+					"when": {
+						"control_id": "three-low-3-back",
+						"value": "down-0"
+					}
+				},
+				{
+					"route_id": "cart-three-up-0",
+					"when": {
+						"control_id": "three-low-3-back",
+						"value": "up-0"
+					}
+				},
+				{
+					"route_id": "cart-three-down-1",
+					"when": {
+						"control_id": "three-low-3-back",
+						"value": "down-1"
+					}
+				},
+				{
+					"route_id": "cart-three-up-1",
+					"when": {
+						"control_id": "three-low-3-back",
+						"value": "up-1"
+					}
+				},
+				{
+					"route_id": "slope-2"
+				},
+				{
+					"route_id": "ladder-3",
+					"when": {
+						"lever_id": "rolled-3"
+					}
+				}
+			],
+			"goal": {
+				"height_cm": 240,
+				"id": "three-goal",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					6030,
+					-380
+				],
+				"radius_cm": 60,
+				"surface_id": "high-3"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {
+					"item_id": "parcel",
+					"spot_id": "three-goal-pedestal"
+				}
+			},
+			"id": "next-three",
+			"kind": "route_endpoint",
+			"levers": [
+				{
+					"height_cm": 240,
+					"id": "rolled-3",
+					"once": true,
+					"position_cm": [
+						5860,
+						-160
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-3"
+				}
+			],
+			"platforms": [
+				{
+					"cart_cm": {
+						"cart-three-down-0": [
+							5150,
+							0
+						],
+						"cart-three-down-1": [
+							5810,
+							0
+						],
+						"cart-three-up-0": [
+							5150,
+							0
+						],
+						"cart-three-up-1": [
+							5810,
+							0
+						]
+					},
+					"id": "cart-three",
+					"pace_cm": 200,
+					"stops": [
+						"cart-three-down-0",
+						"cart-three-up-0",
+						"cart-three-down-1",
+						"cart-three-up-1"
+					]
+				}
+			],
+			"pressure_pads": [],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					6030,
+					-380
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"turn_cap": 20,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [
+				{
+					"deck": "cart-four",
+					"height_cm": 240,
+					"id": "four-high-3-back",
+					"initial": "down-1",
+					"joined": "cart-four",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0"
+							}
+						],
+						"up-2": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						6180,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-3",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-four",
+					"height_cm": 240,
+					"id": "four-high-3-on",
+					"initial": "down-1",
+					"joined": "cart-four",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						6300,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-3",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-four",
+					"height_cm": 0,
+					"id": "four-low-4-back",
+					"initial": "down-1",
+					"joined": "cart-four",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0"
+							}
+						],
+						"up-2": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						7345,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-4",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-four",
+					"height_cm": 0,
+					"id": "four-low-4-on",
+					"initial": "down-1",
+					"joined": "cart-four",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						7465,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-4",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-four",
+					"height_cm": 240,
+					"id": "four-high-4-back",
+					"initial": "down-1",
+					"joined": "cart-four",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0"
+							}
+						],
+						"up-2": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						8320,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-4",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-four",
+					"height_cm": 240,
+					"id": "four-high-4-on",
+					"initial": "down-1",
+					"joined": "cart-four",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						8440,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-4",
+					"values": [
+						"up-0",
+						"down-1",
+						"up-2"
+					]
+				}
+			],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"route_id": "cart-four-down-1",
+					"when": {
+						"control_id": "four-high-3-back",
+						"value": "down-1"
+					}
+				},
+				{
+					"route_id": "cart-four-up-0",
+					"when": {
+						"control_id": "four-high-3-back",
+						"value": "up-0"
+					}
+				},
+				{
+					"route_id": "cart-four-up-2",
+					"when": {
+						"control_id": "four-high-3-back",
+						"value": "up-2"
+					}
+				},
+				{
+					"route_id": "down-4"
+				},
+				{
+					"route_id": "ladder-4",
+					"when": {
+						"lever_id": "rolled-4"
+					}
+				}
+			],
+			"goal": {
+				"height_cm": 240,
+				"id": "four-goal",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					8170,
+					-380
+				],
+				"radius_cm": 60,
+				"surface_id": "high-4"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {
+					"item_id": "parcel",
+					"spot_id": "four-goal-pedestal"
+				}
+			},
+			"id": "next-four",
+			"kind": "route_endpoint",
+			"levers": [
+				{
+					"height_cm": 240,
+					"id": "rolled-4",
+					"once": true,
+					"position_cm": [
+						8000,
+						-160
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-4"
+				}
+			],
+			"platforms": [
+				{
+					"cart_cm": {
+						"cart-four-down-1": [
+							7290,
+							0
+						],
+						"cart-four-up-0": [
+							6630,
+							0
+						],
+						"cart-four-up-2": [
+							7950,
+							0
+						]
+					},
+					"id": "cart-four",
+					"pace_cm": 200,
+					"stops": [
+						"cart-four-down-1",
+						"cart-four-up-0",
+						"cart-four-up-2"
+					]
+				}
+			],
+			"pressure_pads": [],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					8170,
+					-380
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"throws": [
+				{
+					"catch_cm": 70,
+					"flight_ticks": 30,
+					"id": "toss-four",
+					"mark": {
+						"height_cm": 240,
+						"position_cm": [
+							6790,
+							-255
+						],
+						"radius_cm": 40,
+						"surface_id": "edge-3"
+					},
+					"to": "deck-four"
+				}
+			],
+			"turn_cap": 10,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [
+				{
+					"deck": "cart-five",
+					"height_cm": 240,
+					"id": "five-high-4-back",
+					"initial": "up-1",
+					"joined": "cart-five",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0"
+							}
+						],
+						"down-2": [
+							{
+								"to": "down-1",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-1"
+							}
+						],
+						"up-1": [
+							{
+								"to": "down-0"
+							}
+						],
+						"up-2": [
+							{
+								"to": "up-1",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						8320,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-4",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1",
+						"down-2",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-five",
+					"height_cm": 240,
+					"id": "five-high-4-on",
+					"initial": "up-1",
+					"joined": "cart-five",
+					"kind": "selector",
+					"moves": {
+						"down-0": [
+							{
+								"to": "up-1"
+							}
+						],
+						"down-1": [
+							{
+								"to": "down-2",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1"
+							}
+						],
+						"up-1": [
+							{
+								"to": "up-2",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-2"
+							}
+						]
+					},
+					"position_cm": [
+						8440,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "high-4",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1",
+						"down-2",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-five",
+					"height_cm": 0,
+					"id": "five-low-5-back",
+					"initial": "up-1",
+					"joined": "cart-five",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0"
+							}
+						],
+						"down-2": [
+							{
+								"to": "down-1",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-1"
+							}
+						],
+						"up-1": [
+							{
+								"to": "down-0"
+							}
+						],
+						"up-2": [
+							{
+								"to": "up-1",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						9270,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-5",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1",
+						"down-2",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-five",
+					"height_cm": 0,
+					"id": "five-low-5-on",
+					"initial": "up-1",
+					"joined": "cart-five",
+					"kind": "selector",
+					"moves": {
+						"down-0": [
+							{
+								"to": "up-1"
+							}
+						],
+						"down-1": [
+							{
+								"to": "down-2",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1"
+							}
+						],
+						"up-1": [
+							{
+								"to": "up-2",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-2"
+							}
+						]
+					},
+					"position_cm": [
+						9390,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-5",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1",
+						"down-2",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-five",
+					"height_cm": 0,
+					"id": "five-shore-back",
+					"initial": "up-1",
+					"joined": "cart-five",
+					"kind": "selector",
+					"moves": {
+						"down-1": [
+							{
+								"to": "up-0"
+							}
+						],
+						"down-2": [
+							{
+								"to": "down-1",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-1"
+							}
+						],
+						"up-1": [
+							{
+								"to": "down-0"
+							}
+						],
+						"up-2": [
+							{
+								"to": "up-1",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-1"
+							}
+						]
+					},
+					"position_cm": [
+						10980,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "shore",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1",
+						"down-2",
+						"up-2"
+					]
+				},
+				{
+					"deck": "cart-five",
+					"height_cm": 0,
+					"id": "five-shore-on",
+					"initial": "up-1",
+					"joined": "cart-five",
+					"kind": "selector",
+					"moves": {
+						"down-0": [
+							{
+								"to": "up-1"
+							}
+						],
+						"down-1": [
+							{
+								"to": "down-2",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "up-2"
+							}
+						],
+						"up-0": [
+							{
+								"to": "down-1"
+							}
+						],
+						"up-1": [
+							{
+								"to": "up-2",
+								"when": {
+									"control_id": "sluice-5",
+									"value": "IN"
+								}
+							},
+							{
+								"to": "down-2"
+							}
+						]
+					},
+					"position_cm": [
+						11100,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "shore",
+					"values": [
+						"down-0",
+						"up-0",
+						"down-1",
+						"up-1",
+						"down-2",
+						"up-2"
+					]
+				},
+				{
+					"height_cm": 0,
+					"id": "sluice-5",
+					"initial": "OUT",
+					"kind": "selector",
+					"position_cm": [
+						9690,
+						-130
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "low-5",
+					"values": [
+						"OUT",
+						"IN"
+					]
+				}
+			],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"route_id": "cart-five-up-1",
+					"when": {
+						"control_id": "five-high-4-back",
+						"value": "up-1"
+					}
+				},
+				{
+					"route_id": "cart-five-down-0",
+					"when": {
+						"control_id": "five-high-4-back",
+						"value": "down-0"
+					}
+				},
+				{
+					"route_id": "cart-five-up-0",
+					"when": {
+						"control_id": "five-high-4-back",
+						"value": "up-0"
+					}
+				},
+				{
+					"route_id": "cart-five-down-1",
+					"when": {
+						"control_id": "five-high-4-back",
+						"value": "down-1"
+					}
+				},
+				{
+					"route_id": "cart-five-down-2",
+					"when": {
+						"control_id": "five-high-4-back",
+						"value": "down-2"
+					}
+				},
+				{
+					"route_id": "cart-five-up-2",
+					"when": {
+						"control_id": "five-high-4-back",
+						"value": "up-2"
+					}
+				},
+				{
+					"route_id": "down-5"
+				}
+			],
+			"goal": {
+				"height_cm": 0,
+				"id": "five-goal",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					10800,
+					-250
+				],
+				"radius_cm": 60,
+				"surface_id": "shore"
+			},
+			"goal_policy": {
+				"kind": "ring",
+				"when": {
+					"item_id": "parcel",
+					"spot_id": "five-goal-pedestal"
+				}
+			},
+			"id": "next-five",
+			"kind": "route_endpoint",
+			"levers": [],
+			"platforms": [
+				{
+					"cart_cm": {
+						"cart-five-down-0": [
+							8550,
+							0
+						],
+						"cart-five-down-1": [
+							9210,
+							0
+						],
+						"cart-five-down-2": [
+							10310,
+							0
+						],
+						"cart-five-up-0": [
+							8550,
+							0
+						],
+						"cart-five-up-1": [
+							9210,
+							0
+						],
+						"cart-five-up-2": [
+							10310,
+							0
+						]
+					},
+					"id": "cart-five",
+					"pace_cm": 200,
+					"stops": [
+						"cart-five-up-1",
+						"cart-five-down-0",
+						"cart-five-up-0",
+						"cart-five-down-1",
+						"cart-five-down-2",
+						"cart-five-up-2"
+					]
+				}
+			],
+			"pressure_pads": [],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					10800,
+					-250
+				]
+			],
+			"source_policy": {
+				"kind": "route_endpoint",
+				"when": {}
+			},
+			"throws": [
+				{
+					"catch_cm": 70,
+					"flight_ticks": 30,
+					"id": "toss-five",
+					"mark": {
+						"height_cm": 240,
+						"position_cm": [
+							8710,
+							-255
+						],
+						"radius_cm": 40,
+						"surface_id": "edge-4"
+					},
+					"to": "deck-five"
+				}
+			],
+			"turn_cap": 20,
+			"version": 1
+		}
+	],
+	"stairs": [
+		{
+			"axis": "x",
+			"from_height_cm": 240,
+			"from_surface": "high-1",
+			"id": "slope-1",
+			"rect_cm": [
+				2100,
+				-360,
+				2520,
+				-226
+			],
+			"to_height_cm": 0,
+			"to_surface": "low-2"
+		},
+		{
+			"axis": "x",
+			"from_height_cm": 240,
+			"from_surface": "high-2",
+			"id": "slope-2",
+			"rect_cm": [
+				4250,
+				-360,
+				4670,
+				-226
+			],
+			"to_height_cm": 0,
+			"to_surface": "low-3"
+		},
+		{
+			"axis": "x",
+			"from_height_cm": 0,
+			"from_surface": "low-2",
+			"hands": true,
+			"id": "ladder-2",
+			"rect_cm": [
+				3390,
+				-360,
+				3650,
+				-226
+			],
+			"to_height_cm": 240,
+			"to_surface": "high-2"
+		},
+		{
+			"axis": "x",
+			"from_height_cm": 0,
+			"from_surface": "low-3",
+			"hands": true,
+			"id": "ladder-3",
+			"rect_cm": [
+				5540,
+				-360,
+				5800,
+				-226
+			],
+			"to_height_cm": 240,
+			"to_surface": "high-3"
+		},
+		{
+			"axis": "x",
+			"from_height_cm": 240,
+			"from_surface": "edge-3",
+			"hands": true,
+			"id": "down-4",
+			"rect_cm": [
+				7020,
+				-360,
+				7280,
+				-226
+			],
+			"to_height_cm": 0,
+			"to_surface": "low-4"
+		},
+		{
+			"axis": "x",
+			"from_height_cm": 0,
+			"from_surface": "low-4",
+			"hands": true,
+			"id": "ladder-4",
+			"rect_cm": [
+				7680,
+				-360,
+				7940,
+				-226
+			],
+			"to_height_cm": 240,
+			"to_surface": "high-4"
+		},
+		{
+			"axis": "x",
+			"from_height_cm": 240,
+			"from_surface": "edge-4",
+			"hands": true,
+			"id": "down-5",
+			"rect_cm": [
+				8940,
+				-360,
+				9200,
+				-226
+			],
+			"to_height_cm": 0,
+			"to_surface": "low-5"
+		}
+	],
+	"starts": {
+		"p0": {
+			"height_cm": 0,
+			"position_cm": [
+				200,
+				-280
+			],
+			"surface_id": "low-1"
+		},
+		"p1": {
+			"height_cm": 0,
+			"position_cm": [
+				320,
+				-240
+			],
+			"surface_id": "low-1"
+		}
+	},
+	"turn_limits": {
+		"a_ticks": 3600,
+		"b_ticks": 3600
+	},
+	"version": 1
+}

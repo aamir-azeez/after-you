@@ -19,6 +19,7 @@ extends Node
 ## which bumps host.store_view_generation. Each await here keeps the generation
 ## it started with and stops if it changed, so a late store answer
 ## never draws over a screen the player has since opened.
+const ChapterIndex = preload("res://content/chapters/index.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -66,8 +67,8 @@ const MODE_TESTER_SWITCHES := "tester_switches"
 signal settings_requested
 signal chapters_requested
 signal rooms_requested
-## Enter the Lighthouse after a purchase; Main opens what the chapter card opens.
-signal lighthouse_requested
+## A level's own button after a purchase; Main opens what the chapter card opens.
+signal level_requested(key: String)
 signal google_play_requested
 
 var host: Node
@@ -389,11 +390,12 @@ func _show_full_journey_unlocked() -> void:
 		card.add_child(host._paragraph(PlayerCopy.for_platform(PlayerCopy.SUBSCRIPTION_ACTIVE,PlayerCopy.SUBSCRIPTION_ACTIVE_IOS),620))
 	# A sought chapter still closed is named first, with what opens it.
 	var closed := _add_still_closed(card)
-	# Until the player reaches the Lighthouse the card leads to their chapters, and
+	# Until the player reaches the level with a button here (store_pick) the card leads to their chapters, and
 	# until they reach their first Full Journey chapter it says what opens that.
 	var unlocks: Dictionary = host._chapter_unlocks()
-	if ChapterUnlocks.reached(ChapterRegistry.LIGHTHOUSE,unlocks):
-		card.add_child(host._button("Enter the Lighthouse",func(): lighthouse_requested.emit()))
+	var pick := ChapterUnlocks.store_pick()
+	if not pick.is_empty() and ChapterUnlocks.reached(pick,unlocks):
+		card.add_child(host._button(str(ChapterIndex.data(pick).store_button),func(): level_requested.emit(pick)))
 	else:
 		var first := ChapterUnlocks.first_paid()
 		if not closed and not ChapterUnlocks.reached(first,unlocks):

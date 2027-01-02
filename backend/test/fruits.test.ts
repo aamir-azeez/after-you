@@ -3,6 +3,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import fruitsJson from "../src/pollen/fruits.json";
+import { levelPlace } from "../src/v2/replaced-levels";
 import { FRUIT_RULES, checkedFruitRules, fruitInstalment, goalOf, ladderAmount } from "../src/pollen/fruits";
 import { BUNDLES, firstGift, keysOf, storeReady } from "../src/pollen/bundles";
 import { CATALOG, FRUITS_OFFERED_TAG, OFFERED_TAG, checkedCatalog, itemCurrency, offeredItems, sold, validLook } from "../src/pollen/catalog";
@@ -62,7 +63,7 @@ describe("the Fruit rules", () => {
   it("lists 22 achievements worth 660 Fruits, the keepsake two dormant, and every chapter as the together goal", () => {
     expect(FRUIT_RULES.achievements.length).toBe(22);
     expect(FRUIT_RULES.achievements.reduce((sum, item) => sum + item.fruits, 0)).toBe(660);
-    expect(goalOf(FRUIT_RULES.achievements.find(item => item.id === "together_all")!)).toBe(Object.keys(RATES.chapters).length);
+    expect(goalOf(FRUIT_RULES.achievements.find(item => item.id === "together_all")!)).toBe(new Set(Object.keys(RATES.chapters).map(levelPlace)).size);
     expect(FRUIT_RULES.achievements.every(item => item.fruits >= 5)).toBe(true);
     // The public duel goals (owner, 2026-11-16): finishing one pays 5, then wins pay 10 to 100, 330 Fruits a player at most.
     const publicGoals = FRUIT_RULES.achievements.filter(item => item.track === "public_duels" || item.track === "public_wins");

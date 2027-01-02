@@ -16,7 +16,7 @@ extends SceneTree
 ## hashed definition (HASHED_WORDS), unless HASHED_WORDS_KEPT names it.
 ##
 ## The menu, Home, look and sound tables also hold entries that are not
-## registered chapters (the Lighthouse's paid gallery picture and Home). They
+## registered chapters (Home). They
 ## are pinned below exactly.
 const Space = preload("res://content/space/levels.gd")
 const Index = preload("res://content/chapters/index.gd")
@@ -53,7 +53,6 @@ const HASHED_WORDS := ["title", "subtitle", "hint_a", "hint_b"]
 ## A published definition never changes, so they keep them. Only released
 ## chapters may be here, and only while their definitions still carry words.
 const HASHED_WORDS_KEPT := {}
-const OTHER_THUMBNAILS := ["sleeping-lighthouse"]
 
 var checks := 0
 var failures := 0
@@ -398,9 +397,7 @@ func _home_keepsakes() -> void:
 		var slot: Variant = keepsake.get("slot")
 		_check(slot is Array and slot.size() == 2 and slot.all(func(value: Variant) -> bool: return value is float or value is int), "The keepsake slot of %s is [x, z]" % key)
 		var words := _sorted(keepsake.get("copy", {}).keys())
-		words.erase("held_action")
 		_same(words, ["action", "name"] if Index.data(key).solo_only else ["action", "hard", "name", "together", "top"], "Keepsake copy of " + key)
-		if keepsake.get("copy", {}).has("held_action"): _check(str(keepsake.copy.held_action) != "" and load(str(keepsake.builder)).new().press_again() == "switch", "Only a keepsake switched off by the next press has words for while it is on: " + key)
 		for word: Variant in keepsake.get("copy", {}).values(): _check(word is String and not str(word).is_empty() and not str(word).contains("-"), "Keepsake copy of %s is plain text without dashes: %s" % [key, word])
 		for beat: Variant in keepsake.get("sounds", {}):
 			_check(beat in ["base", "together", "hard", "top"] and SoundCues.CUES.has(keepsake.sounds[beat]), "Keepsake sound %s of %s is a known beat and cue" % [beat, key])
@@ -409,7 +406,6 @@ func _home_keepsakes() -> void:
 
 ## The other tables' entries that are not registered chapters.
 func _tables() -> void:
-	_same(_sorted(Thumbnails.OTHER_THUMBNAILS.keys()), _sorted(OTHER_THUMBNAILS), "Thumbnails that are not registered chapters")
 	_same(SoundCues.BEDS, {"home": ["birds"]}, "Beds that are not a registered chapter's")
 	for key: String in Index.keys():
 		var data := Index.data(key)

@@ -82,7 +82,7 @@ func _unlocks() -> void:
 	var keys := HardMode.eligible_keys()
 	_check(keys.size() >= 8 and KEY in keys, "Every offered chapter with its own solo screen has hard plays (%d)" % keys.size())
 	for key: String in keys: _check(key in Registry.offered_keys(), key + " is an offered chapter")
-	_check(HardMode.eligible(Registry.LIGHTHOUSE) and HardMode.eligible("sleeping-lighthouse@2") and not HardMode.eligible("earlier") and not HardMode.eligible(""), "The Lighthouse has hard plays, an earlier version of it too; an unknown chapter has none")
+	_check(HardMode.eligible("long-way-home@4") and HardMode.eligible("long-way-home@2") and not HardMode.eligible("earlier") and not HardMode.eligible(""), "Long Way Home has hard plays, an earlier version of it too; an unknown chapter has none")
 	var none: Array[Dictionary] = []
 	var marks := ChapterCompletion.chapters(none)
 	_check(not HardMode.unlocked(marks, KEY), "Hard stays locked before the chapter is finished")

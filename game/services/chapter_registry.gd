@@ -16,7 +16,6 @@ const Families = preload("res://services/chapter_families.gd")
 const Typed = preload("res://services/typed_values.gd")
 const RELAY := "relay-isles@3"
 const FIRST_STEPS := "first-steps@2"
-const LIGHTHOUSE := "sleeping-lighthouse@3"
 
 ## The catalog, engine and world scripts chapters and families name, each
 ## loaded the first time something asks for it (_script), so Home loads none of
@@ -96,6 +95,11 @@ static func latest_key(key: String) -> String:
 		if held.get_slice("@", 0) == key.get_slice("@", 0) and int(held.get_slice("@", 1)) > int(key.get_slice("@", 1)): return Index.newest(held)
 	return key
 
+## latest_key, and for a level that is gone (a descriptor's "replaces") the key of the one in its place.
+static func standing_key(key: String) -> String:
+	var gone: Dictionary = Index.replaced().get(key.get_slice("@", 0), {})
+	return latest_key(key) if gone.is_empty() else Index.newest(str(gone.by))
+
 static func solo_scene(key: String) -> String:
 	return str(_chapter(key).get("scene", ""))
 
@@ -174,6 +178,7 @@ static func resolve(value: Variant) -> String:
 ## True for a save, room, checkpoint or recording of a level this build plays
 ## that is not on a version and definition it has: an earlier version of the
 ## level that is no longer in the game (only each chapter's latest version is),
+## a level another one replaced (standing_key),
 ## an unreleased build's, or a chapter changed in place by a shared rule (the
 ## solid hand controls of 2026-11-20). Its turns cannot replay here, so the one
 ## rule is to put it aside and start that level again: a solo journal from its
@@ -189,10 +194,10 @@ static func retired(value: Variant) -> bool:
 	return retired_key(key)
 
 ## True for a "<level>@<version>" key of a level this build plays whose version is no longer in the game (a newer
-## version of the level is registered): the one test for rooms, duels and saved replays of retired versions, which
+## version of the level is registered, or another level has its place): the one test for rooms, duels and saved replays of retired versions, which
 ## 0.9.1 removes from every list and cache. An unknown level or a newer app's version is not retired.
 static func retired_key(key: String) -> bool:
-	return key.contains("@") and key not in keys() and latest_key(key) != key
+	return key.contains("@") and key not in keys() and standing_key(key) != key
 
 ## retired_key for a room, save or checkpoint dictionary (its level_id and level_version); a same-version room under a
 ## changed definition is `retired` but not a retired version.

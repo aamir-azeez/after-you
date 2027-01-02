@@ -46,6 +46,15 @@ extends RefCounted
 ##   the pip tips into the water below, the turn ending as a drowning does
 ##   (core/journey/simulation.gd _advance_tips). Ticks only, so the live pip
 ##   and the friend's replay tip at the same tick.
+## - A pull, a selector with "moves": {value: [{"to": value, "when"?}]}. A press takes the first move from its value whose
+##   when holds, else does nothing, so one pull can go forward, another back ("joined" keeps them on one value), and either
+##   can wait for something (a lever, a switch). With "deck": a platform id, a press also does nothing while that deck is on
+##   its way, and the live pip's does nothing while the friend's replay is about to step on or off it
+##   (core/journey/simulation.gd _friend_boards). A press that does nothing says why in an event, never in the world. A
+##   platform whose stops read that value is a cart (core/blocks/stage_blocks.gd rolling_deck).
+## - A throw whose landing is an item spot on a platform's stop: thrown only while the deck stands there, and the item
+##   comes down on the deck wherever that is by then, lies loose on it and rides along.
+## - A lever with "once": true: worked once, it stays that way.
 ## The carried pipsport (train/new-pieces-carry) adds to these same rules, and
 ## so does the swinging bucket (core/physical/swings.gd), the one piece with a
 ## state of its own: a beat counter kept in the world, never in a checkpoint.
@@ -117,6 +126,7 @@ static func uses(level: Dictionary) -> Array:
 	for stage: Dictionary in level.get("stages", []):
 		for key: String in ["platforms", "sinking"]:
 			if not stage.get(key, []).is_empty(): found.append("%s on %s" % [key, stage.id])
+		if stage.get("controls", []).any(func(control: Dictionary) -> bool: return control.has("moves")): found.append("pulls on %s" % stage.id)
 		if LazyScripts.fetch(LIGHT_PIECES).declared(stage): found.append("light on %s" % stage.id)
 		var trees: Array = [stage.get("goal_policy", {}).get("when", {})]
 		for gate: Dictionary in stage.get("gates", []): trees.append(gate.get("when", {}))
@@ -168,6 +178,8 @@ static func problems(level: Dictionary) -> Array:
 				seen[id] = true
 			if platform.has("tips") and (not str(platform.tips) in platform.stops.map(func(stop: Variant) -> String: return str(stop)) or size == null):
 				found.append("%s: platform %s tips at a stop it does not have" % [stage.id, platform.get("id", "")])
+		for control: Dictionary in stage.get("controls", []):
+			if control.has("moves"): found.append_array(_move_problems(control, stage).map(func(problem: String) -> String: return "%s: %s" % [stage.id, problem]))
 		for stone: Variant in stage.get("sinking", []):
 			if not bridges.has(str(stone)): found.append("%s: sinking stone %s is not a bridge" % [stage.id, stone])
 	found.append_array(Swings.problems(level))
@@ -332,6 +344,17 @@ static func _rim_problems(platform: Dictionary, bridges: Dictionary) -> Array[St
 		var radius := rim_radius(rim, stops[0])
 		if int(stop.rect_cm[1]) != int(stops[0].rect_cm[1]): found.append("platform %s stop %s is not in the wheel's plane" % [id, stop.id])
 		elif radius < 1 or (rim_point(radius, rim_angle(rim, stop)) - off).length_squared() > 1: found.append("platform %s stop %s is not on its rim, at a whole degree" % [id, stop.id])
+	return found
+
+## A pull's moves run between its own values, and its deck is one of the stage's platforms.
+static func _move_problems(control: Dictionary, stage: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	if not control.moves is Dictionary: return ["pull %s moves must be {value: [{\"to\", \"when\"?}]}" % control.id]
+	for value: Variant in control.moves:
+		if not value in control.values: found.append("pull %s moves from %s, not one of its values" % [control.id, value])
+		for move: Variant in control.moves[value]:
+			if not move is Dictionary or not move.get("to") in control.values: found.append("pull %s moves from %s to nowhere" % [control.id, value])
+	if control.has("deck") and not stage.get("platforms", []).any(func(platform: Dictionary) -> bool: return str(platform.id) == str(control.deck)): found.append("pull %s waits for %s, not a platform" % [control.id, control.deck])
 	return found
 
 ## The platform `route` is a stop of on `stage`, or {}.

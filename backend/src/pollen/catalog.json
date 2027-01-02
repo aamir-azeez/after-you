@@ -15,7 +15,7 @@
     "straw_hat": { "code": 3, "slot": "hat", "tier": "uncommon", "unlock": "", "set": "", "released": true },
     "tide": { "code": 4, "slot": "body", "tier": "rare", "unlock": "", "set": "", "released": true },
     "lantern": { "code": 5, "slot": "hat", "tier": "epic", "unlock": "", "set": "", "released": true },
-    "lighthouse_lamp": { "code": 6, "slot": "hat", "tier": "special", "unlock": "sleeping-lighthouse", "set": "", "released": true },
+    "lighthouse_lamp": { "code": 6, "slot": "hat", "tier": "special", "unlock": "level-next", "set": "", "released": true },
     "gold_leaf": { "code": 7, "slot": "leaf", "tier": "earned", "unlock": "", "set": "", "released": true },
     "every_hard": { "code": 8, "slot": "leaf", "tier": "earned", "unlock": "", "set": "", "released": true },
     "top_ten_ribbon": { "code": 9, "slot": "hat", "tier": "earned", "unlock": "", "set": "", "released": true },

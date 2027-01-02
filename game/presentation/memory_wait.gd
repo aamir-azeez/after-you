@@ -91,6 +91,17 @@ var _early_tick := -1
 var _sleeping := false
 ## The tick a doze ends at (sleep): its start plus SLEEP_SECONDS.
 var _sleep_end := -1
+## Open turns: the live pip only rides a cart's deck along (the snapshot's "riding": it can't step off now) with nothing
+## pressed for RIDE_IDLE ticks, and dozes until the deck has stood RIDE_LANDED ticks where it could step off (one, in
+## Fast-forward and Skip, which never pass a landing), a touch of the controls (note_input), or the end of the friend's
+## replay. Then it plays on.
+const RIDE_IDLE := 20
+const RIDE_LANDED := 12
+var _riding := false
+var _idle := 0
+var _landed := 0
+## Ticks are stepped faster than they play (fast_forward_tick, skip_tick).
+var _hurried := false
 ## Carry-over turns (begin): the friend's replay beside this turn is the rest
 ## of their turn, and the stage ends the moment both pips are at the lit goal.
 ## A live pip there first (objective_done: its own part) dozes while the
@@ -160,6 +171,9 @@ func begin(role: String, prior_ticks: int, carried: bool = false) -> void:
 	_ended_early = false
 	_sleeping = false
 	_sleep_end = -1
+	_riding = false
+	_idle = 0
+	_landed = 0
 	_early_tick = -1
 	_feels.reset()
 	if is_instance_valid(soundscape) and soundscape.has_method("drop_held_cues"): soundscape.drop_held_cues()
@@ -249,11 +263,12 @@ func ended_early() -> bool:
 ## SLEEP_SECONDS later or on wake_up, whatever the friend's replay does, and
 ## plays on.
 func sleep(state: Dictionary) -> void:
-	if _waiting or state.is_empty(): return
+	if _waiting and not _riding or state.is_empty(): return
 	_tick = int(state.get("tick", _tick))
 	_last_state = state
 	_find_keys(state)
 	if bool(state.get("finished", false)) or bool(state.get("complete", false)): return
+	_riding = false
 	_sleeping = true
 	_sleep_end = _tick + int(SLEEP_SECONDS * TICK_RATE)
 	_early_tick = _tick
@@ -264,18 +279,30 @@ func sleep(state: Dictionary) -> void:
 func sleeping() -> bool:
 	return _sleeping
 
-## Ends a Sleep doze before the memory is over: the pip wakes and plays on.
+## The live pip's input this tick, before it is stepped: a touch of the controls ends a doze on a ride.
+func note_input(input: Dictionary) -> void:
+	var still := is_zero_approx(float(input.get("move_x", 0.0))) and is_zero_approx(float(input.get("move_z", 0.0))) and not bool(input.get("interact", false))
+	_idle = _idle + 1 if still else 0
+	if not still and _riding: wake_up()
+
+## Whether the pip dozes on a ride now.
+func riding() -> bool:
+	return _riding
+
+## Ends a doze (Sleep's, or a ride's) before the memory is over: the pip wakes and plays on.
 func wake_up() -> void:
-	if not _sleeping: return
+	if not _sleeping and not _riding: return
 	_sleeping = false
+	_riding = false
 	_waiting = false
 	skipping = false
 	_wake()
 	_release_world()
 
-## A doze is over by itself (its time, or the stage closed under it): the pip wakes and plays on.
+## A doze is over by itself (its time, the ride, or the stage closed under it): the pip wakes and plays on.
 func _end_sleep() -> void:
 	_sleeping = false
+	_riding = false
 	_wake()
 	if not _holding: _release_world()
 
@@ -289,7 +316,7 @@ func remaining_seconds() -> float:
 
 func remaining_ratio() -> float:
 	if not _waiting: return 0.0
-	var span := _wait_end() - (_early_tick if _ended_early or _sleeping else _objective_tick)
+	var span := _wait_end() - (_early_tick if _ended_early or _sleeping or _riding else _objective_tick)
 	return clampf(float(_wait_end() - _tick) / float(maxi(1, span)), 0.0, 1.0)
 
 ## The tick the wait ends at: a doze's own end (sleep), else the memory's.
@@ -358,9 +385,11 @@ func fast_forward_tick(advance: Callable, playing: Callable) -> void:
 	var pace: RefCounted = world.pace if is_instance_valid(world) and "pace" in world else null
 	if pace != null: pace.shown(FAST_FORWARD_TICKS)
 	var shown := 0
+	_hurried = true
 	while shown < FAST_FORWARD_TICKS and has_ticks() and playing.call() and (shown == 0 or clock_usec.call() - started <= step_budget_usec):
 		advance.call(STILL_INPUT)
 		shown += 1
+	_hurried = false
 	# As many as there was time for.
 	if pace != null: pace.shown(shown)
 
@@ -377,6 +406,8 @@ func skip_tick(sim: RefCounted, sounds: Callable, advance: Callable) -> Dictiona
 		_skip_frame = frame
 		_skip_spent_usec = 0
 	if skipping: skipped.emit()
+	var rode := _riding
+	_hurried = true
 	var last := last_waiting_tick()
 	var state: Dictionary = {}
 	while skipping and has_ticks() and _tick < last and not bool(sim.get("finished")) and str(sim.get("error")).is_empty():
@@ -388,9 +419,13 @@ func skip_tick(sim: RefCounted, sounds: Callable, advance: Callable) -> Dictiona
 				_skip_shown_frame = frame
 				show(state, false)
 			_skip_spent_usec += clock_usec.call() - started
+			_hurried = false
 			return state
+	_hurried = false
 	var arriving := skipping and has_ticks()
 	skipping = false
+	# A ride ends where the pip can step off, with the friend's replay still going.
+	if rode and not arriving and not state.is_empty(): show(state, true)
 	if not arriving: return {}
 	show(sim.snapshot(), true)
 	advance.call(STILL_INPUT)
@@ -461,10 +496,14 @@ func _observe(state: Dictionary, sounds: Dictionary) -> PackedInt32Array:
 			_holding = true
 			hold.append_array(_ring_indices(sounds))
 	var was_waiting := _waiting
-	var resting := _sleeping and _tick < _sleep_end
+	_landed = 0 if bool(state.get("riding", false)) else _landed + 1
+	if not _waiting and not done and not _ended_early and _idle >= RIDE_IDLE and bool(state.get("riding", false)) and _tick < _prior_end and not complete and not bool(state.get("finished", false)):
+		_riding = true
+		_early_tick = _tick
+	var resting := _sleeping and _tick < _sleep_end or _riding and _landed < (1 if _hurried else RIDE_LANDED) and _tick < _prior_end
 	_waiting = ((done or _ended_early) and _tick < _prior_end or resting) and not complete and not bool(state.get("finished", false))
-	if _sleeping and not _waiting:
-		# Sleep: its time is up (or the stage closed under the doze); the pip wakes and plays on.
+	if (_sleeping or _riding) and not _waiting:
+		# Its time is up (or the stage closed under the doze); the pip wakes and plays on.
 		_end_sleep()
 	if (_holding or _ended_early) and complete and not _arrived:
 		# The memory ended: the spirit wakes, and this tick's cues (the bloom)
@@ -557,7 +596,8 @@ func _find_keys(state: Dictionary) -> void:
 func _apply_wait(immediate: bool = false) -> void:
 	_doze(_waiting and not _watching)
 	if not is_instance_valid(world) or not world.has_method("show_memory_wait"): return
-	if _waiting and not _watching: world.show_memory_wait(_live_key, _memory_key, immediate)
+	# On a ride the camera stays with the rider.
+	if _waiting and not _watching: world.show_memory_wait(_live_key, "" if _riding else _memory_key, immediate)
 	else: world.end_memory_wait(_live_key)
 
 ## The pip wakes from its doze (any wake, a skip's included, but never one

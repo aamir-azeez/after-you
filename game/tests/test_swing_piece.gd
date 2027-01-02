@@ -290,6 +290,7 @@ class FallWorld extends Node3D:
 	var reduced_motion := false
 	var camera_focus := ""
 	var terrain: Node3D
+	func soft_ground(_at: Vector3) -> Dictionary: return {}
 	func _init() -> void:
 		terrain = Node3D.new()
 		add_child(terrain)

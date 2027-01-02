@@ -1615,9 +1615,13 @@ func _hop_to(slot: String, axis: int, along: int) -> bool:
 		guard += 1
 	return false
 
-func _walk_frame(frame: Dictionary, slot: String) -> void:
+## How far one tick's quantized input `frame` asks a pip to walk, cm.
+static func walk_step(frame: Dictionary) -> Vector2i:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
-	var delta := Vector2i(roundi(direction.x * MOVE_PER_TICK / 100.0), roundi(direction.y * MOVE_PER_TICK / 100.0))
+	return Vector2i(roundi(direction.x * MOVE_PER_TICK / 100.0), roundi(direction.y * MOVE_PER_TICK / 100.0))
+
+func _walk_frame(frame: Dictionary, slot: String) -> void:
+	var delta := walk_step(frame)
 	if delta == Vector2i.ZERO: return
 	_walk_dirs[slot] = delta
 	var steps := maxi(absi(delta.x), absi(delta.y))
@@ -1848,6 +1852,8 @@ func _context_for(slot: String) -> Dictionary:
 	var player: Dictionary = _players[slot]
 	for lever: Dictionary in stage.get("levers", []):
 		if (_open_controls() or lever.owner_slot == slot) and _near_entity(player, lever):
+			# A lever worked only once shows no button, and a press there does nothing.
+			if bool(lever.get("once", false)) and bool(_mechanisms.levers.get(lever.id, false)): return _action("lever", "", false, lever.id)
 			return _action("lever", "Pull lever", true, lever.id)
 	# Open turns: no bell; both pips standing at the goal finish the stage.
 	if role == "b" and stage.goal_policy.kind == "ring" and not _open_turns() and _near_goal(player, slot):

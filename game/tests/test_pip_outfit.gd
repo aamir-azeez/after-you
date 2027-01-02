@@ -57,6 +57,7 @@ const EYE_CLEAR := 0.11
 ## How far a glance moves each eye (spirit_visual.gd: the eye markers' gaze).
 const GLANCE := Vector2(0.018, 0.009)
 const FACE_PARAMS := ["body_color", "cream_color", "pupil_color", "blush_color", "blush_strength", "blush_soft", "eye_xy", "eye_squash", "look_shift", "pupil_rim", "tear_neck_root"]
+const HatArt = preload("res://presentation/pip_wear/level_next_hat.gd")
 const DT := 1.0 / 60.0
 ## Hats seated on the head's surface: no part of them is inside the head.
 const SEATED := ["daisy", "top_ten_ribbon", "blossom_crown", "apple_hood", "blueberry_hood"]
@@ -434,7 +435,7 @@ func _placement() -> void:
 				if point.z > 0.0 and Vector2(point.x - side * Look.EYE_X, point.y - Look.EYE_Y).length() < EYE_CLEAR: near_eye += 1
 		_check(not points.is_empty() or not outfit.has("hat"), "%s has solid parts to check" % label)
 		_check(near_eye == 0, "%s never covers the eyes: %d points" % [label, near_eye])
-		# The usual seed and the Lighthouse's wider lens:
+		# The usual seed and a wider lens:
 		# carrying, whatever still shows stays clear of it.
 		for radius: float in [0.13, 0.25]:
 			spirit.carrying_seed = true
@@ -508,7 +509,7 @@ func _back_keeps_size() -> void:
 func _body_shape() -> void:
 	var plain := _spirit()
 	var dressed := _spirit()
-	dressed.wear(Outfit.from({"hat": "lighthouse_lamp", "body": "tide", "leaf": "gold_leaf"}, true))
+	dressed.wear(Outfit.from({"hat": "daisy", "body": "tide", "leaf": "gold_leaf"}, true))
 	var head_mesh: Mesh = dressed.head.mesh
 	var face_shader: Shader = dressed.face_art.material.shader
 	var torso_mesh: Mesh = dressed.torso.mesh
@@ -565,34 +566,28 @@ func _scripts(dir: String) -> Array[String]:
 
 func _animation() -> void:
 	_check(PipOutfit.ANIMATION_HZ == IslandWorld.IDLE_CARD_HZ, "Moving parts step at the idle card rate")
-	var lamp := _spirit()
-	lamp.wear(Outfit.of("lighthouse_lamp", true))
-	var glass: StandardMaterial3D = null
-	for mesh: MeshInstance3D in _meshes(lamp._wearing.nodes()):
-		if mesh.material_override is StandardMaterial3D and (mesh.material_override as StandardMaterial3D).emission_enabled: glass = mesh.material_override
-	_check(glass != null, "The lamp's glass glows")
-	if glass == null: return
-	var changes := 0
-	var last := glass.emission_energy_multiplier
-	for frame in range(60):
-		lamp.advance_motion(Vector3.ZERO, DT, false)
-		if glass.emission_energy_multiplier != last: changes += 1
-		last = glass.emission_energy_multiplier
-	_check(changes >= 10 and changes <= 12, "The lamp brightens and dims at the idle rate: %d steps in 1 s" % changes)
-	var other := _spirit()
-	other.wear(Outfit.of("lighthouse_lamp", true))
-	var other_glass: StandardMaterial3D = null
-	for mesh: MeshInstance3D in _meshes(other._wearing.nodes()):
-		if mesh.material_override is StandardMaterial3D and (mesh.material_override as StandardMaterial3D).emission_enabled: other_glass = mesh.material_override
-	for frame in range(30): other.advance_motion(Vector3.ZERO, 2.0 * DT, false)
-	_check(other_glass != glass and is_equal_approx(other_glass.emission_energy_multiplier, glass.emission_energy_multiplier), "The same moment of the pip's clock shows the same light at any frame rate, and each pip has its own")
-	var held := glass.emission_energy_multiplier
-	changes = 0
-	for frame in range(60):
-		lamp.advance_motion(Vector3.ZERO, DT, true)
-		if frame > 0 and glass.emission_energy_multiplier != held: changes += 1
-		held = glass.emission_energy_multiplier
-	_check(changes == 0, "Under Reduce motion it holds still")
+	var hatted := _spirit()
+	hatted.wear(Outfit.of("lighthouse_lamp", true))
+	var parts := _meshes(hatted._wearing.nodes())
+	_check(parts.size() == 4 and parts[3].name == &"LeafStem", "The hat of level-next is three meshes, and the leaf's stem: %s" % [parts])
+	var up := parts[1].transform
+	var lowest := 0.0
+	# A second of walking, then a second of standing still, under each setting.
+	for reduced: bool in [false, true]:
+		lowest = 0.0
+		for frame in range(60):
+			hatted.position += Vector3(0.03, 0, 0)
+			hatted.advance_motion(Vector3(0.03, 0, 0), DT, reduced)
+			lowest = maxf(lowest, up.basis.y.angle_to(parts[1].transform.basis.y))
+		if reduced: _check(lowest < 0.001, "Under Reduce motion its arm stays up")
+		else: _check(lowest > HatArt.DOWN * 0.9, "Its arm goes down and up as the pip walks: %.2f" % lowest)
+		for frame in range(60): hatted.advance_motion(Vector3.ZERO, DT, reduced)
+		_check(up.basis.y.angle_to(parts[1].transform.basis.y) < 0.001, "and is up again once the pip stands")
+	hatted._wearing.set_carrying(true, 0.1)
+	_check(up.basis.y.angle_to(parts[1].transform.basis.y) > HatArt.DOWN * 0.95, "It stays down under a carried thing")
+	hatted._wearing.set_carrying(false, 0.1)
+	_check(parts[1].transform.is_equal_approx(up), "and comes up when it is put down")
+	hatted.free()
 	var tide := _spirit(Look.MINT)
 	tide.wear(Outfit.of("tide", true))
 	_check(tide.face_art.material.shader == load("res://presentation/spirit_face_tide.gdshader"), "Tide draws the head with its face variant")
@@ -614,8 +609,6 @@ func _animation() -> void:
 		var falling: bool = falls[0].visible
 		for frame in range(30): orchard.advance_motion(Vector3.ZERO, DT, true)
 		_check(falling and not falls[0].visible and orchard.head.find_children("*", "MeshInstance3D", true, false).size() > 0, "Under Reduce motion only the resting petals show")
-	lamp.free()
-	other.free()
 	tide.free()
 	orchard.free()
 

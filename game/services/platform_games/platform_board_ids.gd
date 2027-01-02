@@ -26,7 +26,7 @@ const BOARDS := {
 	"long-way-home@3": {"game_center": "afteryou.long_way_home.v3", "play_games": "CgkIyOW9iLATEAIQLA"},
 	"long-way-home@4": {"game_center": "afteryou.long_way_home.v4", "play_games": ""},
 	"the-wishing-well@3": {"game_center": "afteryou.the_wishing_well.v3", "play_games": ""},
-	"sleeping-lighthouse@3": {"game_center": "afteryou.sleeping_lighthouse.v3", "play_games": "CgkIyOW9iLATEAIQKA"},
+	"level-next@1": {"game_center": "afteryou.level_next.v1", "play_games": ""},
 	"turn-of-the-tide@3": {"game_center": "afteryou.turn_of_the_tide.v3", "play_games": "CgkIyOW9iLATEAIQJw"},
 }
 

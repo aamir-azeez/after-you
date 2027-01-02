@@ -15,7 +15,7 @@ const Props = preload("res://presentation/kit/props.gd")
 const Seats = preload("res://content/story/seats.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## The levels with a story, each in every version.
-const LEVELS := ["pip-school", "first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
+const LEVELS := ["pip-school", "first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "turn-of-the-tide"]
 ## How far a character on a floor keeps from everything a pip comes there for (cm).
 const CLEAR := 60
 ## Half of what a pip or a character takes up (cm).
@@ -173,12 +173,12 @@ func _story(key: String, level: Dictionary, story: Dictionary) -> void:
 				if not spot.is_empty(): _same(in_the_way(level, stage, spot), "", "%s, %s: %s stands clear" % [key, stage.id, id])
 	for trigger: String in story.get("places", {}):
 		var cue: Dictionary = TalkScript.cue(trigger).merged(story.places[trigger], true)
-		_due(key, level, trigger, cue)
+		_due(key, level, trigger, cue, story)
 		_same(too_near(level, cue), "", "%s: %s comes before its item is taken" % [key, trigger])
 	for scene: String in ["opening", "ending"]:
 		if story.has(scene): _same(EndingScene.check(load("res://content/endings/%s.gd" % story[scene]).DATA), "", "%s's %s plays" % [key, scene])
 	for trigger: String in story.get("pictures", {}):
-		_due(key, level, trigger, TalkScript.cue(trigger).merged(story.get("places", {}).get(trigger, {}), true))
+		_due(key, level, trigger, TalkScript.cue(trigger).merged(story.get("places", {}).get(trigger, {}), true), story)
 		for look: Dictionary in story.pictures[trigger]: _check(look.is_empty() or look.keys() in [["at"], ["mark"]] or (str(look.get("kind", "")) == "sound" and SoundCues.CUES.has(str(look.get("look", "")))) or (str(look.get("kind", "")) in ["film", "window"] and not str(look.get("look", "")).is_empty()), "%s, %s: a picture is a film, a window or a known sound" % [key, trigger])
 
 ## The props of the story that placing left out of the level (content/dressing/placement.gd settle()), as "stage: kind at".
@@ -199,7 +199,7 @@ static func _same_prop(prop: Dictionary, other: Dictionary) -> bool:
 	return other.get("points") == prop.get("points")
 
 ## Whether what sets `trigger` off can happen in the level.
-func _due(key: String, level: Dictionary, trigger: String, cue: Dictionary) -> void:
+func _due(key: String, level: Dictionary, trigger: String, cue: Dictionary, story: Dictionary) -> void:
 	var label := "%s, %s: nothing in the level is %s" % [key, trigger, cue]
 	var stages: Array = level.stages.filter(func(stage: Dictionary) -> bool: return str(cue.get("stage", stage.id)) == stage.id)
 	_check(not stages.is_empty(), label)
@@ -218,12 +218,12 @@ func _due(key: String, level: Dictionary, trigger: String, cue: Dictionary) -> v
 		"bridge_opened": _check(has.call(["bridges"]), label)
 		"action": _check(id in ["take", "throw"], label)
 		"dropped": _check(id in ["p0", "p1"], label)
-		"scene": _check(load("res://content/endings/%s.gd" % Index.data(key).ending).DATA.steps.any(func(step: Dictionary) -> bool: return step.do == "say" and step.id == id), label)
+		"scene": _check(load("res://content/endings/%s.gd" % str(story.get("ending", Index.data(key).get("ending", "")))).DATA.steps.any(func(step: Dictionary) -> bool: return step.do == "say" and step.id == id), label)
 		"pad": _check(has.call(["pressure_pads", "ball_pads"]), label)
 		"selector": _check(has.call(["controls"]), label)
 		"rode": _check(has.call(["platforms"]), label)
 		"rests": _check(has.call(["item_spots"]), label)
-		"item_taken", "item_landed": _check(has.call(["items"]), label)
+		"item_taken", "item_landed", "item_thrown": _check(has.call(["items"]), label)
 		"ball": _check(not level.get("props", []).is_empty(), label)
 		_: _check(false, label)
 
@@ -236,7 +236,7 @@ func _words(key: String, level: Dictionary) -> void:
 	var talk := Layer.told(TalkScript.read(file), story)
 	var ids: Array = talk.scenes.map(func(scene: Dictionary) -> String: return scene.trigger)
 	for scene: Dictionary in talk.scenes:
-		if not scene.get("asked", false): _due(key, level, scene.trigger, TalkScript.cue(scene.trigger).merged(talk.cues.get(scene.trigger, {}), true))
+		if not scene.get("asked", false): _due(key, level, scene.trigger, TalkScript.cue(scene.trigger).merged(talk.cues.get(scene.trigger, {}), true), story)
 	for trigger: String in talk.cues.keys() + story.get("pictures", {}).keys() + story.get("airs", {}).keys() + story.get("walks", {}).keys(): _check(trigger in ids, "%s has something for a talk there is not: %s" % [key, trigger])
 	for scene: Dictionary in talk.scenes:
 		for air: Dictionary in story.get("airs", {}).get(scene.trigger, []):

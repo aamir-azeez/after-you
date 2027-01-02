@@ -20,6 +20,7 @@ const StampBook = preload("res://services/stamp_book.gd")
 const HomeKeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const StampPage = preload("res://presentation/stamp_book/stamp_page.gd")
 const StampScene = preload("res://presentation/stamp_book/stamp_scene.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
@@ -771,7 +772,7 @@ func _cleared_levels() -> Array:
 	for item: Dictionary in HomeKeepsakeStates.states(HomeKeepsakeStates.entries(false), _keepsake_earned(), _hard_marks(), true).items:
 		if item.base: cleared.append(item.id)
 	if api != null:
-		for key: String in room_hub_flow.known_rooms().finished: cleared.append(key.get_slice("@", 0))
+		for key: String in room_hub_flow.known_rooms().finished: cleared.append(ChapterIndex.standing(key.get_slice("@", 0)))
 	return cleared
 
 ## The open stamp book, else null.
@@ -1450,7 +1451,7 @@ func _host_store_flow() -> StoreFlow:
 	flow.settings_requested.connect(func(): settings_flow.show_settings(SettingsFlow.ACCOUNT))
 	flow.chapters_requested.connect(func(): journey_flow.show_journey())
 	flow.rooms_requested.connect(func(): room_hub_flow.show_rooms())
-	flow.lighthouse_requested.connect(func(): journey_flow.open_solo_chapter(ChapterRegistry.LIGHTHOUSE))
+	flow.level_requested.connect(func(key: String): journey_flow.open_solo_chapter(key))
 	flow.google_play_requested.connect(_open_google_play)
 	return flow
 

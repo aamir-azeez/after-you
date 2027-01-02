@@ -8,7 +8,8 @@ const Typed = preload("res://services/typed_values.gd")
 ## decides a state. Pure and static.
 ##
 ## A chapter is joined to its marks by its level id (the part of its key before
-## "@"), so marks under any version of a chapter meet in one keepsake. Per keepsake:
+## "@"), so marks under any version of a chapter meet in one keepsake; marks of a level that is gone count for the
+## keepsake in its place (gone_marks()), and for nothing else of the new level. Per keepsake:
 ##   base      the chapter cleared solo or with a friend (every stage in one
 ##             mode, as the chapter picker's tick), or either Hard mark
 ##   together  cleared with a friend, or the together Hard mark
@@ -69,6 +70,35 @@ static func entries(free_only: bool = false) -> Array:
 static func keepsake_key(level: String) -> String:
 	return str(Index.home_keepsake(level).get("key", ""))
 
+## What a level that is gone (a descriptor's "replaces") still gives: {"base", "together", "hard", "top"} as an entry of
+## states() has them, from its own ledger places and Hard marks.
+static func gone_marks(level: String, earned: Array, hard: Dictionary) -> Dictionary:
+	var marks: Dictionary = {}
+	for item: Variant in earned:
+		if item is Dictionary: marks[str(item.get("id", ""))] = item
+	return _gone_marks(level, marks, _hard_by_level(hard))
+
+static func _gone_marks(level: String, marks: Dictionary, hard_by_level: Dictionary) -> Dictionary:
+	var places := Catalog.gone_places(level)
+	var had := func(mode: String) -> bool:
+		return not places.is_empty() and places.all(func(id: String) -> bool: return Typed.equal(marks.get(id, {}).get(mode, false), true))
+	var hard_mark: Dictionary = hard_by_level.get(level, {})
+	var result := {"hard": hard_mark.get("solo", false), "top": hard_mark.get("together", false)}
+	result.together = had.call("friend") or result.top
+	result.base = had.call("solo") or result.together or result.hard
+	return result
+
+## {level id: {"solo", "together"}} of HardMode.marks(), every version of a level joined.
+static func _hard_by_level(hard: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	for key: Variant in hard:
+		var mark: Variant = hard[key]
+		if not key is String or not mark is Dictionary: continue
+		var level := str(key).get_slice("@", 0)
+		var had: Dictionary = result.get(level, {"solo": false, "together": false})
+		result[level] = {"solo": had.solo or Typed.equal(mark.get("solo"), true), "together": had.together or Typed.equal(mark.get("together"), true)}
+	return result
+
 ## The ledger's places of a level id, in stage order.
 static func _places(level: String) -> Array:
 	var result: Array = []
@@ -87,13 +117,7 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 	var marks: Dictionary = {}
 	for item: Variant in earned:
 		if item is Dictionary: marks[str(item.get("id", ""))] = item
-	var hard_by_level: Dictionary = {}
-	for key: Variant in hard:
-		var mark: Variant = hard[key]
-		if not key is String or not mark is Dictionary: continue
-		var level := str(key).get_slice("@", 0)
-		var had: Dictionary = hard_by_level.get(level, {"solo": false, "together": false})
-		hard_by_level[level] = {"solo": had.solo or Typed.equal(mark.get("solo"), true), "together": had.together or Typed.equal(mark.get("together"), true)}
+	var hard_by_level := _hard_by_level(hard)
 	var items: Array = []
 	var counts := {"keepsakes": [0, 0], "upgrades": [0, 0], "hard": [0, 0]}
 	var hard_open := false
@@ -123,6 +147,11 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		item.top = hard_mark.get("together", false)
 		item.base = all_solo or all_friend or item.hard or item.top
 		item.together = entry.get("upgrades", true) and (all_friend or item.top)
+		for gone: String in Index.replaced():
+			# The keepsake of a level that took another's place keeps what was earned on that one.
+			if Index.standing(gone) != entry.id: continue
+			var held := _gone_marks(gone, marks, hard_by_level)
+			for part: String in held: item[part] = item[part] or held[part]
 		if item.base: item.look = "keepsake"
 		elif any_stage: item.look = "started"
 		elif str(entry.get("key", "-")) != passed and (full_journey or not entry.paid) and (next.is_empty() or entry.order < next_order):

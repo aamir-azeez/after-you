@@ -67,7 +67,7 @@ const LOW := 0.16
 ## The share of a kind's footprint (extent()) that rests on the ground: a
 ## tree stands on its trunk, a lamp on its foot. A kind not named rests on
 ## the whole of it.
-const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "torch": 0.6, "standard_lamp": 0.8, "pile_lamp": 0.35, "signal_lamp": 0.6, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
+const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "torch": 0.6, "standard_lamp": 0.8, "pile_lamp": 0.35, "signal_lamp": 0.6, "signpost": 0.35, "tower": 0.8, "bush": 0.8, "fern": 0.6,
 	"moon_tree": 0.3, "moss_puff": 0.85, "shrooms": 0.6, "patch_rocket": 0.7, "whirligig": 0.4, "moon_cottage": 0.85, "parasol": 0.25, "sunflower": 0.4}
 ## Kinds hung on a wall or a quay face, resting on no floor.
 const HUNG := ["ivy", "shelf", "frame", "basket"]
@@ -76,8 +76,8 @@ const GLOWS := ["light_pool"]
 ## Kinds in the air: nothing under them holds them up.
 const FLIES := ["butterfly"]
 ## Kinds set into what the world builds (a falls pouring through the gorge
-## wall, the wheel turning in the mill's race, the Lighthouse's keep built with its gallery deck, a jetty over the water): they stand where they are put.
-const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "lighthouse", "stream", "sea", "stamp_print"]
+## wall, the wheel turning in the mill's race, a jetty over the water): they stand where they are put.
+const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "pier", "stream", "sea", "stamp_print", "land"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
 const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1, "far_hill": 0.4}
@@ -101,6 +101,7 @@ static func stands_in_water(kind: String) -> bool:
 	return kind in IN_WATER or kind in FLOATS or WADERS.has(kind)
 ## Flat kinds that cover a patch of floor (rugs, and paths of stones or
 ## boards): small markers on the floor keep off them (island_world.floor_covers).
+const Land = preload("res://presentation/kit/land.gd")
 const FLOOR_COVERS := ["rug", "path", "chalk"]
 ## A bank's top layer: this thick (metres), its top face half of it above the
 ## bank's height, so it never shares a depth with the bank's sides.
@@ -149,12 +150,9 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"signpost": radius = 0.38 * s; height = 1.05 * s
 		"cottage": half = Vector2(float(spec.get("width", 160)) * 1.225, float(spec.get("depth", 110)) * 1.42) / 200.0 * s; height = 2.0 * s
 		"tower": radius = 0.75 * s; height = 3.3 * s
-		"lighthouse":
-			# the keep, its porch and the gallery rail on its west flank: not centred on its foot
-			var keep := _point(spec.get("at", [0, 0]))
-			return {"rect": Rect2(keep + Vector2(-3.96, -2.04) * s, Vector2(5.24, 3.6) * s), "height": 4.4 * s, "base": float(spec.get("y", 0)) / 100.0, "flat": false, "wall": false}
 		"post": radius = 0.07 * s; height = float(spec.get("height", 100)) / 100.0
 		"rug", "path": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.018
+		"land": return Land.extent(spec)
 		"sea": half = Vector2(float(spec.get("width", 100)), float(spec.get("depth", 60))) / 200.0; height = 0.01
 		"stamp_print": half = Vector2.ONE * float(spec.get("width", 20)) / 200.0; height = 0.002
 		"planter": half = Vector2(float(spec.get("width", 120)), float(spec.get("depth", 40))) / 200.0 + Vector2(0, 0.065 * s); height = 0.45 * s
@@ -341,9 +339,6 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"signpost": _signpost(root, s)
 		"cottage": _cottage(root, s, float(spec.get("width", 160)) / 100.0, float(spec.get("depth", 110)) / 100.0, lit, bool(spec.get("opens", false)))
 		"tower": _tower(root, s, lit)
-		"lighthouse":
-			if spec.get("far", false): _far_keep(root, s, float(spec.get("tall", 1.0)))
-			else: _lighthouse(root, s, lit)
 		"post": _post(root, float(spec.get("height", 100)) / 100.0, s)
 		"rug": _rug(root, float(spec.get("width", 100)) / 100.0, float(spec.get("depth", 60)) / 100.0, spec.get("color", "c98f6a"))
 		"path": _path(root, float(spec.get("width", 100)) / 100.0, float(spec.get("depth", 60)) / 100.0)
@@ -396,6 +391,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"stream": LazyScripts.fetch("res://presentation/kit/story_stream.gd").build(root, spec)
 		"raft": _raft(root, s, spec.get("tied", []))
 		"sea": _sea(root, spec)
+		"land": Land.build(root, spec)
 		"stamp_print": _stamp_print(root, str(spec.get("stamp", "")), float(spec.get("width", 20)) / 100.0)
 		"washing_line": _washing_line(root, s)
 		"fishing_rod": _fishing_rod(root, s)
@@ -675,44 +671,9 @@ static func _cottage(root: Node3D, s: float, width: float, depth: float, lit: bo
 
 static func _tower(root: Node3D, s: float, lit: bool) -> void:
 	# A small striped lighthouse: stone foot, banded body, gallery, lamp room and cap
-	# (assets/models/harbour_more.glb). The Lighthouse finds and lights the lamp by name.
+	# (assets/models/harbour_more.glb).
 	_model(root, "harbour_more", "tower", {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER}, Vector3.ONE * s)
 	_model_leaf(root, "harbour_more", "tower_lamp", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, Vector3.ONE * s, "TowerLamp")
-
-## The keep seen from far off, over its water: no rail, no lens, its glass dark, drawn "tall" times higher.
-const FAR_WATER := Color("2c4f6e")
-const FAR_GLINT := Color("6c97b4")
-static func _far_keep(root: Node3D, s: float, tall: float) -> void:
-	var colors := {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER, "brass": BRASS_KEEP, "glass": Color("2a3b4c")}
-	var scale := Vector3(s, s * tall, s)
-	var parts := ["keep", "lantern_glass"]
-	# With the story it is the stripy one up close (_lighthouse), so from far off too.
-	if ChapterIndex.story_on(): parts.append("story_bands")
-	for part: String in parts: _model(root, "lighthouse_keep", part, colors, scale)
-	# Uneven strips, so it reads as water and not as a slab.
-	for strip: Array in [[0.0, 0.0, 12.0, 3.0], [-2.6, 2.0, 9.0, 1.4], [2.8, -1.9, 8.0, 1.2], [4.6, 1.3, 9.4, 0.8], [-5.0, -0.9, 7.0, 0.8], [1.0, 3.0, 5.0, 0.8]]:
-		_box(Vector3(strip[2] * s, 0.04, strip[3] * s), FAR_WATER, Vector3(strip[0] * s, -0.02 - 0.001 * strip[1], strip[1] * s), root)
-	for glint: Array in [[-4.6, 2.0, 2.2], [3.4, 2.3, 3.0], [5.6, 0.4, 1.6], [-5.8, -0.6, 1.4], [0.6, 2.5, 1.2]]:
-		_box(Vector3(glint[2] * s, 0.012, 0.12 * s), FAR_GLINT, Vector3(glint[0] * s, 0.006, glint[1] * s), root)
-
-## The Sleeping Lighthouse's keep (assets/models/lighthouse_keep.glb), centred on its foot: a striped
-## round tower with a porch and door, a lantern room with its big lens and (gallery_rail) a rail for the gallery
-## deck the journey draws on its east flank (island "gallery"). Its glass is named "TowerLamp" and
-## its lens "KeepLens" for the world to light and turn; the inlet and bearing collars are where the
-## bellows nozzle and the lens crank's rod plug in.
-const KEEP_MODEL := "res://assets/models/lighthouse_keep.glb"
-const BRASS_KEEP := Color("b8914f")
-static func _lighthouse(root: Node3D, s: float, lit: bool) -> void:
-	var colors := {"stone": STONE_DARK, "plaster": PLASTER, "stripe": STRIPE, "rail": TIMBER_DARK, "roof": STRIPE, "door": TIMBER, "brass": BRASS_KEEP, "glass": Color("c9dfe0")}
-	var scale := Vector3.ONE * s
-	var parts := ["keep", "gallery_rail", "door", "inlet_mark", "bearing_mark"]
-	# With the story on, bands round the porch too, so two show from every side.
-	if ChapterIndex.story_on(): parts.append("story_bands")
-	for part: String in parts: _model(root, "lighthouse_keep", part, colors, scale)
-	_model_leaf(root, "lighthouse_keep", "lantern_glass", {"glass": {"color": LAMP, "glow": LAMP_GLOW, "energy": 1.6} if lit else LAMP}, scale, "TowerLamp")
-	var lens := Models.moving(KEEP_MODEL, "lens", {"brass": BRASS_KEEP, "glass": LAMP}, root)
-	lens.name = "KeepLens"
-	lens.scale = scale
 
 static func _post(root: Node3D, height: float, s: float) -> void:
 	# A support post standing from its base up to the floor it holds.

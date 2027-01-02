@@ -106,7 +106,7 @@ const MATERIALS: Array[Dictionary] = [
 	# The unseen lid that keeps water out of a keepsake's boat (keepsakes/slipway.gd _dry).
 	{"cull_mode": BaseMaterial3D.CULL_DISABLED, "depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_ALWAYS, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 	{"albedo_texture": true, "cull_mode": BaseMaterial3D.CULL_DISABLED, "texture_filter": BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS},
-	# The Sleeping Lighthouse's firefly halo (island_world.gd _firefly_glow_mesh), on a MultiMesh's mesh.
+	# A firefly halo (island_world.gd _firefly_glow_mesh), on a MultiMesh's mesh.
 	{"albedo_texture": true, "billboard_mode": BaseMaterial3D.BILLBOARD_ENABLED, "blend_mode": BaseMaterial3D.BLEND_MODE_ADD, "disable_receive_shadows": true, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 ]
 ## The MATERIALS drawn only on a MultiMesh, so warmed on one as well.
@@ -129,10 +129,10 @@ const CHAPTERS := {
 	"long-way-home@3": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,5,10,14,18,19,20]},
 	"long-way-home@4": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,5,10,14,18,19,20]},
 	"turn-of-the-tide@3": {"l": [0,2], "m": [0,1,2,3,4,5,6,7,12,13,17,21], "s": [0,1,5,10,15,18,19,20,27]},
-	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,2,3,5,6,8,9,12,13,17,23], "s": [0,1,4,5,10,14,18,19,20,27]},
 	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17], "s": [0,1,5,10,14,15,16,18,19,20,21,27]},
 	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,16,17], "s": [0,1,5,10,14,15,17,18,19,20,21,22,23,24,27]},
 	"pip-school@1": {"l": [0,2], "m": [0,1,5,6,12,17,22], "s": [0,1,4,5,10,15,18,19,20,21,27]},
+	"level-next@1": {"l": [0,2], "m": [0,2,5,6,8,9,12,13,14,17], "s": [0,1,4,5,14,15,18,19,20]},
 }
 ## The same with the story on (content/chapters/index.gd story_on): the keys only its scenes draw, listed after MATERIALS, and
 ## the rows of the chapters that then draw something else.
@@ -149,7 +149,6 @@ const STORY_CHAPTERS := {
 	"conservatory@3": {"l": [2], "m": [0,1,2,3,6,8,9,12,13,24,25,28,29], "s": [0,5,10,14,15,16,18,19,20]},
 	"long-way-home@3": {"l": [0,2], "m": [0,1,4,5,6,8,12,13,26], "s": [0,1,5,10,14,18,19,20]},
 	"long-way-home@4": {"l": [0,2], "m": [0,1,4,5,6,8,12,13,26], "s": [0,1,5,10,14,18,19,20]},
-	"sleeping-lighthouse@3": {"l": [0,2], "m": [0,1,2,3,5,6,8,9,12,13,17,22,23], "s": [0,1,4,5,10,14,15,18,19,20,27]},
 	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,15,16,17,22], "s": [0,1,5,10,13,14,15,17,18,19,20,21,22,23,24,27]},
 	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17,22,27], "s": [0,1,5,10,13,14,15,16,18,19,20,21,27]},
 	"the-wishing-well@2": {"l": [0,2], "m": [0,1,5,6,8,12,13,22,24,28,29], "s": [0,1,4,5,10,15,16,18,19,20]},

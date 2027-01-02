@@ -17,6 +17,10 @@ extends RefCounted
 ## Later things in a list stand nearer.
 
 const SKIES := {
+	# A plain day by the sea, for a level on real ground: pale and calm, paler still where it meets the water, and nothing in it.
+	"sea_day": {
+		"sky": {"high": "8ec3e0", "middle": "bcdde8", "low": "dcebe6", "at": 0.22, "stars": "ffffff", "star_share": 0.0, "star_light": 0.0, "glow": "f4f6e8", "glow_at": [0.2, 0.2, 1.0, 0.35]},
+		"haze": "bcdde8", "key": "fff3d6", "shade": "9fc2c8", "far": []},
 	# The inside of a paper book: plain mint, a touch lighter low down, and nothing else in it.
 	"mint_paper": {
 		"sky": {"high": "9fd8c4", "middle": "bfe8d6", "low": "e4f6e8", "at": 0.05, "stars": "ffffff", "star_share": 0.0, "star_light": 0.0, "glow": "f4fbe9", "glow_at": [0.1, -0.1, 0.9, 0.5]},

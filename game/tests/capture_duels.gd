@@ -77,10 +77,10 @@ func _run() -> void:
 	# The server's offered items, as a wallet read sets them: every look below shows.
 	Catalog.set_offered(["daisy", "seashell", "straw_hat", "tide"])
 	Wardrobe.use_shared(Dressed.new())
-	var lighthouse := Registry.LIGHTHOUSE
+	var paid := "long-way-home@4"
 	var rolling := "rolling-home@2"
 	var relay := Registry.RELAY
-	var running := _duel("1a", lighthouse, "running", [3, 108, 0], [2, 92, 1, [FINN, NOOR]])
+	var running := _duel("1a", paid, "running", [3, 108, 0], [2, 92, 1, [FINN, NOOR]])
 	var partner_turn := Client.valid_view({"schema_version": 1, "duel_id": "2b".repeat(16), "kind": "ghost", "board": rolling, "status": "running", "steps": 4, "created_ms": 1, "accepted_ms": 2, "updated_ms": 2, "mine": 0,
 		"ghost": {"source": "board", "ticks": 195 * T, "rank": 1, "names": null}, "result": null, "eligible": false,
 		"sides": [{"members": [ME, MAYA], "you": true, "steps": 2, "ticks": 54 * T, "turn": 1, "finished": false, "left": false, "check": "none", "room_id": ROOM, "invite_code": "", "hosting": true, "looks": [{}, LOOKS[MAYA]]}, null]})
@@ -107,7 +107,7 @@ func _run() -> void:
 	page.view = running
 	lobby.open_overlay(page)
 	await _save("duel-in-progress")
-	var level := _duel("1a", lighthouse, "running", [4, 140, 1], [4, 152, 0, [FINN, NOOR]])
+	var level := _duel("1a", paid, "running", [4, 140, 1], [4, 152, 0, [FINN, NOOR]])
 	page.show_duel(level)
 	await _save("duel-waiting")
 	page.close()
@@ -124,7 +124,7 @@ func _run() -> void:
 	var checking := ResultPage.new()
 	checking.me = ME
 	checking.name_of = _name_of
-	checking.view = _duel("6f", lighthouse, "running", [12, 218, null], [12, 231, null, [FINN, NOOR]], {})
+	checking.view = _duel("6f", paid, "running", [12, 218, null], [12, 231, null, [FINN, NOOR]], {})
 	lobby.open_overlay(checking)
 	await _save("duel-result-checking")
 	checking.close()
@@ -156,7 +156,7 @@ func _run() -> void:
 	lobby.open_overlay(start)
 	await process_frame
 	start._pick_friend(FINN)
-	start._pick_chapter(lighthouse)
+	start._pick_chapter(paid)
 	await _save("duels-start")
 	start.close()
 	# Race a recorded run.
@@ -165,7 +165,7 @@ func _run() -> void:
 	lobby.open_overlay(race)
 	var boards: Array = []
 	for key: String in open:
-		var top: Array = [] if key != lighthouse else [{"entry_id": "e1".repeat(16), "ticks": 196 * T, "rank": 1, "names": null}, {"entry_id": "e2".repeat(16), "ticks": 202 * T, "rank": 2, "names": null}]
+		var top: Array = [] if key != paid else [{"entry_id": "e1".repeat(16), "ticks": 196 * T, "rank": 1, "names": null}, {"entry_id": "e2".repeat(16), "ticks": 202 * T, "rank": 2, "names": null}]
 		boards.append({"board": key, "developer": 60 * T + key.length() * 90, "top": top})
 	race.show_ghosts(boards)
 	await _save("duels-race")

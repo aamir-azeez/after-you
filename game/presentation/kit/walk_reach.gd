@@ -146,7 +146,7 @@ const LAND_ASIDE_CM := 8
 ## [{island (its id), end (0 low, 1 high along the run), rect ([x0, z0, x1, z1]
 ## cm, LAND_CM deep into the floor, as wide as the crossing)}]. The deck is
 ## laid LAND_CM into it, its end plank sitting in the notch flush with the
-## floor's top (Surfaces.build cuts it; lighthouse_world lays the deck).
+## floor's top (Surfaces.build cuts it).
 static func landings(level: Dictionary, crossing: Dictionary, span: Array, open: Array = []) -> Array:
 	var found: Array = []
 	if str(crossing.get("id", "")) in open: return found

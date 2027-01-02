@@ -3,6 +3,9 @@ extends SceneTree
 const Main = preload("res://tests/unlocked_main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Purchases = preload("res://services/purchases.gd")
+const Unlocks = preload("res://services/chapter_unlocks.gd")
+const Index = preload("res://content/chapters/index.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OWNER := "PPPPPPPPPPPPPPPPPPPPPP"
 const TOKEN := "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
 var checks := 0
@@ -61,10 +64,10 @@ func _run() -> void:
 	store.failed.emit(old_request,"configure","network_error","Offline",false)
 	_check(not screen.store_flow.store_configured and screen.store_flow.store_configure_request.is_empty(), "Failed offline setup settles without marking the store ready")
 	screen.journey_flow.show_journey()
-	screen.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
+	screen.journey_flow.open_solo_chapter("long-way-home@4")
 	# The paywall paints before its deferred store retry starts.
 	await process_frame
-	_check(screen.mode == "paywall" and store.configure_calls == 2 and screen.opened.is_empty(), "Cached buyer can retry setup from Lighthouse without restarting or bypassing admission")
+	_check(screen.mode == "paywall" and store.configure_calls == 2 and screen.opened.is_empty(), "Cached buyer can retry setup from Long Way Home without restarting or bypassing admission")
 	await screen.store_flow.resume_purchase_access()
 	screen.store_flow._load_store()
 	_check(store.configure_calls == 2, "Foreground and repeated retry coalesce while configuration is pending")
@@ -72,15 +75,17 @@ func _run() -> void:
 	_check(not screen.store_flow.store_configured, "An expired earlier configure response cannot complete the new request")
 	store.completed.emit(screen.store_flow.store_configure_request,"configure",store.customer_info)
 	_check(screen.store_flow.identity_ready(), "Current-account configuration recovers after networking returns")
-	screen.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
-	_check(screen.opened == Main.ChapterRegistry.solo_scene(Main.ChapterRegistry.LIGHTHOUSE), "Recovered buyer opens through the normal independently checked scene gate")
-	# The unlocked store's Enter the Lighthouse opens what the Lighthouse chapter card opens.
-	var card_scene := screen.opened
+	screen.journey_flow.open_solo_chapter("long-way-home@4")
+	_check(screen.opened == Main.ChapterRegistry.solo_scene("long-way-home@4"), "Recovered buyer opens through the normal independently checked scene gate")
+	# The unlocked store's button opens what that level's chapter card opens. With no such level out, it opens the chapters.
+	var pick := Unlocks.store_pick()
+	var card_scene := "" if pick.is_empty() else Main.ChapterRegistry.solo_scene(pick)
 	screen.opened = ""
 	screen.store_flow._show_full_journey_unlocked()
-	var enter := _button(screen.overlay, "Enter the Lighthouse")
+	var enter := _button(screen.overlay, PlayerCopy.FULL_JOURNEY_TO_CHAPTERS if pick.is_empty() else str(Index.data(pick).store_button))
+	_check(enter != null, "The card after a purchase has a way on")
 	if enter != null: enter.pressed.emit()
-	_check(not card_scene.is_empty() and screen.opened == card_scene, "Enter the Lighthouse after a purchase opens the same Lighthouse as its chapter card")
+	_check(screen.opened == card_scene and (not pick.is_empty() or screen.mode == "journey"), "And it leads to that level, or to the chapters")
 	# A reconnect without an entitlement must not become a paid unlock.
 	screen.opened = ""
 	screen.store_flow.store_configured = false
@@ -95,7 +100,7 @@ func _run() -> void:
 	await screen.store_flow.resume_purchase_access()
 	_check(store.configure_calls == 3, "Paired foreground events do not issue duplicate setup")
 	store.completed.emit(screen.store_flow.store_configure_request,"configure",store.customer_info)
-	screen.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
+	screen.journey_flow.open_solo_chapter("long-way-home@4")
 	_check(screen.opened.is_empty() and screen.mode == "paywall", "A recovered nonbuyer stays locked")
 	# Recovery must not let an old identity's completion unlock the replacement.
 	screen.store_flow.store_configured = false
@@ -107,7 +112,7 @@ func _run() -> void:
 	store.completed.emit(stale,"configure",store.customer_info)
 	await screen.store_flow.resume_purchase_access()
 	_check(not screen.store_flow.store_configured and not screen.store_flow.identity_ready() and store.configure_calls == 4, "Identity recovery rejects the previous account's completion and suppresses setup retries")
-	screen.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
+	screen.journey_flow.open_solo_chapter("long-way-home@4")
 	_check(screen.opened.is_empty(), "Stale cached access never admits a recovered identity")
 	# Keep the viewport available until deferred safe-area callbacks have drained.
 	# queue_free disposes the tree after those calls; detaching first does not.

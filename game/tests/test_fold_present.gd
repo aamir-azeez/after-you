@@ -5,7 +5,7 @@ extends SceneTree
 ## worlds: one never folded; one folded to completion before the first
 ## snapshot; and one folded over frames a step at a time between snapshots
 ## (a screen's fold, with present() making nodes while the job runs, as the
-## Lighthouse's beams are). After every snapshot each folded world must look
+## Long Way Home's beams are). After every snapshot each folded world must look
 ## like the unfolded one wherever anything changes: every node the world's
 ## variables name, and everything under them, in the same place, shown or
 ## hidden alike, in the same colour and glow, and every piece the terrain

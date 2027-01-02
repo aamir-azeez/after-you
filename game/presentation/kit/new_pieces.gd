@@ -25,6 +25,8 @@ extends RefCounted
 ##     (the control the platform names) a capstan fixed on it; it turns to the
 ##     stop the snapshot opens and whatever stands or rests on it is turned
 ##     about the pivot with it (ride);
+##   - a platform with a "cart_cm" as a deck on a cart (kit/pieces/cart.gd) that rolls and tips between its stops, each of
+##     its pulls (pull_way) a post with a rope and an arrow the way it goes;
 ##   - each swing (core/physical/swings.gd) in its "swing" style
 ##     (kit/pieces/swing.gd): an old crane's bucket over its lane, drawn back
 ##     and creaking before each beat's sweep, parked while braked;
@@ -39,6 +41,14 @@ const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
+const Cart = preload("res://presentation/kit/pieces/cart.gd")
+const Dip = preload("res://presentation/kit/pieces/dip.gd")
+const EdgeRail = preload("res://presentation/kit/pieces/edge_rail.gd")
+const Track = preload("res://presentation/kit/cart_track.gd")
+## How high a pip's middle is over its floor (cm).
+const PIP_MIDDLE_CM := 35.0
+## Two pulls this near each other share a post (cm).
+const PULL_PAIR_CM := 160
 const Sets = preload("res://content/space/sets.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
@@ -89,6 +99,14 @@ var _drives: Array = []
 var _belted: Array = []
 ## Whether the last snapshot was of a finished stage.
 var _done := false
+## The dips in a cart's track that can hold water: {"piece", "platform" (its _platforms entry), "control", "value"}.
+var _dips: Array[Dictionary] = []
+## The track of the level's carts (kit/cart_track.gd plan()), {} without one.
+var _track: Dictionary = {}
+## The rails along the floors beside the level's carts' tracks (kit/pieces/edge_rail.gd).
+var _rails: Array[RefCounted] = []
+## The carts the simulation still has on their way (the snapshot's "rolling").
+var _rolling: Array = []
 ## Stair id -> {"piece", "rect" (m), "foot" (m)}.
 var _ladders: Dictionary = {}
 ## Path id -> the falls' water hung over it while shut.
@@ -116,6 +134,48 @@ func _init(world: Node3D, view: Dictionary) -> void:
 		if hands.has(str(route.id)) and not route.has("hop"): _hands[str(route.id)] = true
 	for stair: Dictionary in view.get("stairs", []):
 		if hands.has(str(stair.id)): (_pulls if stair.has("one_way") else _climbs)[str(stair.id)] = true
+
+## Takes the places the carts of a level's other `stages` stand at out of this stage's `view`: a cart is drawn whole by its
+## own stage, and nothing of it is left behind or waits ahead.
+static func drop_other_carts(view: Dictionary, stages: Array) -> void:
+	var gone: Dictionary = {}
+	for stage: Dictionary in stages:
+		if str(stage.id) == str(view.stage_id): continue
+		for platform: Dictionary in stage.get("platforms", []):
+			for stop: String in platform.get("cart_cm", {}): gone[stop] = true
+	if not gone.is_empty(): view["bridges"] = view.bridges.filter(func(route: Dictionary) -> bool: return not gone.has(str(route.id)))
+
+## Where the cart of stage `stage_id`'s platform comes from as the stage opens: where the stage before left its own, drawn
+## `before` (the world's last pieces, which may be none or of another stage), else at the stop where that stage's goal is
+## reached. {} when no stage before has one.
+static func cart_before(stages: Array, bridges: Array, stage_id: String, before: RefCounted) -> Dictionary:
+	var index: int = stages.find_custom(func(stage: Dictionary) -> bool: return str(stage.id) == stage_id)
+	if index < 1: return {}
+	var last: Dictionary = stages[index - 1]
+	if before != null and before.finished_stage() == str(last.id):
+		for entry: Dictionary in before.platforms():
+			if entry.piece.style == "cart": return entry.piece.left_at()
+	for platform: Dictionary in last.get("platforms", []):
+		var best: Dictionary = {}
+		for stop: Dictionary in bridges:
+			if not platform.get("cart_cm", {}).has(str(stop.id)) or int(stop.get("height_cm", 0)) != int(last.goal.get("height_cm", 0)): continue
+			var off := absf(float(stop.rect_cm[0] + stop.rect_cm[2]) * 0.5 - float(last.goal.position_cm[0]))
+			if best.is_empty() or off < best.off: best = {"stop": stop, "off": off}
+		if best.is_empty(): continue
+		var at: Array = platform.cart_cm[str(best.stop.id)]
+		var rect: Array = best.stop.rect_cm
+		var heights: Array = bridges.filter(func(stop: Dictionary) -> bool: return platform.cart_cm.has(str(stop.id))).map(func(stop: Dictionary) -> int: return int(stop.height_cm))
+		return {"deck": Vector3(float(rect[0] + rect[2]) / 200.0, float(best.stop.height_cm) / 100.0, float(rect[1] + rect[3]) / 200.0), "cart": Vector3(float(at[0]) / 100.0, 0, float(at[1]) / 100.0), "up": int(best.stop.height_cm) == int(heights.max())}
+	return {}
+
+## The id of the stage these pieces showed, once it was finished; "" before.
+func finished_stage() -> String:
+	return str(_view.get("stage_id", "")) if _done else ""
+
+## The stage's cart waits where the last one stood (cart_before) and rolls in once play runs.
+func roll_in(from: Dictionary) -> void:
+	for entry: Dictionary in _platforms:
+		if not from.is_empty() and entry.piece.style == "cart": entry.piece.roll_in(from)
 
 ## Whether crossing `id` is a stop of a platform drawn as a wheel ride.
 func is_wheel_stop(id: String) -> bool:
@@ -221,6 +281,14 @@ func build(lantern_spots: Dictionary) -> void:
 			entry.piece.set_height(heights[0])
 			_fill_pans(platform, lantern_spots)
 		elif platform.has("rim"): _hang(entry, platform, stops)
+		elif platform.has("cart_cm"):
+			var decks: Array[Vector3] = []
+			decks.assign(anchors)
+			entry.piece = Cart.build(decks, platform.stops.map(func(id: Variant) -> Array: return platform.cart_cm[str(id)]), Track.plan(_world.chapter_definition), _stage_number(), _world.terrain)
+			_tie_front(entry)
+			entry.piece.rate = float(platform.pace_cm) / 100.0
+			_dig_dips(entry, platform, bridges)
+			for stop: String in entry.stops: _world.control_links.skip("", stop)
 		elif span:
 			entry.piece = SwingSpan.build(_world._piece_style("span", str(platform.id)), {"pivot_cm": platform.pivot_cm, "height": heights[0], "stops": stops.map(func(stop: Dictionary) -> Array: return stop.rect_cm), "floors": _view.get("islands", []).map(func(island: Dictionary) -> Array: return island.rect_cm), "knob": _knob_of(platform), "tiller": platform.has("tiller")}, _world.terrain)
 		else:
@@ -385,6 +453,13 @@ func _nearest_wheel(id: String, at: Vector3) -> Array:
 				best = [platform.rim.centre_cm, int(wind.turn)]
 	return best
 
+## The water of the dips cart `platform` crosses (kit/cart_track.gd dips()).
+func _dig_dips(entry: Dictionary, platform: Dictionary, bridges: Dictionary) -> void:
+	for dip: Dictionary in Track.dips(platform, _view.get("controls", []), _view.get("islands", []), bridges):
+		var water := Dip.build(dip.rect, _world.terrain)
+		entry.piece.wade(water)
+		_dips.append({"x": dip.x, "piece": water, "platform": entry, "control": dip.control, "value": dip.value})
+
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).
 func present(state: Dictionary, immediate: bool) -> void:
@@ -392,6 +467,10 @@ func present(state: Dictionary, immediate: bool) -> void:
 	for entry: Dictionary in _platforms:
 		var index: int = entry.stops.find_custom(func(id: String) -> bool: return bool(routes.get(id, false)))
 		if index < 0: continue
+		if entry.piece.style == "cart":
+			# One that is still to roll in starts as its stage's first turn runs; any later moment finds it there.
+			if str(state.get("role", "a")) != "a" or (immediate and int(state.get("tick", 0)) > 0): entry.piece.end_roll_in()
+			elif int(state.get("tick", 0)) > 0: entry.piece.let_roll()
 		var moved: bool = index != int(entry.at)
 		if moved or immediate: entry.hurry = false
 		entry.at = index
@@ -413,7 +492,20 @@ func present(state: Dictionary, immediate: bool) -> void:
 			entry.piece.set_ride(index, state.get("rims", {}).get(entry.id, {}), immediate)
 			if bool(state.get("complete", false)) and not _done and not immediate: entry.piece.celebrate()
 		else: entry.piece.set_value(index, immediate)
+		if entry.piece.style == "cart":
+			var people: Array = state.get("players", {}).values().filter(func(player: Variant) -> bool: return player is Dictionary)
+			var at_once: bool = immediate or _world.reduced_motion
+			entry.piece.set_ridden(people.any(func(player: Dictionary) -> bool: return entry.stops.has(str(player.get("surface_id", "")))), at_once)
+			var middles: Array[Vector3] = []
+			for player: Dictionary in people: middles.append(Vector3(float(player.x), float(player.get("height", 0)) + PIP_MIDDLE_CM, float(player.z)) / 100.0)
+			entry.piece.see_past(middles, at_once)
 	_done = bool(state.get("complete", false))
+	# A dip's switch always turns, but its water is as the cart on its way across found it, until it is over.
+	for dip: Dictionary in _dips:
+		var cart: RefCounted = dip.platform.piece
+		dip.piece.set_held(cart.floats() if not immediate and cart.crosses(dip.x) else state.get("controls", {}).get(dip.control) == dip.value, immediate)
+	_rolling = state.get("rolling", [])
+	_open_gates(immediate)
 	for id: String in _curtains: _curtains[id].visible = not bool(routes.get(id, false))
 	for fill: Dictionary in _fills: fill.node.visible = bool(state.get("levers", {}).get(fill.lever, false))
 	for id: String in _ladders:
@@ -437,6 +529,42 @@ func present(state: Dictionary, immediate: bool) -> void:
 		for slot: String in state.get("players", {}):
 			var player: Variant = state.players[slot]
 			if player is Dictionary and Swings.in_lane(_swing_defs[id], player): _in_lane[id][slot] = true
+
+## Each rail's gate stands open while a deck is at rest at it, drawn there and there by the rules (_rolling).
+func _open_gates(immediate: bool) -> void:
+	if _rails.is_empty(): return
+	var stops: Array = _platforms.filter(func(entry: Dictionary) -> bool: return entry.piece.style == "cart" and entry.piece.arrived() and not _rolling.has(str(entry.id))).map(func(entry: Dictionary) -> String: return entry.stops[int(entry.at)])
+	for rail: RefCounted in _rails: rail.set_open(stops, immediate)
+
+## Which stage of the level this is, from 1.
+func _stage_number() -> int:
+	return 1 + maxi(0, _world.chapter_definition.get("stages", []).find_custom(func(stage: Dictionary) -> bool: return str(stage.id) == str(_view.get("stage_id", ""))))
+
+## The dressing's "front_line" {"stage", "to" [x, z, height] cm}: where the line on the front of the cart's deck is made fast at its furthest place.
+func _tie_front(entry: Dictionary) -> void:
+	var line: Dictionary = _world.dressing.get("front_line", {})
+	if line.is_empty() or str(line.stage) != str(_view.get("stage_id", "")): return
+	entry.piece.tie(Vector3(float(line.to[0]), float(line.to[2]), float(line.to[1])) / 100.0)
+
+## Where the carts' track goes down (kit/cart_track.gd plan()), [] without one.
+func track_sinks() -> Array:
+	return _track.get("sinks", [])
+
+## What lies under the track at `at` (terrain m): the water of a full dip, else its mud; {} away from it.
+func soft_ground(at: Vector3) -> Dictionary:
+	if _track.is_empty(): return {}
+	for dip: Dictionary in _dips:
+		if dip.piece.holds(at): return {"y": Dip.FULL}
+	return Track.mud(at, _track)
+
+## The tracks of every cart `level` has (kit/cart_track.gd), and the rails along them.
+func build_track(level: Dictionary) -> void:
+	_track = Track.plan(level)
+	if _track.is_empty(): return
+	await Track.build(level, _track, _world.terrain, _world._build_step)
+	for span: Dictionary in EdgeRail.spans(level):
+		_rails.append(EdgeRail.build(span, _world.terrain))
+		await _world._build_step()
 
 ## Whether `pip` (an actor) stands in swing `id`'s lane.
 func stands_in_lane(id: String, pip: Node3D) -> bool:
@@ -496,6 +624,7 @@ func tilt(surface: String, at: Vector3) -> Array:
 func moving() -> bool:
 	if _swings.values().any(func(piece: RefCounted) -> bool: return piece.moving()): return true
 	if _ladders.values().any(func(ladder: Dictionary) -> bool: return ladder.piece.moving()): return true
+	if _rails.any(func(rail: RefCounted) -> bool: return rail.moving()) or _dips.any(func(dip: Dictionary) -> bool: return dip.piece.moving()): return true
 	return _platforms.any(func(entry: Dictionary) -> bool: return entry.piece.moving() or (entry.lift and float(entry.shown) != float(entry.target)))
 
 ## The one rider rule: the deck under stop `surface` as [its piece's root,
@@ -564,6 +693,11 @@ func advance(delta: float) -> void:
 				entry.hurry = false
 				entry.piece.arrive(float(entry.target) - was)
 		elif entry.piece.moving(): entry.piece.advance(delta)
+	for dip: Dictionary in _dips:
+		if dip.piece.moving(): dip.piece.advance(delta)
+	_open_gates(false)
+	for rail: RefCounted in _rails:
+		if rail.moving(): rail.advance(delta)
 	_drive_on(maxf(delta, 0.0))
 	_turn_drives()
 
@@ -572,6 +706,8 @@ func advance(delta: float) -> void:
 func drift(seconds: float) -> void:
 	if fog != null: fog.drift(seconds)
 	if cover != null: cover.drift(seconds)
+	for entry: Dictionary in _platforms:
+		if entry.piece.style == "cart": entry.piece.drift(seconds)
 
 ## All the fog faded by `share` (0 whole, 1 gone): an ending clearing the air.
 func set_fog_clear(share: float) -> void:
@@ -638,6 +774,8 @@ func moving_nodes() -> Array:
 	nodes.append_array(_curtains.values())
 	for fill: Dictionary in _fills: nodes.append(fill.node)
 	for piece: RefCounted in _swings.values(): nodes.append_array(piece.moving_parts())
+	for dip: Dictionary in _dips: nodes.append_array(dip.piece.moving_parts())
+	for rail: RefCounted in _rails: nodes.append_array(rail.moving_parts())
 	return nodes
 
 ## The colour of a swing span's capstan knobs: its tiller's owner's, else cream.
@@ -649,6 +787,45 @@ func _knob_of(platform: Dictionary) -> Color:
 ## Whether control `id` is a swing span's tiller (the span draws it).
 func is_tiller(id: String) -> bool:
 	return _view.get("platforms", []).any(func(platform: Dictionary) -> bool: return platform.has("pivot_cm") and str(platform.get("tiller", "")) == id)
+
+## Which way along x pull `control` (rules 20 "moves") takes the cart it works: 1, -1, or 0 for a control that is none.
+func pull_way(control: Dictionary) -> int:
+	for platform: Dictionary in _view.get("platforms", []):
+		if str(platform.id) != str(control.get("deck", "")) or not platform.has("cart_cm"): continue
+		for value: String in control.moves:
+			for move: Dictionary in control.moves[value]:
+				return signi(int(platform.cart_cm["%s-%s" % [platform.id, move.to]][0]) - int(platform.cart_cm["%s-%s" % [platform.id, value]][0]))
+	return 0
+
+## Where the post pull `control` shares with the other way's stands, metres along x from it: halfway to the nearest pull of
+## the same cart the other way on the same floor, or 0 when it has none within reach.
+func pull_post(control: Dictionary) -> float:
+	for other: Dictionary in _view.get("controls", []):
+		if str(other.get("deck", "")) != str(control.get("deck", "")) or str(other.surface_id) != str(control.surface_id) or int(other.position_cm[1]) != int(control.position_cm[1]): continue
+		var off := int(other.position_cm[0]) - int(control.position_cm[0])
+		if off != 0 and absi(off) <= PULL_PAIR_CM and pull_way(other) == -pull_way(control): return float(off) / 200.0
+	return 0.0
+
+## The cart's platform that pull `control` works, or "" for a control that is none.
+func pulled_by(control: Dictionary) -> String:
+	return str(control.deck) if pull_way(control) != 0 else ""
+
+## Whether control `id` is one of the pulls that are all roped to the one cart: each rope runs to the same thing, so a
+## letter would pair nothing.
+func roped_alone(id: String) -> bool:
+	var carts := {}
+	var mine := ""
+	for control: Dictionary in _view.get("controls", []):
+		var cart := pulled_by(control)
+		if cart.is_empty(): continue
+		carts[cart] = true
+		if str(control.id) == id: mine = cart
+	return not mine.is_empty() and carts.size() == 1
+
+## A pull the cart can't follow jolts it against what holds it.
+func knock(platform: String, way: int) -> void:
+	for entry: Dictionary in _platforms:
+		if str(entry.id) == platform and entry.piece.style == "cart" and not entry.piece.rolling(): entry.piece.knock(way)
 
 ## The values of tiller `id` ordered left to right on screen by the side each one's stop lies
 ## from the post as seen from `view` (a journey view), so its bubble's pills match the way

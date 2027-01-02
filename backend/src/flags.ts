@@ -112,29 +112,29 @@ export const FLAG_VARS = Object.freeze({
   typedChatOpenai: "TYPED_CHAT_OPENAI",
   /** Pauses the replay time limit on finished rooms (v2/replay-expiry.ts), which is on unless CONFIG lists this: replays no phone saved go REPLAY_KEEP_MS (a year) after the room finished. */
   replayExpiryPaused: "REPLAY_EXPIRY_PAUSED",
-  /** Creating Long Way Home@3 rooms (long-way-home@3, open controls), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating Long Way Home@3 rooms (long-way-home@3, open controls), read through the CHAPTERS table in v2/chapters.ts. */
   longWayHomeV3Chapter: "LONG_WAY_HOME_V3_CHAPTER_ENABLED",
-  /** Creating Turn of the Tide@3 rooms (turn-of-the-tide@3, open controls), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating Turn of the Tide@3 rooms (turn-of-the-tide@3, open controls), read through the CHAPTERS table in v2/chapters.ts. */
   turnOfTheTideV3Chapter: "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED",
-  /** Creating Conservatory@2 rooms (conservatory@2, open controls), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating Conservatory@2 rooms (conservatory@2, open controls), read through the CHAPTERS table in v2/chapters.ts. */
   conservatoryV2Chapter: "CONSERVATORY_V2_CHAPTER_ENABLED",
-  /** Creating High and Low@2 rooms (high-and-low@2, open turns), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating High and Low@2 rooms (high-and-low@2, open turns), read through the CHAPTERS table in v2/chapters.ts. */
   highAndLowV2Chapter: "HIGH_AND_LOW_V2_CHAPTER_ENABLED",
-  /** Creating The Wishing Well@2 rooms (the-wishing-well@2, open turns), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating The Wishing Well@2 rooms (the-wishing-well@2, open turns), read through the CHAPTERS table in v2/chapters.ts. */
   theWishingWellV2Chapter: "THE_WISHING_WELL_V2_CHAPTER_ENABLED",
-  /** Creating First Steps@2 rooms (first-steps@2, open turns on the journey rules), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating First Steps@2 rooms (first-steps@2, open turns on the journey rules), read through the CHAPTERS table in v2/chapters.ts. */
   firstStepsV2Chapter: "FIRST_STEPS_V2_CHAPTER_ENABLED",
-  /** Creating Rolling Home@2 rooms (rolling-home@2, open turns with the shared ball), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating Rolling Home@2 rooms (rolling-home@2, open turns with the shared ball), read through the CHAPTERS table in v2/chapters.ts. */
   rollingHomeV2Chapter: "ROLLING_HOME_V2_CHAPTER_ENABLED",
-  /** Creating A House for Two@2 rooms (a-house-for-two@2, open turns with the shared ball), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating A House for Two@2 rooms (a-house-for-two@2, open turns with the shared ball), read through the CHAPTERS table in v2/chapters.ts. */
   houseForTwoV2Chapter: "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED",
   /** Creating The Falls rooms (the-falls@1), read through the CHAPTERS table in v2/chapters.ts. */
   theFallsChapter: "THE_FALLS_CHAPTER_ENABLED",
   /** Creating Fog Marsh rooms (fog-marsh@1), read through the CHAPTERS table in v2/chapters.ts. */
   fogMarshChapter: "FOG_MARSH_CHAPTER_ENABLED",
-  /** Creating Relay Isles@3 rooms (relay-isles@3, open turns on the journey rules), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating Relay Isles@3 rooms (relay-isles@3, open turns on the journey rules), read through the CHAPTERS table in v2/chapters.ts. */
   relayIslesV3Chapter: "RELAY_ISLES_V3_CHAPTER_ENABLED",
-  /** Creating Sleeping Lighthouse@3 rooms (sleeping-lighthouse@3, open turns with light pieces on the journey rules), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  /** Creating Sleeping Lighthouse@3 rooms (sleeping-lighthouse@3, open turns with light pieces on the journey rules), read through the CHAPTERS table in v2/chapters.ts. Goes with its row (`until` there). */
   sleepingLighthouseV3Chapter: "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED",
   /** Creating High and Low@3 rooms (high-and-low@3, crossings that let go), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
   highAndLowV3Chapter: "HIGH_AND_LOW_V3_CHAPTER_ENABLED",
@@ -148,6 +148,8 @@ export const FLAG_VARS = Object.freeze({
   balanceEvents: "BALANCE_EVENTS",
   /** Creating the-wishing-well@3 rooms (no way out of the well until the bridge comes), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
   theWishingWellV3Chapter: "THE_WISHING_WELL_V3_CHAPTER_ENABLED",
+  /** Creating Level Next rooms (level-next@1), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  levelNextChapter: "LEVEL_NEXT_CHAPTER_ENABLED",
 } as const);
 
 /**

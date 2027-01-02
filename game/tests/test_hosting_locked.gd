@@ -6,6 +6,7 @@ const Driver = preload("res://tests/world_picker_driver.gd")
 const Main = preload("res://tests/unlocked_main.gd")
 const Purchases = preload("res://services/purchases.gd")
 const Storage = preload("res://services/local_save.gd")
+const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
@@ -340,14 +341,16 @@ func _chain(scene: App, store: FakeStore) -> void:
 	await _known_rooms(scene, chain)
 	_unsettled(scene, chain)
 	# Bought Full Journey before reaching it: the card says what opens the
-	# Lighthouse and leads to the chapters, never to a refused open.
+	# Long Way Home and leads to the chapters, never to a refused open.
 	store.entitled = true
 	scene.store_flow._show_full_journey_unlocked()
 	await process_frame
-	var lighthouse := Registry.LIGHTHOUSE
+	# The level with a button of its own here, or none while it is held back.
+	var pick := Unlocks.store_pick()
+	var enter: String = "" if pick.is_empty() else Index.data(pick).store_button
 	var first := Unlocks.first_paid()
 	var line := PlayerCopy.FULL_JOURNEY_NOT_REACHED % [Unlocks.title(Unlocks.opens_after(first)), Unlocks.title(first)]
-	_check(_text_in(scene, line) and _button(scene, "Enter the Lighthouse") == null, "Full Journey unlocked says which chapter leads to the first Full Journey one")
+	_check(_text_in(scene, line) and (pick.is_empty() or _button(scene, enter) == null), "Full Journey unlocked says which chapter leads to the first Full Journey one")
 	var go := _button(scene, PlayerCopy.FULL_JOURNEY_TO_CHAPTERS)
 	_check(go != null, "And offers the way to the chapters")
 	if go != null:
@@ -355,10 +358,10 @@ func _chain(scene: App, store: FakeStore) -> void:
 		await process_frame
 		_check(scene.mode == "journey", "Which opens the Chapters page")
 	scene.real = false
-	scene.unlocks = Unlocks.progress(UnlockFixture.cleared_through(Unlocks.opens_after(lighthouse)), {}, {}, true)
+	scene.unlocks = Unlocks.progress(UnlockFixture.cleared_through(Unlocks.opens_after(first if pick.is_empty() else pick)), {}, {}, true)
 	scene.store_flow._show_full_journey_unlocked()
 	await process_frame
-	_check(_button(scene, "Enter the Lighthouse") != null, "Once the Lighthouse is reached the card enters it")
+	_check(_button(scene, PlayerCopy.FULL_JOURNEY_TO_CHAPTERS if pick.is_empty() else enter) != null, "Once that level is reached the card enters it")
 	scene.unlocks = null
 	store.entitled = false
 

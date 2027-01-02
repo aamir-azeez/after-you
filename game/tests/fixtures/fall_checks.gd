@@ -56,7 +56,7 @@ static func shapes(recipe: Dictionary) -> Array[PackedVector3Array]:
 ## view's height (a shape beside the pip may pass out at the view's side, as a
 ## trail may: the pip keeps its full size) and of every shape inside the
 ## recipe's bounds, outside the head, the torso and the feet and clear of a
-## carried seed (the usual one and the Lighthouse's lens). Shapes may cross
+## carried seed (the usual one and Long Way Home's lens). Shapes may cross
 ## the face. Then the loop is seamless. `make(color)`
 ## gives a pip wearing the fall, not yet in a tree; `outfit` frames the camera.
 static func path(tree: SceneTree, check: Callable, label: String, recipe: Dictionary, make: Callable, outfit: Dictionary, dense: bool) -> void:

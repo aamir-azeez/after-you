@@ -39,8 +39,10 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## The world passes
 ## "values" (the selector's values in order) and, for a valve, "marks": per
 ## value, how many bands mark it on the dial (0: a bar).
+const Track = preload("res://presentation/kit/cart_track.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Lever = preload("res://presentation/kit/pieces/lever.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
@@ -48,17 +50,23 @@ const LEVER_STYLES := ["plain", "brass"]
 ## Styles that stand a prop beside a plain lever.
 const PROPS := ["lamp_post", "gate_arch", "shutter"]
 ## Styles that are a turning wheel, the control itself, with no lever.
-const WHEELS := ["valve", "rope_wheel", "lens_crank", "ribbon_reel"]
+const WHEELS := ["valve", "rope_wheel", "ribbon_reel"]
 ## The ones no line leaves and whose knob needs no side of its own.
-const FREE_WHEELS := ["lens_crank", "ribbon_reel"]
-## Lens crank: the Lighthouse gallery crank (assets/models/lens_crank.glb), a flat hand wheel turning about up
-## a third of a turn to each next value; the rod from its gearbox plugs into the keep lantern room.
-const CRANK_MODEL := "res://assets/models/lens_crank.glb"
-const CRANK_COLORS := {"wood": Parts.TIMBER, "iron": Parts.IRON, "brass": Color("b8914f")}
-const CRANK_TOP := 1.05
+const FREE_WHEELS := ["ribbon_reel"]
 ## The style of a swing span's tiller (kit/pieces/swing_span.gd): nothing drawn, the span's
 ## capstan is the control. Not a slot style; the world builds it for the platform's tiller.
 const TILLER := "tiller"
+## A pull of a cart (kit/new_pieces.gd pull_way): a post with a rope loop on it and an arrow board the way it goes.
+const PULL := "pull"
+## The middle of a pull's wheel over the floor and its groove's radius, how far out from the spot the post stands and the rope
+## goes over the edge, and how far and long a tug takes its end.
+const PULL_ARM := 0.62
+const PULL_WHEEL := 0.27
+const PULL_IN := 0.16
+const PULL_EDGE := 0.64
+const TUG := 0.2
+const TUG_TIGHT := 0.05
+const TUG_SECONDS := 0.5
 const REACH := Lever.REACH
 ## Valve: where a bubble's tail lands (its top, m over its spot); its wheel's
 ## height; the sweep of its marks either side of straight back (radians, the
@@ -125,13 +133,17 @@ var _shutter: Node3D
 var _rope_wheel: Node3D
 ## A rope wheel's turn added so its knob starts on the left at the first value.
 var _knob_turn := 0.0
+## A pull's rope end, and the seconds left and depth of the tug on it.
+var _tug: Node3D
+var _tug_left := 0.0
+var _tug_deep := 0.0
 
 ## A selector in `style` on the spot `at` (parent space) under `parent`.
 ## `options`: "owner" ("p0"/"p1"), "values" (its values in order), "marks"
 ## (a valve's bands per value), "id" (names a lamp "Lamp_<id>").
 static func build(selector_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/selector.gd").new()
-	piece._make(selector_style if selector_style in LEVER_STYLES + PROPS + WHEELS + [TILLER] else "plain", at, parent, options)
+	piece._make(selector_style if selector_style in LEVER_STYLES + PROPS + WHEELS + [TILLER, PULL] or Sets.fits("selector", selector_style) else "plain", at, parent, options)
 	return piece
 
 ## Shows value `index` (of its values): a valve's arrow or a rope wheel eased
@@ -150,8 +162,8 @@ func set_value(index: int, immediate: bool = false) -> void:
 				_placed = true
 				_shown = _target
 				_pose()
-		"valve", "rope_wheel", "lens_crank":
-			var target := value_angle(index, _count) if style == "valve" else TAU * float(index) / 3.0 if style == "lens_crank" else PI * float(index) + _knob_turn
+		"valve", "rope_wheel":
+			var target := value_angle(index, _count) if style == "valve" else PI * float(index) + _knob_turn
 			if target != _target or immediate:
 				_stop_arrival()
 				_over = 0.0
@@ -201,9 +213,12 @@ static func light_lamp(globe: MeshInstance3D, value: String) -> void:
 	globe.set_meta("value", value)
 
 func moving() -> bool:
-	return _shown != _target or _arriving() or (_lever != null and _lever.moving())
+	return _shown != _target or _arriving() or _tug_left > 0.0 or (_lever != null and _lever.moving())
 
 func advance(delta: float) -> void:
+	if _tug_left > 0.0:
+		_tug_left = maxf(0.0, _tug_left - maxf(delta, 0.0))
+		_pose_tug()
 	if _lever != null and _lever.moving(): _lever.advance(delta)
 	if _shown != _target:
 		var was := _shown
@@ -222,10 +237,14 @@ func anchor_lift() -> float:
 	match style:
 		"valve": return VALVE_TOP - Lever.KNOB_REACH
 		"rope_wheel": return ROPE_TOP - Lever.KNOB_REACH
-		"lens_crank": return CRANK_TOP - Lever.KNOB_REACH
 		"ribbon_reel": return REEL_TOP - Lever.KNOB_REACH
 		"tiller": return SwingSpan.TILLER_TOP - Lever.KNOB_REACH
+		PULL: return 1.1 - Lever.KNOB_REACH
 	return _lever.anchor_lift()
+
+## Whether what stands beside its lever shows by itself what it moves, so no pipe is drawn.
+func shows_link() -> bool:
+	return _lever != null and _lever.shows_link()
 
 ## Where a valve's sign plate goes (parent space), for the world to fill.
 func sign_point() -> Vector3:
@@ -258,13 +277,17 @@ func moving_parts() -> Array[Node3D]:
 	if is_instance_valid(_lamp): parts.append(_lamp)
 	if is_instance_valid(_shutter): parts.append(_shutter)
 	if is_instance_valid(_rope_wheel): parts.append(_rope_wheel)
+	if is_instance_valid(_tug): parts.append(_tug)
 	return parts
 
 func _make(selector_style: String, at: Vector3, parent: Node3D, options: Dictionary) -> void:
 	style = selector_style
 	_values = Array(options.get("values", []))
-	if style == TILLER:
-		_root("Selector_" + style, at, parent, false)
+	if style in [TILLER, PULL]:
+		if style == TILLER: _root("Selector_" + style, at, parent, false)
+		else:
+			_root("Selector_" + style, at, parent)
+			_make_pull(int(options.get("way", 1)), float(options.get("post", 0.0)), float(options.get("drop", 1.0)), options.get("sinks", []))
 		anchor = Node3D.new()
 		anchor.name = "LeverAnchor"
 		anchor.position = at + Vector3(0, anchor_lift(), 0)
@@ -278,13 +301,12 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		parent.add_child(anchor)
 		var knob := Parts.owner_color(str(options.get("owner", "p0")))
 		if style == "valve": _make_valve(knob, Array(options.get("marks", [])))
-		elif style == "lens_crank": _make_lens_crank()
 		elif style == "ribbon_reel": _make_ribbon_reel(knob)
 		else: _make_rope_wheel(knob)
 		_pose()
 		if _rope_wheel != null: ContactShadows.raised(_rope_wheel)
 		return
-	_lever = Lever.build("brass" if style == "brass" else "plain", at, parent, options)
+	_lever = Lever.build(style if style == "brass" or Sets.fits("selector", style) else "plain", at, parent, options)
 	root = _lever.root
 	root.name = "Selector_" + style
 	anchor = _lever.anchor
@@ -293,13 +315,42 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		"gate_arch": _make_gate_arch(str(options.get("id", "")), options.get("arch", {}))
 		"shutter": _make_shutter()
 
-## The gallery lens crank (CRANK_MODEL): the stand, rod and collar stand still, the
-## hand wheel turns about up (kept in _rope_wheel, so it counts among the moving parts).
-func _make_lens_crank() -> void:
-	Models.still(CRANK_MODEL, "stand", CRANK_COLORS, root)
-	Models.still(CRANK_MODEL, "rod_mark", CRANK_COLORS, root)
-	_rope_wheel = Models.moving(CRANK_MODEL, "rim", CRANK_COLORS, root)
-	_rope_wheel.name = "LensCrankWheel"
+## One side of a pull: a rope with a red grip that a pip tugs, run over the wheel of the post it shares with the other way's, which
+## stands `post` metres along x from here (0: a post of its own), and on over the edge, `drop` metres down to the rope along the
+## track's foot (kit/cart_track.gd). The board on the post points the way each rope pulls. The back pull draws
+## the post and what lies over its wheel (assets/models/track_yard.glb).
+func _make_pull(way: int, post: float, drop: float, sinks: Array) -> void:
+	var Cart: GDScript = LazyScripts.fetch("res://presentation/kit/pieces/cart.gd")
+	var at := Vector3(post, 0, PULL_IN)
+	var side := at + Vector3(PULL_WHEEL * (way if post != 0.0 else 1), 0, 0)
+	_tug = Node3D.new()
+	_tug.name = "PullRope"
+	root.add_child(_tug)
+	var high := side + Vector3(0, PULL_ARM, 0)
+	var low := side + Vector3(0, 0.44, PULL_EDGE - PULL_IN)
+	Cart.lay(Cart.rope(_tug), high, low)
+	var grip := Models.moving(Track.YARD, "haul_grip", Track.Yard.COLORS, _tug, false)
+	grip.transform = Transform3D(Basis(Quaternion(Vector3.UP, (high - low).normalized())).scaled(Vector3.ONE * 1.25), high.lerp(low, 0.45))
+	# The rope along the foot goes down with the track.
+	Cart.lay(Cart.rope(root), low, Vector3(low.x, 0.12 - drop + Track.sunk(root.position.x + low.x, sinks), low.z + 0.02))
+	if post != 0.0 and way > 0: return
+	Models.still(Track.YARD, "haul_post", Track.Yard.COLORS, root, false).position = at
+	# Both ropes go over the edge through one iron guide on it.
+	Parts.box(Vector3(PULL_WHEEL * 2.0 + 0.30, 0.09, 0.17), Track.Yard.COLORS.metal, Vector3(post, 0.05, PULL_EDGE - 0.01), root)
+	for step: int in 4:
+		var ends: Array = [step, step + 1].map(func(each: int) -> Vector3: return at + Vector3(PULL_WHEEL * cos(PI * each / 4.0), PULL_ARM + PULL_WHEEL * sin(PI * each / 4.0), 0))
+		Cart.lay(Cart.rope(root), ends[0], ends[1])
+
+## A pip has pulled: the rope end dips and comes back, or hardly gives when nothing moves (`tight`).
+func tug(tight: bool) -> void:
+	if _tug == null: return
+	_tug_left = TUG_SECONDS
+	_tug_deep = TUG_TIGHT if tight else TUG
+
+func _pose_tug() -> void:
+	var gone := 1.0 - _tug_left / TUG_SECONDS
+	# A tight rope jerks twice, one that runs dips once.
+	_tug.position.y = -_tug_deep * absf(sin(PI * gone * (2.0 if _tug_deep == TUG_TIGHT else 1.0)))
 
 ## Two cream sides with the ribbon wound between them, on a low stand, and a handle knob in the owner's colour.
 func _make_ribbon_reel(knob: Color) -> void:
@@ -459,4 +510,4 @@ func _make_valve(knob: Color, marks: Array) -> void:
 
 func _pose() -> void:
 	if is_instance_valid(_wheel): _wheel.rotation.y = _shown + _over
-	if is_instance_valid(_rope_wheel): _rope_wheel.rotation = Vector3(0, _shown + _over, 0) if style == "lens_crank" else Vector3(0, 0, _shown + _over)
+	if is_instance_valid(_rope_wheel): _rope_wheel.rotation = Vector3(0, 0, _shown + _over)

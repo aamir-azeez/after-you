@@ -599,6 +599,9 @@ const CONTACT_SHADOW_LAYER := "res://presentation/island_world.gd"
 const PIECE_KIT_BASE := "res://presentation/kit/pieces/piece.gd"
 const NO_CONTACT_SHADOW := {
 	"res://presentation/kit/pieces/fold_table.gd": "its table is a crossing's deck, ground itself, and it marks that deck as what stands on the floor below",
+	"res://presentation/kit/pieces/cart.gd": "its deck is a floor that rolls and tips, and the cart runs on a bed below the floors",
+	"res://presentation/kit/pieces/dip.gd": "water in a dip of a cart's track, below the floors",
+	"res://presentation/kit/pieces/edge_rail.gd": "a rail along a floor's very edge, its thin posts on the floor's lip",
 	"res://presentation/kit/pieces/current.gd": "chevrons and ripples drawn on the water, and a hoist whose bucket hangs off the floor while it runs",
 	"res://presentation/kit/pieces/lift.gd": "its deck is a floor that rides up and down",
 	"res://presentation/kit/pieces/pad.gd": "a board lies flat on the floor and sinks into it, and a goal's two pads stand on the goal's own disc, which casts its shadow",

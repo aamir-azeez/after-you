@@ -1,6 +1,6 @@
 extends "res://presentation/cooperative_world.gd"
 ## View adapter for the sealed simulation7 snapshot. The physical renderer and
-## Lighthouse optical geometry remain shared; this file adds no game state.
+## optical geometry remain shared; this file adds no game state.
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
@@ -48,8 +48,10 @@ const LEAN_MAX := 1.6
 ## What a metre of lift costs against a metre of lean when a bubble picks
 ## where to stand: a lean keeps the tail short.
 const LIFT_COST := 2.0
-## How much further out than just beside a spirit a bubble may try (metres).
+## How much further out than just beside a spirit a bubble may try (metres), and how much further again where none of
+## those will do and a straight lift's tail would be seen across a spirit.
 const LEAN_STEPS: Array[float] = [0.0,0.3,0.6]
+const LEAN_FURTHER: Array[float] = [0.9,1.2]
 var _journey_switches: Dictionary = {}
 ## The controls of the last snapshot, for the frames between snapshots.
 var _shown_controls: Dictionary = {}
@@ -109,9 +111,18 @@ var _lost_items := {}
 var drift_own_only := false
 var drift_own_tick := false
 var _drift_seen_tick := -1
+var _tugged_tick := -1
+## The simulation's event for a selector turned ("selector:<id>"), and the longest (s) the camera goes with a cart it pulls.
+const TURNED_EVENT := "selector:"
+const PULL_FOLLOW := 8.0
 ## Item id -> [where it rests, the platform stop it rests on]: it rides that
 ## stop's deck (kit/new_pieces.gd ride).
 var _item_decks: Dictionary = {}
+## The items in the air, and each that came down on a deck on its way: [where it was last drawn, seconds left]. The deck is
+## drawn along an arc of its own, so the item eases onto it over SETTLE seconds.
+const SETTLE := 0.2
+var _in_air: Dictionary = {}
+var _settling: Dictionary = {}
 ## Thrown items held at the water's face they met (_thrown_point): item id to terrain point.
 var _sinking: Dictionary = {}
 var _current_piece: RefCounted
@@ -125,13 +136,6 @@ var hands_signs := HandsSigns.new()
 ## -> cables), lit while the lamp shines.
 var _cradles: Dictionary = {}
 var _lamp_cables: Dictionary = {}
-## The Lighthouse keep's big lens and lamp glass (kit/props.gd _lighthouse): the lens turns to the
-## heading of the lens crank, the glass glows while the keeper's lamp shines.
-var _keep_lens: Node3D
-var _keep_glass: MeshInstance3D
-var _keep_heading := ""
-## The lens's turn (radians about up) for each heading of the lens crank (lens_crank values).
-const LENS_TURNS := {"south": -PI / 2.0, "west": PI, "north": PI / 2.0}
 
 func show_stage(stage: Dictionary) -> void:
 	_lost_items.clear()
@@ -153,14 +157,13 @@ func show_stage(stage: Dictionary) -> void:
 	_throw_targets.clear()
 	throw_view = null
 	_item_decks.clear()
+	_in_air.clear()
+	_settling.clear()
 	_current_piece = null
 	_fogged_items.clear()
 	hands_signs = HandsSigns.new()
 	_cradles.clear()
 	_lamp_cables.clear()
-	_keep_lens = null
-	_keep_glass = null
-	_keep_heading = ""
 	_shown_stage = stage
 	_stage_built = false
 	await super.show_stage(stage)
@@ -188,8 +191,6 @@ func _configure_shared_view(view: Dictionary) -> void:
 	for slot: String in view.starts:
 		if view.starts[slot] is Dictionary: view.starts[slot] = view.starts[slot].position_cm.duplicate()
 
-## The ray's height: a level's dressing "beam_height" (the Lighthouse's chest-high 1.2), else the common 2.4.
-func _beam_height() -> float: return float(dressing.get("beam_height", 2.4))
 func _uses_lower_cutaway() -> bool: return true
 
 ## A control without a floor of its own stands on the highest island under it.
@@ -206,6 +207,9 @@ func _control_base_height(entity: Dictionary) -> float:
 			height = maxf(height,float(island.get("height_cm",0))/100.0)
 	return height
 
+## A journey's ray runs over the pips' heads.
+func _beam_height() -> float: return 2.4
+
 func _build_mirror(control: Dictionary) -> void:
 	super._build_mirror(control)
 	# The optical face stays on the common ray plane. A hand wheel at the
@@ -217,14 +221,9 @@ func _build_mirror(control: Dictionary) -> void:
 	terrain.add_child(hand)
 	var owner := str(control.get("owner_slot", ""))
 	var grip := CREAM if owner.is_empty() else GOLD if owner == "p0" else TEAL
-	var style := _piece_style("mirror",str(control.get("optical_id",control.id)))
-	if MirrorKit.held(style,_beam_height(),true):
-		# The modelled stand's own wheel, on its post's front.
-		MirrorKit.build_hand(style,grip,hand)
-	else:
-		var wheel := ring(0.14,grip,Vector3.ZERO,hand)
-		wheel.rotation.x = PI/2.0
-		box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
+	var wheel := ring(0.14,grip,Vector3.ZERO,hand)
+	wheel.rotation.x = PI/2.0
+	box(Vector3(0.035,0.26,0.035),CREAM,Vector3.ZERO,hand)
 	ContactShadows.raised(hand)
 	_journey_handles[control.id] = hand
 	_hand_controls[control.id] = control
@@ -236,6 +235,8 @@ func _build_mirror(control: Dictionary) -> void:
 ## (meta "backing" is its pill) for worlds that restyle a single value.
 func _build_selector(control: Dictionary) -> void:
 	_build_lever(control)
+	# A pull's own arrow says what it does (kit/new_pieces.gd pull_way): no bubble of values.
+	if new_pieces != null and new_pieces.pull_way(control) != 0: return
 	var named: Dictionary = _descriptor().get("selector_names",{}).get(str(control.id),{})
 	# A swing span's tiller lists its values in the order its stops lie on screen.
 	var values: Array = control.values
@@ -441,21 +442,23 @@ func _lift_bubbles() -> void:
 			var straight := Rect2(rect.position-Vector2(0,best_need*rise),rect.size)
 			var cost := INF if _tail_meets_spirit(straight,tip,anchor,true) else best_need*LIFT_COST
 			var first := 1.0 if rect.get_center().x > tip.x+0.01 else -1.0
-			for index in range(_spirit_count):
-				var box := _spirit_boxes[index].merge(_spirit_badges[index])
-				for turn in range(2):
-					var side := first if turn == 0 else -first
-					var beside := box.position.x-BUBBLE_CLEARANCE-rect.end.x if side < 0.0 else box.end.x+BUBBLE_CLEARANCE-rect.position.x
-					for step: float in LEAN_STEPS:
-						var lean := roundf((beside+side*step)*100.0)/100.0
-						var moved := Rect2(rect.position+Vector2(lean,0),rect.size)
-						if absf(LabelBubble.tail_root(moved,tip).x-tip.x) > LEAN_MAX: continue
-						var need := _need(moved,rise,bubble)
-						var placed := Rect2(moved.position-Vector2(0,need*rise),moved.size)
-						if absf(lean)+need*LIFT_COST >= cost or _tail_meets_spirit(placed,tip,anchor,true) or _tail_meets_bubble(placed,tip) or _behind_scenery(bubble,lean,need): continue
-						cost = absf(lean)+need*LIFT_COST
-						best_lean = lean
-						best_need = need
+			for steps: Array[float] in [LEAN_STEPS,LEAN_FURTHER]:
+				if steps == LEAN_FURTHER and cost < INF: break
+				for index in range(_spirit_count):
+					var box := _spirit_boxes[index].merge(_spirit_badges[index])
+					for turn in range(2):
+						var side := first if turn == 0 else -first
+						var beside := box.position.x-BUBBLE_CLEARANCE-rect.end.x if side < 0.0 else box.end.x+BUBBLE_CLEARANCE-rect.position.x
+						for step: float in steps:
+							var lean := roundf((beside+side*step)*100.0)/100.0
+							var moved := Rect2(rect.position+Vector2(lean,0),rect.size)
+							if absf(LabelBubble.tail_root(moved,tip).x-tip.x) > LEAN_MAX: continue
+							var need := _need(moved,rise,bubble)
+							var placed := Rect2(moved.position-Vector2(0,need*rise),moved.size)
+							if absf(lean)+need*LIFT_COST >= cost or _tail_meets_spirit(placed,tip,anchor,true) or _tail_meets_bubble(placed,tip) or _behind_scenery(bubble,lean,need): continue
+							cost = absf(lean)+need*LIFT_COST
+							best_lean = lean
+							best_need = need
 		_placed[_placed_count] = Rect2(rect.position+Vector2(best_lean,-best_need*rise),rect.size)
 		_placed_count += 1
 		bubble.set_lean(best_lean)
@@ -696,6 +699,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	_present_seats(state, immediate)
 	_present_items(state, immediate)
 	_note_drifts(state, immediate)
+	_tug_pulls(state, immediate or reduced_motion)
 	hands_signs.present(state)
 	_present_light(state, immediate)
 	# What a world sets after this (its own levers and wheels) is read by the
@@ -850,8 +854,6 @@ func _build_light(stage: Dictionary) -> void:
 			powered.append([start, end])
 			if start.distance_to(end) > 0.01:
 				cables.append(_floor_cable(start, end, 0.025, LIGHT_LINK))
-				# A cradle's cable leaves its footing through an eye, not out of a bare wall.
-				if built != null: SocketKit.eye(built, _piece_style("item_spot", str(power.spot_id)), end - start)
 		_lamp_cables[id] = cables
 
 ## A cable's lift off its floor (clear of a throw landing's ticks it may
@@ -873,33 +875,7 @@ static func _lamp_powers(when: Dictionary, found: Array) -> void:
 			if child is Dictionary: _lamp_powers(child, found)
 
 ## Each cradle glows while its lens rests there, each lamp's cables while it shines.
-func _dressed_prop(prop: Node3D) -> void:
-	super._dressed_prop(prop)
-	var lens := prop.find_child("KeepLens", true, false) as Node3D
-	if lens == null: return
-	_keep_lens = lens
-	_keep_glass = prop.find_child("TowerLamp", true, false) as MeshInstance3D
-	if _keep_glass != null:
-		Primitives.own_material(_keep_glass)
-		_glow(_keep_glass, LIGHT_COLOR, 0.0)
-
-## The keep's lens at the crank's heading, its glass lit while the keeper's lamp shines.
-func _present_keep(state: Dictionary, immediate: bool) -> void:
-	if not is_instance_valid(_keep_lens): return
-	var heading := str(state.get("mechanisms", {}).get("controls", {}).get("lens-crank", "south"))
-	if heading != _keep_heading and LENS_TURNS.has(heading):
-		var first := _keep_heading.is_empty()
-		_keep_heading = heading
-		if immediate or first: _keep_lens.rotation.y = LENS_TURNS[heading]
-		else: create_tween().tween_property(_keep_lens, "rotation:y", LENS_TURNS[heading], 0.6)
-	if not is_instance_valid(_keep_glass): return
-	var burning := false
-	for segment: Dictionary in state.get("optics", {}).get("segments", []):
-		if str(segment.get("emitter_id", "")) == "keeper-lamp": burning = true
-	_glow(_keep_glass, LIGHT_COLOR, 2.2 if burning else 0.0)
-
 func _present_light(state: Dictionary, immediate: bool = false) -> void:
-	_present_keep(state, immediate)
 	if _cradles.is_empty() and _lamp_cables.is_empty(): return
 	var items: Dictionary = state.get("mechanisms", {}).get("items", {})
 	for id: String in _cradles:
@@ -942,7 +918,9 @@ func _build_items(stage: Dictionary) -> void:
 		var wanted := CarriedItems.wanted(view, str(spot.id))
 		var wanted_style := "" if wanted.is_empty() else _item_style(wanted)
 		var outline := SocketKit.item_spot(look, root, spot, wanted_style)
-		if outline != null: _spot_outlines[str(spot.id)] = outline
+		if outline != null:
+			outline.rotation.y = SocketKit.rest_turn(look)
+			_spot_outlines[str(spot.id)] = outline
 	var start: Dictionary = CarriedItems.initial(view)
 	for item: Dictionary in view.items:
 		var id := str(item.id)
@@ -994,15 +972,19 @@ func _build_items(stage: Dictionary) -> void:
 	# (kit/pieces/socket.gd).
 	for thrown: Dictionary in view.get("throws", []):
 		var target: Dictionary = CarriedItems.spot(view, str(thrown.to))
-		_throw_targets[thrown] = _at(target)
+		var lands := _at(target)
+		# One that lands on a platform's deck has its ring on the deck, and rides with it.
+		var deck: Array = new_pieces.ride(str(target.surface_id)) if new_pieces != null else []
+		if not deck.is_empty(): lands.y = float(target.height_cm) / 100.0
+		_throw_targets[thrown] = lands
 		var pad := LevelLayout.mark_pad(view, thrown.mark)
 		var radius := float(thrown.mark.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0
-		if not pad.is_empty() and pad_pieces.has(pad.id): ThrowMark.on_pad(pad_pieces[pad.id], _at(target), str(thrown.id))
-		else: ThrowMark.mark(radius, _at(thrown.mark), _at(target), terrain, str(thrown.id))
+		if not pad.is_empty() and pad_pieces.has(pad.id): ThrowMark.on_pad(pad_pieces[pad.id], lands, str(thrown.id))
+		else: ThrowMark.mark(radius, _at(thrown.mark), lands, terrain, str(thrown.id))
 		var landing := Node3D.new()
 		landing.name = "ThrowLanding_" + str(thrown.id)
-		landing.position = _at(target)
-		terrain.add_child(landing)
+		landing.position = lands if deck.is_empty() else lands - ((deck[0] as Node3D).position - (deck[1] as Vector3))
+		(terrain if deck.is_empty() else deck[0]).add_child(landing)
 		SocketKit.landing(landing, float(target.get("radius_cm", CarriedItems.SPOT_RADIUS_CM)) / 100.0)
 
 ## Whether stair `id` is drawn as the shared ladder piece (kit/pieces/ladder.gd): a
@@ -1173,6 +1155,7 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 	for id: String in _item_pieces:
 		var item_state: Dictionary = items.get(id, {})
 		_item_decks.erase(id)
+		if immediate or not str(item_state.get("holder", "")).is_empty(): _settling.erase(id)
 		_lying.erase(id)
 		_racked.erase(id)
 		if item_state.is_empty(): continue
@@ -1192,8 +1175,14 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 			if not immediate and is_instance_valid(piece.holder):
 				if flying: piece.holder.play_throw()
 				else: piece.holder.play_carry_release()
+			var drawn: Vector3 = piece._place
+			piece.lies = 0.0 if str(item_state.spot).is_empty() else SocketKit.rest_turn(_piece_style("item_spot", str(item_state.spot)))
 			piece.rest(_thrown_point(id, item_state) if flying else _item_point(item_state), terrain, str(item_state.surface_id).is_empty() and not flying and not seat is Vector3, flying, immediate)
-			if new_pieces != null and not new_pieces.ride(str(item_state.surface_id)).is_empty(): _item_decks[id] = [_item_point(item_state), str(item_state.surface_id)]
+			if new_pieces != null and not new_pieces.ride(str(item_state.surface_id)).is_empty():
+				_item_decks[id] = [_item_point(item_state), str(item_state.surface_id)]
+				if not immediate and _in_air.has(id): _settling[id] = [drawn, SETTLE]
+		if CarriedItems.in_flight(item_state): _in_air[id] = true
+		else: _in_air.erase(id)
 		if seat is Vector3: piece.place(seat)
 		_fade_item(id)
 		# Resting in a solid spot (a winch, a nest) it sits fitted; anywhere else as it lies.
@@ -1262,6 +1251,7 @@ func _note_drifts(state: Dictionary, immediate: bool) -> void:
 	var ids: Array = []
 	for event: Variant in state.get("events", []):
 		if str(event).begins_with(DRIFT_EVENT): ids.append(str(event).trim_prefix(DRIFT_EVENT))
+		elif state.has("rolling") and str(event).begins_with(TURNED_EVENT) and not _pulled_by(str(event).trim_prefix(TURNED_EVENT)).is_empty(): ids.append(_pulled_by(str(event).trim_prefix(TURNED_EVENT)))
 	if ids.is_empty():
 		_drift_seen_tick = -1
 		return
@@ -1270,9 +1260,45 @@ func _note_drifts(state: Dictionary, immediate: bool) -> void:
 	_drift_seen_tick = tick
 	if drift_own_only and not drift_own_tick: return
 	for id: String in ids:
-		if follow_drift(id): return
+		if follow_drift(id, DRIFT_FOLLOW if _item_pieces.has(id) else PULL_FOLLOW): return
+
+## The cart's platform that control `id` pulls, or "".
+func _pulled_by(id: String) -> String:
+	return new_pieces.pulled_by(_hand_controls[id]) if new_pieces != null and _hand_controls.has(id) else ""
+
+## The pulls worked this tick: the rope end goes with the pip, and one that moves nothing goes tight, jolting a cart that
+## something holds.
+func _tug_pulls(state: Dictionary, immediate: bool) -> void:
+	var tick := int(state.get("tick", -1))
+	if immediate or not state.has("rolling") or tick == _tugged_tick or state.get("events", []).is_empty(): return
+	_tugged_tick = tick
+	for event: Variant in state.events:
+		var parts := str(event).split(":")
+		if parts[0] == TURNED_EVENT.trim_suffix(":") and not _pulled_by(parts[1]).is_empty(): _lever_pieces[parts[1]].tug(false)
+		elif parts[0] == "pull_refused" and _lever_pieces.has(parts[2]):
+			_lever_pieces[parts[2]].tug(true)
+			if parts[3] == "held": new_pieces.knock(_pulled_by(parts[2]), new_pieces.pull_way(_hand_controls[parts[2]]))
+
+## A cart's deck answers too, by its platform's id, so an ending's points can be read from it.
+func ending_anchor(anchor_name: String) -> Variant:
+	var at: Variant = _deck_point(anchor_name)
+	return at if at is Vector3 else super.ending_anchor(anchor_name)
+
+## What a film puts away by name (services/ending_scene.gd "hides") besides the dressing's props: a part of a cart.
+func ending_hides(names: Array) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for entry: Dictionary in new_pieces.platforms() if new_pieces != null else []:
+		if entry.piece.style == "cart": found.append_array(entry.piece.named_parts(names))
+	return found
+
+func _deck_point(platform: String) -> Variant:
+	for entry: Dictionary in new_pieces.platforms() if new_pieces != null else []:
+		if str(entry.id) == platform and entry.piece.style == "cart": return to_local(terrain.to_global(entry.piece.root.position))
+	return null
 
 func _drift_point(id: String) -> Variant:
+	var deck: Variant = _deck_point(id)
+	if deck is Vector3: return deck
 	var piece: RefCounted = _item_pieces.get(id)
 	if piece == null or not is_instance_valid(piece.root) or not piece.root.visible or not piece.root.is_inside_tree(): return null
 	return to_local(piece.root.global_position)
@@ -1280,14 +1306,19 @@ func _drift_point(id: String) -> Variant:
 ## The platforms move first, then the items resting on their decks with them.
 func _advance_carriers(delta: float) -> void:
 	super._advance_carriers(delta)
-	_ride_items()
+	_ride_items(delta)
 	_light_tillers()
 
 ## Each item resting on a platform's stop, as far from its place as the deck
 ## stands from that stop (the one rider rule, kit/new_pieces.gd ride).
-func _ride_items() -> void:
+func _ride_items(delta: float = 0.0) -> void:
 	for id: String in _item_decks:
 		var deck: Array = new_pieces.ride(str(_item_decks[id][1]), _item_decks[id][0] as Vector3)
 		if deck.is_empty(): continue
 		var at := (_item_decks[id][0] as Vector3) + (deck[1] as Vector3)
-		_item_pieces[id].place(at + (new_pieces.tilt(str(_item_decks[id][1]), at)[0] as Vector3))
+		at += new_pieces.tilt(str(_item_decks[id][1]), at)[0] as Vector3
+		if _settling.has(id):
+			_settling[id][1] = float(_settling[id][1]) - delta
+			at = at.lerp(_settling[id][0], clampf(float(_settling[id][1]) / SETTLE, 0.0, 1.0))
+			if float(_settling[id][1]) <= 0.0: _settling.erase(id)
+		_item_pieces[id].place(at)

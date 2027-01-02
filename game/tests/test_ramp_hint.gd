@@ -68,6 +68,8 @@ func _world() -> void:
 	world.load_level(level)
 	world.show_stage(level.stages[0])
 	world.present_history(start)
+	# A water level still says what every world says about the rest, as a pull that moves nothing.
+	_check(world.refusal_note({}, {"slot": "p0", "kind": RouteBarriers.PULL, "why": "held"}) == PlayerCopy.PULL_REFUSED.held, "A refused pull has its note over water too")
 	var ghost: Node3D = world._ramp_ghosts.get("slipway")
 	_check(ghost != null and not ghost.visible, "The slipway has a dotted deck outline, hidden at the start")
 	if ghost == null: return

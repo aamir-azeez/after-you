@@ -15,7 +15,7 @@ const VERSION := 1
 ##   "ring_always"  never get a picture stamp
 ##   "given"        marked as had when the level is finished, so none lands on the finish card
 ##   "scene"        the talk played the first time the book is opened, in the "opens_after" level's talk file (its id there)
-const RULE := {"opens_after": "fog-marsh", "ring_always": ["fog-marsh"], "given": ["sleeping-lighthouse"], "scene": "marsh_4"}
+const RULE := {"opens_after": "fog-marsh", "ring_always": ["fog-marsh"], "given": ["level-next"], "scene": "marsh_4"}
 ## How many unfinished rooms are remembered at most.
 const MOST_ROOMS := 64
 const EMPTY := "empty"

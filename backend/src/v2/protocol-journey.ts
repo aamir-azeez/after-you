@@ -25,6 +25,8 @@ import relayIslesV3Definition from "./relay-isles-v3.json";
 import relayIslesV3Initial from "./relay-isles-v3-initial.json";
 import sleepingLighthouseV3Definition from "./sleeping-lighthouse-v3.json";
 import sleepingLighthouseV3Initial from "./sleeping-lighthouse-v3-initial.json";
+import levelNextDefinition from "./level-next.json";
+import levelNextInitial from "./level-next-initial.json";
 import wellV2Definition from "./the-wishing-well-v2.json";
 import wellV2Initial from "./the-wishing-well-v2-initial.json";
 import wellV3Definition from "./the-wishing-well-v3.json";
@@ -41,6 +43,7 @@ export const RELAY_ISLES_V3_HASH = "8b21a03f210a5dc3933446f360e854c6282f30c93dc0
 export const WISHING_WELL_V2_HASH = "d5663eeadef0ac4e72b3d6d8521320d24e691345240ccc4fbb3822bfe5aa35b4";
 export const WISHING_WELL_V3_HASH = "236e39bd0a74303071c547b4984df61ae418904734616274f489f99930ca826c";
 export const FOG_MARSH_HASH = "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812";
+export const LEVEL_NEXT_HASH = "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5";
 export const SLEEPING_LIGHTHOUSE_V3_HASH = "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7";
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
 export type Marker = { id: string; position_cm: number[]; surface_id: string; height_cm: number; radius_cm: number; owner_slot?: string; plate?: boolean; plate_cm?: number[] };
@@ -59,6 +62,9 @@ function near(player: Record<string, unknown>, marker: Marker): boolean {
   return player.surface_id === marker.surface_id && player.height === marker.height_cm &&
     (Number(player.x) - marker.position_cm[0]) ** 2 + (Number(player.z) - marker.position_cm[1]) ** 2 <= marker.radius_cm ** 2;
 }
+
+/** Level Next (20). The join marker keeps an app that came before it from joining a room it cannot open. */
+export const levelNext: ChapterAdapter = { ...journeyAdapter(levelNextDefinition as unknown as Definition, levelNextInitial, LEVEL_NEXT_HASH), join_marker: LET_GO_JOIN };
 
 /** A pip at the stage goal: inside its radius, or on its own half (p0 west, p1 east) of the goal's squircle plate
  * (|x/a|^4 + |z/b|^4 <= 1, whole centimetres, a and b in plate_cm) when the goal counts one (the client's core/goal_plate.gd). */
@@ -190,7 +196,8 @@ export const fogMarsh = journeyAdapter(fogMarshDefinition, fogMarshInitial, FOG_
  * pedestal, placed in a solid nest and thrown over the garden's rope bridge. */
 export const relayIslesV3 = journeyAdapter(relayIslesV3Definition as Definition, relayIslesV3Initial, RELAY_ISLES_V3_HASH);
 /** Open turns with the new pieces and light pieces (20): the six Lighthouse stages on the journey rules, its bridges held by
- * light (light-pieces.ts), its lens a carried item thrown to Rest Rock. Seven branches, as every open chapter. */
+ * light (light-pieces.ts), its lens a carried item thrown to Rest Rock. Seven branches, as every open chapter. Served only to
+ * the apps before 0.9.1 (chapters.ts `until`). */
 export const sleepingLighthouseV3 = journeyAdapter(sleepingLighthouseV3Definition as unknown as Definition, sleepingLighthouseV3Initial, SLEEPING_LIGHTHOUSE_V3_HASH, 7);
 /** Open turns with the new pieces (20): the Wishing Well on the journey rules, shorter walks, the old crane's swinging bucket
  * over the garden plank with its brake board, and the winch handle thrown up from the well. */

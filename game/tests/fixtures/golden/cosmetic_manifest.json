@@ -430,7 +430,7 @@
 			"slot": "hat",
 			"sold": true,
 			"tier": "special",
-			"unlock": "sleeping-lighthouse"
+			"unlock": "level-next"
 		},
 		"little_boat": {
 			"code": 510,

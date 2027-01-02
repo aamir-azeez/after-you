@@ -86,7 +86,7 @@ func _table() -> void:
 	named.sort()
 	var sorted: Array = gated.duplicate()
 	sorted.sort()
-	_check(sorted == named and gated.size() == 12, "The table holds exactly the tracks of the levels that need Full Journey: %s" % [sorted])
+	_check(sorted == named and gated.size() == 10, "The table holds exactly the tracks of the levels that need Full Journey: %s" % [sorted])
 	_check(Registry.descriptor("turn-of-the-tide@3").premium and "turn-of-the-tide" in gated, "Turn of the Tide is behind Full Journey")
 	_check(not "fog-marsh" in gated and FileAccess.file_exists(Soundscape.MUSIC_DIR + "fog-marsh.ogg"), "Fog Marsh, bought with Fruits, keeps its music in the app")
 	var total := 0
@@ -100,7 +100,7 @@ func _table() -> void:
 		var inside := Soundscape.MUSIC_DIR + track + ".ogg"
 		_check(not FileAccess.file_exists(inside) and not FileAccess.file_exists(inside + ".import") and not ResourceLoader.exists(inside), "%s is not in the app" % track)
 	var names: Array = Files.FILES.values().map(func(row: Dictionary) -> String: return row.file)
-	_check(Array(DirAccess.get_files_at(served)).all(func(file: String) -> bool: return file in names) and total > 15000000, "Nothing else is served there")
+	_check(Array(DirAccess.get_files_at(served)).all(func(file: String) -> bool: return file in names or file.begins_with("sleeping-lighthouse")) and total > 15000000, "Nothing else is served there but the music of a level that is gone, for older apps")
 
 func _serve(id: String, part: String) -> int:
 	asked.append(id)
@@ -217,7 +217,7 @@ func _ways_in() -> void:
 		app._customer_info_changed(way[2])
 		await _frames()
 		_check(app._full_journey_access() and LevelMusic.full_journey_tracks().all(func(track: String) -> bool: return node.coming(track)) and asked.size() == 1, "%s starts every level's music, one at a time" % way[0])
-		_check(_bar() == PlayerCopy.LEVEL_MUSIC_ALL_DOWNLOADING and Notice.current.pop_up._ids.size() == 12, "%s: the player is told, with one bar over all of it" % way[0])
+		_check(_bar() == PlayerCopy.LEVEL_MUSIC_ALL_DOWNLOADING and Notice.current.pop_up._ids.size() == 10, "%s: the player is told, with one bar over all of it" % way[0])
 		var card: Rect2 = Notice.current.pop_up.card.get_global_rect()
 		var island: Rect2 = app._home_island_area()
 		_check(island.position.x >= 480.0 and island.encloses(card) and absf(card.get_center().x - island.get_center().x) <= 1.0, "%s: on Home the bar is centred over the island, clear of the menu: %s in %s" % [way[0], card, island])
@@ -249,7 +249,7 @@ func _all_of_it_then_offline() -> void:
 	owned = true
 	node.scan()
 	var all := LevelMusic.full_journey_tracks()
-	_check(await _until(func() -> bool: return LevelMusic.missing(all).is_empty()) and asked.size() == 12, "All twelve tracks land, each asked once")
+	_check(await _until(func() -> bool: return LevelMusic.missing(all).is_empty()) and asked.size() == 10, "All ten tracks land, each asked once")
 	Connectivity.shared().force(false)
 	var probe := _soundscape("conservatory@2")
 	_check(probe.music_path == Soundscape.MUSIC_DIR + "conservatory.ogg" and probe._music_voice.playing, "Offline, a downloaded track plays")
@@ -464,7 +464,7 @@ func _connection_lost_halfway() -> void:
 	var node := _node()
 	node.transport = node._transport
 	node.base_url = "http://127.0.0.1:%d" % port
-	var id := "sleeping-lighthouse"
+	var id := "long-way-home"
 	var bytes := FileAccess.get_file_as_bytes(served.path_join(str(Files.FILES[id].file)))
 	for cut: bool in [true, false]:
 		node._retry_in = 0.0

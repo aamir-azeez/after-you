@@ -1,3 +1,4 @@
+import { levelsOfPlace } from "../v2/replaced-levels";
 import { POLLEN_EARNED_TABLES } from "../storage-schema";
 import { CATALOG, EARNED_TIER, type Catalog } from "./catalog";
 
@@ -25,7 +26,7 @@ export const EVERY_HARD = "every_hard";
  */
 export const EVERY_HARD_LEVELS: readonly string[] = Object.freeze([
   "first-steps", "relay-isles", "high-and-low", "rolling-home", "a-house-for-two",
-  "conservatory", "long-way-home", "the-wishing-well", "turn-of-the-tide", "the-falls", "fog-marsh", "sleeping-lighthouse"
+  "conservatory", "long-way-home", "the-wishing-well", "turn-of-the-tide", "the-falls", "fog-marsh", "level-next"
 ]);
 export const boardSource = (board: string) => `board:${board}`;
 
@@ -79,10 +80,10 @@ export function setEarned(storage: DurableObjectStorage, source: string, items: 
   return row !== undefined || items.length > 0;
 }
 
-/** Every Hard, once each chapter in EVERY_HARD_LEVELS has a together Hard first clear (`hardCleared`). Kept once earned. */
+/** Every Hard, once each chapter in EVERY_HARD_LEVELS (or a level it replaced) has a together Hard first clear (`hardCleared`). Kept once earned. */
 export function noteEveryHard(storage: DurableObjectStorage, hardCleared: (levelId: string) => boolean, now: number): boolean {
   if (present(storage) && storage.sql.exec("SELECT 1 FROM pollen_earned WHERE source=?", EVERY_HARD).toArray().length > 0) return false;
-  if (!EVERY_HARD_LEVELS.every(hardCleared)) return false;
+  if (!EVERY_HARD_LEVELS.every(level => levelsOfPlace(level).some(hardCleared))) return false;
   return setEarned(storage, EVERY_HARD, [EVERY_HARD], 1, now);
 }
 

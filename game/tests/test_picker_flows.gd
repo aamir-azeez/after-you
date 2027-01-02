@@ -227,7 +227,7 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 	_check(await _await_pictures(app.overlay) == 0,"Every shown picture fills in"+context)
 	var keys: Array[String] = []
 	for row: Control in picker.tiles: keys.append(str(row.get_meta("chapter_key")))
-	_check(keys == _expected_keys(),"Free chapters come first, then the Lighthouse leads every other Full Journey chapter, one tile each"+context)
+	_check(keys == _expected_keys(),"Free chapters come first, then Long Way Home leads every other Full Journey chapter, one tile each"+context)
 	for row: Control in picker.tiles:
 		var key := str(row.get_meta("chapter_key"))
 		var premium: bool = _paid(key)
@@ -279,8 +279,8 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 		var owned_art := row.find_child("TilePicture",true,false) as CanvasItem
 		_check(row.find_child("TileLock",true,false) == null and owned_art.self_modulate == Color.WHITE and float(owned_art.material.get_shader_parameter("saturation")) == 1.0 and owned_play.accessibility_name.ends_with(" · Solo"),"An owned Full Journey tile has no lock styling: "+owned_key)
 	var before_owned: int = app.routed.size()
-	Driver.button(picker,Chapters.LIGHTHOUSE).pressed.emit()
-	_check(app.routed.size()==before_owned+1 and app.routed[-1]==_route(Chapters.LIGHTHOUSE),"An owned chapter's Play keeps its callback")
+	Driver.button(picker,"long-way-home@4").pressed.emit()
+	_check(app.routed.size()==before_owned+1 and app.routed[-1]==_route("long-way-home@4"),"An owned chapter's Play keeps its callback")
 	app.owned=false
 
 ## A chapter the chain has not reached: its line shows the lock, its opened line

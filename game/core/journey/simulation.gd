@@ -297,6 +297,17 @@ func _may_step(previous: Dictionary, position: Dictionary) -> bool:
 	if _platforms.is_empty() or left == reached: return true
 	return _deck_meets(left, int(position.height)) and _deck_meets(reached, int(previous.height))
 
+## Whether `slot`'s pip is on a cart's deck it can't step off now: on its way, or at a place with no floor beside it. For
+## the screen's wait (presentation/memory_wait.gd).
+func _rides_away(slot: String) -> bool:
+	var surface := str(_players[slot].surface_id)
+	if not _stops.has(surface) or not _platforms[int(_stops[surface])][0].has("cart_cm"): return false
+	var entry: Array = _platforms[int(_stops[surface])]
+	if _decks.has(str(entry[0].id)): return true
+	var stop: Dictionary = entry[1].filter(func(each: Dictionary) -> bool: return str(each.id) == surface)[0]
+	return not level.islands.any(func(floor: Dictionary) -> bool:
+		return absi(int(floor.height_cm) - int(stop.height_cm)) <= Navigation.STEP_CM and int(floor.rect_cm[0]) <= int(stop.rect_cm[2]) and int(floor.rect_cm[2]) >= int(stop.rect_cm[0]) and int(floor.rect_cm[1]) <= int(stop.rect_cm[3]) and int(floor.rect_cm[3]) >= int(stop.rect_cm[1]))
+
 ## Whether `surface`, when it is a platform's stop, has its deck there, within a
 ## step of `height`.
 func _deck_meets(surface: String, height: int) -> bool:
@@ -606,6 +617,9 @@ func _context_for(slot: String) -> Dictionary:
 	if level.is_empty(): return _action("", "", false, "")
 	for control: Dictionary in stage.get("controls", []):
 		if (_open_controls() or control.owner_slot == slot) and Seven.near(_players[slot],control):
+			if control.has("moves"):
+				var why := _pull_refusal(control, slot)
+				return _action("selector", "Pull", why.is_empty(), control.id).merged({} if why.is_empty() else {"why": why})
 			return _action("selector", "Turn mirror" if control.kind=="mirror" else "Turn "+str(control.get("word","switch")), true, control.id)
 	var inherited := super._context_for(slot)
 	if inherited.id == "ring" and not Seven.predicate(stage.goal_policy.get("when", {}),stage,_players,_mechanisms,_optics.signals,_open_controls()):
@@ -638,20 +652,94 @@ func _interact(slot: String = "") -> void:
 	if slot.is_empty(): slot = active_slot
 	var action := _context_for(slot)
 	if _carrying and action.id in CarriedItems.ACTS:
-		_item_act(action, slot)
+		if action.enabled: _item_act(action, slot)
+		# The screen shows why (barrier_refusals.gd), for the live pip's press; nothing in the world changes.
+		elif action.has("why") and slot == active_slot: _events.append("throw_refused:%s:%s:%s" % [slot, action.target_id, action.why])
 		return
 	if action.id != "selector":
 		super._interact(slot)
 		return
-	if not action.enabled: return
 	var control := _entity(stage.controls, str(action.target_id))
+	if not action.enabled:
+		# The screen shows why (barrier_refusals.gd); nothing in the world changes.
+		_events.append("pull_refused:%s:%s:%s" % [slot, control.id, action.why])
+		return
 	var values: Array = control.values
 	var index := values.find(_mechanisms.controls[control.id])
-	_mechanisms.controls[control.id] = values[(index+1)%values.size()]
+	_mechanisms.controls[control.id] = _move_to(control) if control.has("moves") else values[(index+1)%values.size()]
 	if control.has("joined"):
 		for other: Dictionary in stage.controls:
 			if str(other.get("joined", "")) == str(control.joined): _mechanisms.controls[other.id] = _mechanisms.controls[control.id]
 	_events.append("selector:"+control.id)
+
+## The pieces rules: why `slot`'s press on `control` (a selector with "moves") does nothing now, "" when it goes: its deck
+## is still on its way ("rolling"), nothing lies that way ("end"), no move from here holds ("held"), or the friend's
+## replay is about to step on or off the deck ("boarding").
+func _pull_refusal(control: Dictionary, slot: String) -> String:
+	if _decks.has(str(control.get("deck", ""))): return "rolling"
+	if control.moves.get(_mechanisms.controls[control.id], []).is_empty(): return "end"
+	if _move_to(control).is_empty(): return "held"
+	return "boarding" if slot == active_slot and _friend_boards(str(control.get("deck", ""))) else ""
+
+## How far ahead a pull looks for the friend's replay stepping onto or off the deck (3 s).
+const BOARDING_TICKS := 90
+
+## Whether the friend's replay walks onto or off platform `id`'s deck, where it stands now, within BOARDING_TICKS: a pull
+## then would leave its pip stepping into nothing and end the turn. Read from its recorded steps, walked from where it is
+## over the floors alone (_forecast), so a step cut by a prop or the other pip may make it a little early or late. A turn
+## played back asks the same: the replay beside it has the same steps, and once those are over there is nothing left to
+## wait for.
+func _friend_boards(id: String) -> bool:
+	var from := handoff_tick + tick
+	if role != "b" or from >= _prior_frames.size(): return false
+	var deck: Dictionary = {}
+	for entry: Array in _platforms:
+		if str(entry[0].id) == id:
+			for stop: Dictionary in entry[1]:
+				if bool(_routes.get(stop.id, false)): deck = stop
+	if deck.is_empty(): return false
+	var pip: Dictionary = _players[memory_slot]
+	var at := Vector2i(int(pip.x), int(pip.z))
+	var height := int(pip.height)
+	var aboard := str(pip.surface_id) == str(deck.id)
+	var reach := BOARDING_TICKS * MOVE_PER_TICK + PLAYER_RADIUS
+	if not aboard and not Navigation._circle_rect(at, reach, deck.rect_cm): return false
+	var floors: Array = (level.get("islands", []) + level.get("stairs", [])).filter(func(floor: Dictionary) -> bool: return bool(_routes.get(str(floor.id), true)) and Navigation._circle_rect(at, reach, floor.rect_cm))
+	for index in range(from, mini(from + BOARDING_TICKS, _prior_frames.size())):
+		var way := walk_step(quantize_input(_prior_frames[index]))
+		if way == Vector2i.ZERO: continue
+		for step: Vector2i in [way, Vector2i(way.x, 0), Vector2i(0, way.y)]:
+			var there := _forecast(at + step, height, deck, floors)
+			if there.is_empty(): continue
+			if (not Navigation.inside(at + step, deck.rect_cm)) if aboard else bool(there.leans): return true
+			at += step
+			height = int(there.height)
+			break
+	return false
+
+## What a pip `height` high would stand on with its middle at `point`, every side of it on a floor no more than a step up
+## or down, one of `floors` or `deck`: {"height", "leans": whether it needs the deck for that}, or {} where it can't.
+func _forecast(point: Vector2i, height: int, deck: Dictionary, floors: Array) -> Dictionary:
+	var found := {"height": height, "leans": false}
+	for side: Vector2i in [Vector2i.ZERO, Vector2i(PLAYER_RADIUS, 0), Vector2i(-PLAYER_RADIUS, 0), Vector2i(0, PLAYER_RADIUS), Vector2i(0, -PLAYER_RADIUS)]:
+		var under := deck
+		for floor: Dictionary in floors:
+			if Navigation.inside(point + side, floor.rect_cm):
+				under = floor
+				break
+		if is_same(under, deck) and not Navigation.inside(point + side, deck.rect_cm): return {}
+		var level_cm: int = Navigation.stair_height(under, point + side) if under.has("axis") else int(under.height_cm)
+		if absi(level_cm - height) > (PLAYER_RADIUS if under.has("axis") else Navigation.STEP_CM): return {}
+		if is_same(under, deck): found.leans = true
+		if side == Vector2i.ZERO: found.height = level_cm
+	return found
+
+## The pieces rules: the value a press on `control` (a selector with "moves") takes it to, "" when no move from its value
+## holds.
+func _move_to(control: Dictionary) -> String:
+	for move: Dictionary in control.moves.get(_mechanisms.controls[control.id], []):
+		if Seven.predicate(move.get("when", {}), stage, _players, _mechanisms, _optics.signals, _open_controls()): return str(move.to)
+	return ""
 
 func _update_source_readiness() -> void:
 	var policy: Dictionary=stage.source_policy
@@ -699,6 +787,9 @@ func snapshot() -> Dictionary:
 	var value:=super.snapshot()
 	if not level.is_empty():
 		value["controls"]=_mechanisms.controls.duplicate()
+		if _platforms.any(func(entry: Array) -> bool: return entry[0].has("cart_cm")):
+			value["riding"]=_rides_away(active_slot)
+			value["rolling"]=_decks.keys()
 		value.route_progress["entered_routes"]=_sorted_latches()
 		value["source_branch"]=_ready_branch
 		value["optics"]=_optics.duplicate(true)
@@ -849,7 +940,11 @@ func _item_action(slot: String) -> Dictionary:
 	var items: Dictionary = _mechanisms.items
 	var mine := CarriedItems.held_by(items, slot)
 	if not mine.is_empty():
-		if not _throws.is_empty() and not CarriedItems.throw_at(stage, player).is_empty(): return _action("throw", CarriedItems.LABELS.throw, true, mine)
+		var mark := CarriedItems.throw_at(stage, player) if not _throws.is_empty() else {}
+		if not mark.is_empty():
+			var holds := _holds_throw(CarriedItems.spot(level, str(mark.to)))
+			# "away": nothing stands where the throw comes down.
+			return _action("throw", CarriedItems.LABELS.throw, holds, mine).merged({} if holds else {"why": "away"})
 		# Standing in an item spot's ring the item goes to the spot, even with the partner near
 		# (a goal's pedestal is never missed for a hand over).
 		var rest := _lay(player)
@@ -892,6 +987,27 @@ func _throw(id: String, slot: String) -> bool:
 	_events.append("item_thrown:" + id)
 	return true
 
+## The pieces rules: whether a throw at item spot `landing` has something to come down on now: always on an island, on a
+## platform's stop only while the deck stands there.
+func _holds_throw(landing: Dictionary) -> bool:
+	var surface := str(landing.get("surface_id", ""))
+	return not _stops.has(surface) or _standing_stops(true).has(surface)
+
+## The pieces rules: a throw's landing spot where it is this tick. One on a platform's stop goes with the platform, so the
+## item comes down on the deck wherever that has got to: {"spot": the spot at the stop it stands at, "deck": how far the
+## deck still is from there, [x, z, height] cm}.
+func _landing_now(landing: Dictionary) -> Dictionary:
+	var surface := str(landing.get("surface_id", ""))
+	if not _stops.has(surface): return {"spot": landing, "deck": [0, 0, 0]}
+	var entry: Array = _platforms[int(_stops[surface])]
+	var named: Dictionary = entry[1].filter(func(stop: Dictionary) -> bool: return str(stop.id) == surface)[0]
+	var stands: Dictionary = entry[1].filter(func(stop: Dictionary) -> bool: return bool(_routes.get(stop.id, false)))[0]
+	var pivot: Array = entry[0].get("pivot_cm", [])
+	var moved := _shifted({"x": int(landing.position_cm[0]), "z": int(landing.position_cm[1])}, named, stands, pivot, PiecesRules.quarters(pivot, named.rect_cm, stands.rect_cm) if not pivot.is_empty() else 0)
+	var deck := _deck_now(entry, stands)
+	var corner := _corner(stands)
+	return {"spot": {"id": landing.id, "surface_id": moved.surface_id, "position_cm": [moved.x, moved.z], "height_cm": moved.height}, "deck": range(3).map(func(axis: int) -> int: return int(deck[axis]) - int(corner[axis]))}
+
 ## A pip that fell through a drop this tick takes the item its stage's
 ## "fall_takes" names for that drop, if its hands are empty and the item rests
 ## loose on the floor it landed on (carried_items.gd), p0 first, the live pip
@@ -918,10 +1034,11 @@ func _advance_flights() -> void:
 			_advance_ability_throw(id, flight)
 			continue
 		var thrown: Dictionary = _throws[flight.throw]
-		var landing := CarriedItems.spot(level, str(thrown.to))
+		var now := _landing_now(CarriedItems.spot(level, str(thrown.to)))
+		var landing: Dictionary = now.spot
 		var duration := LowGravity.slowed(level, int(thrown.flight_ticks))
 		flight.left = int(flight.left) - 1
-		var to := {"x": int(landing.position_cm[0]), "z": int(landing.position_cm[1]), "height": int(landing.get("height_cm", 0))}
+		var to := {"x": int(landing.position_cm[0]) + int(now.deck[0]), "z": int(landing.position_cm[1]) + int(now.deck[1]), "height": int(landing.get("height_cm", 0)) + int(now.deck[2])}
 		_mechanisms.items[id] = CarriedItems.flying(flight.from, to, duration - int(flight.left), duration)
 		if int(flight.left) <= CarriedItems.CATCH_WINDOW_TICKS:
 			var catcher := ""
@@ -933,8 +1050,10 @@ func _advance_flights() -> void:
 				_events.append("item_caught:" + id)
 				continue
 		if int(flight.left) <= 0:
-			_mechanisms.items[id] = CarriedItems.at_spot(landing)
 			_flights.erase(id)
+			_mechanisms.items[id] = CarriedItems.at_spot(landing)
+			# On a platform it lies loose, so it rides along.
+			if _stops.has(str(landing.get("surface_id", ""))): _mechanisms.items[id].spot = ""
 			_events.append("item_landed:" + id)
 
 # --- Open turns: the abilities' items (core/physical/abilities.gd) ---

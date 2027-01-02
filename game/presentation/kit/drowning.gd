@@ -17,6 +17,8 @@ extends RefCounted
 ## island with a little spin, shrinking and fading out of view, and a soft
 ## puff of the kit's cream blooms where it went. Reduce motion skips the
 ## wobble and the tumble: the pip fades out where it stood, the puff still.
+## Where the world has soft ground under it (its soft_ground(): the mud of a cart's track, kit/cart_track.gd) a fall into the sky
+## ends there instead, through the same path as a drowning: a splash in the mud's own colour, and the pip stuck in it up to its eyes.
 ## A pip knocked off (show()'s `shoved`, a point past its floor's edge, such
 ## as a swinging bucket's shove, kit/pieces/swing.gd) is first shoved over
 ## the edge, toppling that way (SHOVE), and falls away, drowns or lands from
@@ -114,6 +116,9 @@ var bubbles: Array[MeshInstance3D] = []
 ## long the bubbles have risen.
 var slot := ""
 var _surface := 0.0
+## The soft ground it went into ({"y" (m), "color", "sinks" (m)}), {} for water or none, and the colour the ring and bubbles have.
+var _soft: Dictionary = {}
+var _tone := Parts.CREAM
 var _age := 0.0
 ## A fall: whether the spirit shown fell rather than drowned, where it stood
 ## (over its snapshot place by the stone's lift), where it lands, and whether
@@ -171,23 +176,24 @@ func show(drowned: Dictionary, shoved: Variant = null) -> void:
 	if drowned.has("dropped") or drowned.has("floated") or drowned.has("thrown"):
 		_show_dropped(drowning)
 		return
-	# A world with no water to go into shows any loss as a fall away.
 	if slot != drowning:
 		_lift = 0.0
 		_drift = FALL_DRIFT
-	if drowned.has("sky") or not "waters" in _world:
+		_soft = _world.soft_ground(shoved if shoved is Vector3 else _world.actor_targets[drowning]) if drowned.has("sky") else {}
+	# A world with no water to go into shows any loss as a fall away.
+	if _soft.is_empty() and (drowned.has("sky") or not "waters" in _world):
 		_show_fall_away(drowning, shoved, drowned.has("bonked"), str(drowned.get("route", "")))
 		return
-	var surface := _surface_of(str(drowned.get("route", "")), drowning)
-	if drowned.has("fell"):
+	var surface := _surface_of(str(drowned.get("route", "")), drowning) if _soft.is_empty() else float(_soft.y)
+	if drowned.has("fell") and _soft.is_empty():
 		_show_fall(drowning, surface)
 		return
-	if shoved is Vector3 and not _world.reduced_motion:
-		_show_knocked(drowning, surface, shoved, drowned.has("bonked"), str(drowned.get("route", "")))
+	if not _world.reduced_motion and (shoved is Vector3 or not _soft.is_empty()):
+		_show_knocked(drowning, surface, shoved if shoved is Vector3 else _world.actor_targets[drowning], drowned.has("bonked"), str(drowned.get("route", "")))
 		return
 	var target: Vector3 = _world.actor_targets[drowning]
 	if shoved is Vector3: target = Vector3(shoved.x, target.y, shoved.z)
-	target.y = minf(target.y, surface) - DEPTH
+	target.y = minf(target.y, surface) - _sinks()
 	_world.actor_targets[drowning] = target
 	if slot == drowning: return
 	slot = drowning
@@ -222,7 +228,7 @@ func _show_knocked(falling: String, surface: float, shoved: Vector3, bonked: boo
 	_shoved = Vector3(shoved.x, _top.y, shoved.z)
 	if bonked: _go_over(route)
 	_fall_time = sqrt(2.0 * maxf(_shoved.y + _lift - surface, 0.1) / FALL_PULL)
-	_sunk = Vector3(_shoved.x, minf(_shoved.y, surface) - DEPTH, _shoved.z)
+	_sunk = Vector3(_shoved.x, minf(_shoved.y, surface) - _sinks(), _shoved.z)
 	var spirit: Node3D = _world.actors[falling]
 	if spirit.pose() == &"doze": spirit.set_pose(&"rest", {}, true)
 	spirit.set_expression(SpiritLook.SURPRISED, false)
@@ -329,7 +335,7 @@ func _walls() -> Array[AABB]:
 ## It reaches the water: the burst, the knocked-out face, the ring and bubbles.
 func _land_knocked(at: Vector3) -> void:
 	var spirit: Node3D = _world.actors[slot]
-	_burst = SplashBurst.start(_world.terrain, Vector3(at.x, _surface + 0.02, at.z), SPLASH_SIZE, false)
+	_burst = SplashBurst.start(_world.terrain, Vector3(at.x, _surface + 0.02, at.z), SPLASH_SIZE, false, _soft.get("color", Color.WHITE))
 	spirit.set_expression(SpiritLook.KNOCKED_OUT, false)
 	spirit.rotation = Vector3.ZERO
 	_splash(at)
@@ -481,13 +487,21 @@ func _land() -> void:
 
 ## The ring and bubbles, built once on the first drowning or fall of a stage.
 func _build() -> void:
-	if is_instance_valid(ring): return
-	ring = _world.cylinder(0.32, 0.01, Color(Parts.CREAM, 0.7), Vector3.ZERO, _world.terrain)
+	var tone: Color = _soft.get("color", Parts.CREAM)
+	if is_instance_valid(ring) and _tone == tone: return
+	if is_instance_valid(ring):
+		for old: MeshInstance3D in [ring] + bubbles: old.queue_free()
+		bubbles.clear()
+	_tone = tone
+	ring = _world.cylinder(0.32, 0.01, Color(tone, 0.7), Vector3.ZERO, _world.terrain)
 	ring.name = "DrownRing"
 	for spec: Array in BUBBLES:
-		var bubble: MeshInstance3D = _world.sphere(float(spec[3]), Color(Parts.CREAM, 0.85), Vector3.ZERO, _world.terrain)
+		var bubble: MeshInstance3D = _world.sphere(float(spec[3]), Color(tone, 0.85), Vector3.ZERO, _world.terrain)
 		bubble.name = "DrownBubble"
 		bubbles.append(bubble)
+
+func _sinks() -> float:
+	return float(_soft.get("sinks", DEPTH))
 
 ## The ring starts to spread on the water's face over `at`.
 func _splash(at: Vector3) -> void:

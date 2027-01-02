@@ -114,6 +114,9 @@ const SLIDE := 0.25
 const WORTH := 0.1
 ## To make room for a window everybody gets this much smaller, the first that is enough.
 const FARTHER := [1.0, 1.15, 1.3, 1.5, 1.75, 2.0]
+## With a thing the talk is about in that view too, a big one goes farther off, and lower where that leaves more of it.
+const WITH_THING := [1.0, 1.15, 1.3, 1.5, 1.75, 2.0, 2.3, 2.6, 3.0, 3.4, 3.8]
+const WITH_THING_LOWER := [PITCH, 7.0]
 ## Nor does it push whoever speaks nearer to the screen's side than it was, past this share of the way there from the middle.
 const ASIDE := 0.25
 ## A view that takes in what a line points at, about this tall, may turn so far for it, and back off.
@@ -1006,12 +1009,43 @@ func _stray(view: Dictionary, soft: bool) -> void:
 
 ## Keeps a side of the screen, the left before the right, clear for a window as tall as `part` of it (talk_window.gd):
 ## everybody, and `also` (places in the level) where they are in the picture, moves over, smaller only as far as it takes.
-## With 0.0 the next line's view is the shared one again.
-func clear_side(part: float, also: Array = []) -> void:
+## With 0.0 the next line's view is the shared one again. `things` (boxes in the level) are what the talk is about: a view with
+## all of them in it too, everybody in the middle of what the window leaves, where one is near enough.
+func clear_side(part: float, also: Array = [], things: Array = []) -> void:
 	_beside = {}
 	if part <= 0.0: return
+	if not _wide.is_empty() and not things.is_empty(): _beside = _with_things(part, things)
+	if not _beside.is_empty():
+		share()
+		return
 	if not _wide.is_empty(): _beside = _moved_over(part, _whole() + also.map(func(at: Vector3) -> Array: return [at, PIP_TALL]).filter(func(mark: Array) -> bool: return not _holding(_wide, _wide.aim, [mark], true).is_empty()))
 	share()
+
+func _with_things(part: float, things: Array) -> Dictionary:
+	var marks := _whole()
+	for box: AABB in things:
+		for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]: marks.append([box.position + Vector3(box.size.x * corner.x, 0, box.size.z * corner.y), box.size.y, 0.0])
+	var across := Vector3(cos(_wide.yaw), 0, -sin(_wide.yaw))
+	var free := 2.0 * part / _aspect()
+	var widest := 2.0 - free - IN_FROM.x
+	for far: float in WITH_THING:
+		for pitch: float in WITH_THING_LOWER:
+			var view := _holding(_wide.merged({"tall": float(_wide.tall) * far, "pitch": deg_to_rad(pitch)}, true), _wide.aim, marks)
+			if view.is_empty(): continue
+			var seen := _extent(view, marks)
+			if seen.y - seen.x > widest: continue
+			# The window on the left, as in every other talk; what is left over is the same on both sides of them.
+			var off := (seen.x + seen.y) * 0.5 - (free - IN_FROM.x) * 0.5
+			return _holding(view, view.aim + across * off * float(view.tall) * 0.5 * _aspect(), marks)
+	return {}
+
+## The left and the right end of `marks` on the screen.
+func _extent(view: Dictionary, marks: Array) -> Vector2:
+	var found := Vector2(INF, -INF)
+	for mark: Array in marks:
+		var seen := _on_screen(view, mark[0], mark[1], _aspect(), _wide_of(mark))
+		found = Vector2(minf(found.x, seen.position.x), maxf(found.y, seen.end.x))
+	return found
 
 func _moved_over(part: float, marks: Array) -> Dictionary:
 	var across := Vector3(cos(_wide.yaw), 0, -sin(_wide.yaw))

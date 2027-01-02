@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { RETIRED_FLAGS } from "../src/flags";
 import { canonicalJson, digest } from "../src/protocol";
-import { CHAPTERS, SOLO_ONLY_LEVELS, advertisedChapters, chapter, chapterFlag, paid } from "../src/v2/chapters";
+import { CHAPTERS, SOLO_ONLY_LEVELS, advertisedChapters, chapter, chapterFlag, paid, replaced } from "../src/v2/chapters";
 import manifest from "../../game/tests/fixtures/golden/chapter_manifest.json";
 import { withConfig } from "./config";
 
@@ -23,6 +23,9 @@ const fixture = (path: string) => fixtures["../../game/tests/fixtures/" + path]?
  * Windows checkout may hold either. */
 const bundledText = import.meta.glob<string>("../src/v2/*.json", { query: "?raw", import: "default", eager: true });
 const fixtureText = import.meta.glob<string>(["../../game/tests/fixtures/*/*definition.json", "../../game/tests/fixtures/*/*initial-checkpoint.json"], { query: "?raw", import: "default", eager: true });
+/** The chapters the game has replaced, which only older apps play (CHAPTERS `until`): in no manifest. */
+const gone = CHAPTERS.filter(row => replaced(row.adapter)).map(row => row.adapter);
+const played = CHAPTERS.filter(row => !replaced(row.adapter));
 const lf = (text: string | undefined) => (text ?? "").replace(/\r\n/g, "\n");
 /** Every server chapter's flag on, so a chapter only the server lists is advertised and caught. */
 const ALL_FLAGS_ON = (): Env => withConfig({ ...env, features: CHAPTERS.map(row => row.flag).filter(Boolean) }) as Env;
@@ -64,10 +67,11 @@ describe("chapter manifest shared with the game", () => {
       expect(Object.keys(bundledText).filter(file => lf(bundledText[file]) === text), `${key}: exactly one backend/src/v2 file is a copy of ${path} (scripts/chapter_fixtures.py --key ${key} copies it byte for byte)`).toHaveLength(1);
     }
     const texts = new Set(named.map(entry => entry.text));
-    for (const [file, text] of Object.entries(bundledText)) expect(texts.has(lf(text)), `${file} is a copy of a manifest chapter's fixture`).toBe(true);
+    const kept = new Set(gone.flatMap(adapter => { const name = `../src/v2/${adapter.key.level_id}-v${adapter.key.level_version}`; return [`${name}.json`, `${name}-initial.json`]; }));
+    for (const [file, text] of Object.entries(bundledText)) expect(texts.has(lf(text)) || kept.has(file), `${file} is a copy of a manifest chapter's fixture`).toBe(true);
   });
   it("gates on the server only a chapter whose manifest flag has not retired", () => {
-    for (const row of CHAPTERS) {
+    for (const row of played) {
       const listed = rows.find(entry => entry.level_id === row.adapter.key.level_id && entry.level_version === row.adapter.key.level_version)!;
       expect(row.flag === "", `${row.adapter.key.level_id}@${row.adapter.key.level_version}`).toBe(retired(listed.flag));
     }
@@ -77,8 +81,9 @@ describe("chapter manifest shared with the game", () => {
     for (const level of Object.keys(SOLO_ONLY_LEVELS)) expect(rows.some(row => row.level_id === level), level).toBe(false);
   });
   it("advertises exactly the manifest's chapters with every server flag on, in any order", () => {
-    expect(CHAPTERS).toHaveLength(rows.length);
-    const advertised = advertisedChapters(ALL_FLAGS_ON(), 2);
+    expect(played).toHaveLength(rows.length);
+    const ofGone = (entry: { level_id: string; level_version: number }) => gone.some(adapter => adapter.key.level_id === entry.level_id && adapter.key.level_version === entry.level_version);
+    const advertised = advertisedChapters(ALL_FLAGS_ON(), 2).filter(entry => !ofGone(entry));
     expect(new Set(advertised.map(entry => `${entry.level_id}@${entry.level_version}`))).toEqual(new Set(manifest.keys));
     expect(advertised).toHaveLength(rows.length);
     for (const entry of advertised) expect(rows.find(row => row.definition_hash === entry.definition_hash)?.stage_count).toBe(entry.stage_count);

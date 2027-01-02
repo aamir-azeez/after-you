@@ -23,7 +23,7 @@ const GOLDEN := "sound_map.json"
 const EVENTS := ["bell", "bridge_opened", "bridge_opened:probe-route", "drop", "handoff_claim", "handoff_offer", "item_caught:probe-item",
 	"item_given:probe-item", "item_landed:probe-item", "item_lost:probe-item", "ability:sleep:p0", "swapped", "lifesaved:p0", "item_put:probe-item", "item_taken:probe-item", "item_thrown:probe-item", "knocked:probe-swing", "rode:probe-platform", "sank:probe-stone", "stepped_back:p0", "tipping:probe-wheel", "lever", "selector:probe-selector", "stage_complete", "turn_finished", "unknown-probe-event"]
 ## Places whose world shows water, and the beds that sound like it.
-const WATER_PLACES := ["turn-of-the-tide@3", "sleeping-lighthouse@3", "the-wishing-well@2"]
+const WATER_PLACES := ["turn-of-the-tide@3", "the-wishing-well@2"]
 const WATER_BEDS := ["water_near", "water_far", "shore", "well_drips"]
 var checks := 0
 var failures := 0

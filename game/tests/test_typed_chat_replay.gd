@@ -198,7 +198,7 @@ func _leaderboard_submit() -> void:
 	Keep.keep(HOST, BOARD_ROOM, [_message(1, SECRET, 0, 1)])
 	OpenTurnStore.erase_owner(HOST)
 	var store := OpenTurnStore.new(HOST, BOARD_ROOM)
-	var stage: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
+	var stage: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/long-way-home-v4-final-checkpoint.json"))
 	var final := stage
 	while stage.get("proof") is Dictionary and not stage.proof.is_empty():
 		for turn: Dictionary in stage.proof.turns: store.keep_turn(int(stage.stage_index) - 1, turn)

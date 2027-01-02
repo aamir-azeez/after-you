@@ -317,6 +317,9 @@ func before_fold() -> void:
 	if _view.is_empty() or _world == null or _world.get("terrain") == null: return
 	_unfolded = _live_meshes()
 	_own(_unfolded)
+	# A mesh folded with its neighbours is gone by then: an end rides the part it was in.
+	for entry: Dictionary in _unfolded:
+		if entry.moving: entry["node"] = entry.part
 	_unfolded_walls = _walls()
 
 ## The stage's pairs: the pair tags' (a control and each crossing its gates
@@ -1247,7 +1250,9 @@ func _own(entries: Array) -> void:
 		var at := node
 		while at != null and at != _world.terrain:
 			var key := at.get_instance_id()
-			if moving.has(key): entry["moving"] = true
+			if moving.has(key):
+				if not entry.moving: entry["part"] = at
+				entry["moving"] = true
 			if pulls.has(key): entry["pull"] = true
 			if root_of.has(key) and str(entry.model).is_empty(): entry["model"] = root_of[key]
 			at = at.get_parent()

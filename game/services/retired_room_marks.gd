@@ -5,6 +5,7 @@ extends RefCounted
 ## known_rooms() adds these back, so removing a room never takes an unlock away.
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Index = preload("res://content/chapters/index.gd")
 const PATH := "user://retired-room-marks.json"
 
 static var _noted: Dictionary = {}
@@ -31,6 +32,10 @@ static func marks(owner: String) -> Dictionary:
 	if not mine is Dictionary: return result
 	for field: String in result:
 		for level: Variant in _list(mine.get(field)):
+			if Index.replaced().has(str(level)):
+				# The unlocks know a level that is gone by its own id, whether or not the one in its place is out yet.
+				result[field].append("%s@0" % level)
+				continue
 			for key: String in Registry.keys():
 				if key.get_slice("@", 0) == str(level):
 					result[field].append(key)

@@ -1,3 +1,4 @@
+import { levelsOfPlace } from "../v2/replaced-levels";
 import { fail, isObject, ok, type Outcome } from "../protocol";
 import type { ServerVars } from "../flags";
 import { POLLEN_PLAYER_TABLES, POLLEN_WALLET_TABLES, isLazyTable } from "../storage-schema";
@@ -554,9 +555,9 @@ export function payFromWallet(storage: DurableObjectStorage, amount: number, now
   return wallet.balance;
 }
 
-/** Whether the player's first clear of a chapter (any version) is on record: what unlocks a Special. */
+/** Whether the player's first clear of a chapter (any version, or a level it replaced) is on record: what unlocks a Special. */
 export function chapterCleared(storage: DurableObjectStorage, levelId: string): boolean {
-  return present(storage) && claimed(storage, clearClaimKey("clear", levelId)) !== null;
+  return present(storage) && levelsOfPlace(levelId).some(level => claimed(storage, clearClaimKey("clear", level)) !== null);
 }
 
 /**

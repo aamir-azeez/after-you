@@ -11,6 +11,7 @@ const FakeApi = preload("res://tests/fake_rooms_api.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
+const ChapterIndex = preload("res://content/chapters/index.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 const TEST_SAVED_PLAYER := "SSSSSSSSSSSSSSSSSSSSSS"
 const TEST_RECOVERY_PLAYER := "RRRRRRRRRRRRRRRRRRRRRR"
@@ -316,7 +317,7 @@ func _test_identity_and_entitlement() -> void:
 	storage.failed.connect(app._secret_failed)
 	await process_frame
 	await _test_identity_reads(app,fake,storage)
-	await _test_lighthouse_paywall(app)
+	await _test_paid_paywall(app)
 	await _test_hosting_access(app,fake)
 	await _test_recovery_interruptions(app,fake,storage)
 	app.queue_free()
@@ -364,7 +365,7 @@ func _test_identity_reads(app: Node, api: Node, storage: TestSecrets) -> void:
 	_check(api.calls.size()==1 and api.calls[0].path=="/v1/identity/recover" and storage.writes.size()==2,"Explicit recovery secures its proposal and resulting identity after a failed secure read")
 	_check(app.identity_restart_required and app.identity_read_state==Main.IdentityReadState.LOADED,"Recovered identity is secured and requires restart before reuse")
 
-func _test_lighthouse_paywall(app: Node) -> void:
+func _test_paid_paywall(app: Node) -> void:
 	var original_store: Node = app.purchases
 	var probe := StoreProbe.new()
 	app.add_child(probe)
@@ -382,12 +383,12 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.journey_flow.show_journey()
 	# The chooser card names the chapter once and its play button opens it solo;
 	# its visible Full Journey line stays gold while the chapter is locked.
-	var locked: Button = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE)
-	var lighthouse_card: Node = app.journey_flow.picker.tile_for(Main.ChapterRegistry.LIGHTHOUSE)
-	var marker: Control = lighthouse_card.find_child("TileLock",true,false) if lighthouse_card != null else null
-	_check(locked != null and _find_label(lighthouse_card,"Sleeping Lighthouse") != null and marker != null and locked.accessibility_name.contains("Full Journey") and lighthouse_card.get_meta("full_journey_locked",false) and marker.is_visible_in_tree(),"Unowned Lighthouse is marked as Full Journey in the actual chooser")
+	var locked: Button = Driver.button(app.journey_flow.picker,"long-way-home@4")
+	var paid_card: Node = app.journey_flow.picker.tile_for("long-way-home@4")
+	var marker: Control = paid_card.find_child("TileLock",true,false) if paid_card != null else null
+	_check(locked != null and _find_label(paid_card,"Long Way Home") != null and marker != null and locked.accessibility_name.contains("Full Journey") and paid_card.get_meta("full_journey_locked",false) and marker.is_visible_in_tree(),"Unowned Long Way Home is marked as Full Journey in the actual chooser")
 	locked.pressed.emit()
-	_check(app.mode == "paywall" and _find_label(app.overlay,"Full Journey") != null,"Lighthouse opens the purchase offer instead of loading saved premium content")
+	_check(app.mode == "paywall" and _find_label(app.overlay,"Full Journey") != null,"Long Way Home opens the purchase offer instead of loading saved premium content")
 	app.store_flow.purchase_completed("offer","get_offerings",{"current_id":"journey","offerings":[{"id":"journey","packages":[{"id":"$rc_monthly","type":"MONTHLY","product_id":"after_you_full_journey_monthly:monthly","price":"€0.99"},{"id":"$rc_annual","type":"ANNUAL","product_id":"after_you_full_journey_yearly:yearly","price":"€9.99"}]}]})
 	var monthly_button := app.overlay.find_child("Subscribe_month",true,false) as Button
 	var yearly_button := app.overlay.find_child("Subscribe_year",true,false) as Button
@@ -400,22 +401,22 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.store_flow._buy_full_journey(yearly)
 	_check(probe.buys == [["journey","$rc_annual"]] and app.store_flow.store_action_pending,"Repeated taps cannot open a second checkout; selected SDK offering/package are used")
 	app.store_flow.purchase_failed("test-buy","purchase_package","cancelled","",true)
-	_check(not app.store_flow.store_action_pending and not probe.active and app.overlay.find_child("Subscribe_year",true,false) != null,"Cancelled checkout leaves Lighthouse locked and allows an explicit retry")
+	_check(not app.store_flow.store_action_pending and not probe.active and app.overlay.find_child("Subscribe_year",true,false) != null,"Cancelled checkout leaves Long Way Home locked and allows an explicit retry")
 	app.store_flow._buy_full_journey(yearly)
 	app.store_flow.purchase_failed("stale-configure","configure","unavailable","",false)
 	_check(app.store_flow.store_action_pending,"An unrelated configure failure cannot release an active checkout")
 	probe.active = true
 	app.store_flow.purchase_completed("test-buy","purchase_package",{})
-	_check(_find_button(app.overlay,"Enter the Lighthouse") != null and app.overlay.find_child("Subscribe_year",true,false) == null,"SDK entitlement replaces checkout with the Lighthouse entry action")
+	_check(_entry_button(app) != null and app.overlay.find_child("Subscribe_year",true,false) == null,"SDK entitlement replaces checkout with the way into the levels")
 	app.store_flow._buy_full_journey(yearly)
 	_check(probe.buys.size() == 2,"Already entitled users are never sent to another purchase")
 	app.journey_flow.show_journey()
-	locked = Driver.button(app.journey_flow.picker,Main.ChapterRegistry.LIGHTHOUSE)
-	lighthouse_card = app.journey_flow.picker.tile_for(Main.ChapterRegistry.LIGHTHOUSE)
-	marker = lighthouse_card.find_child("TileLock",true,false) if lighthouse_card != null else null
-	_check(lighthouse_card != null and locked != null and marker == null and not lighthouse_card.get_meta("full_journey_locked",true),"Owned Lighthouse has no locked marker")
+	locked = Driver.button(app.journey_flow.picker,"long-way-home@4")
+	paid_card = app.journey_flow.picker.tile_for("long-way-home@4")
+	marker = paid_card.find_child("TileLock",true,false) if paid_card != null else null
+	_check(paid_card != null and locked != null and marker == null and not paid_card.get_meta("full_journey_locked",true),"Owned Long Way Home has no locked marker")
 	probe.active = false
-	app.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
+	app.journey_flow.open_solo_chapter("long-way-home@4")
 	_check(app.mode == "paywall","A previously unlocked entry checks entitlement again after revocation")
 	app.identity_loading = true
 	app.store_flow.restore_purchases()
@@ -426,19 +427,19 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	_check(probe.restores == 1,"The coalesced Restore begins once identity is ready")
 	_check(probe.restores == 1 and app.store_flow.store_action_pending,"Restore uses the existing store controller")
 	app.store_flow.purchase_completed("test-restore","restore_purchases",{})
-	_check(not app.store_flow.store_action_pending and _find_button(app.overlay,"Enter the Lighthouse") == null,"Restore without an entitlement never grants Lighthouse access")
+	_check(not app.store_flow.store_action_pending and _entry_button(app) == null,"Restore without an entitlement never grants Long Way Home access")
 	probe.active = true
 	await app.store_flow.restore_purchases()
 	app.store_flow.purchase_completed("test-restore","restore_purchases",{})
-	_check(_find_button(app.overlay,"Enter the Lighthouse") != null,"Restored active entitlement unlocks the same Lighthouse chapter")
+	_check(_entry_button(app) != null,"Restored active entitlement shows the way into the levels")
 	app.store_flow.store_configured = false
 	app.store_flow.store_configure_request = "verified-setup"
 	app.store_flow.purchase_offer = {}
 	app.store_flow.purchase_completed("verified-setup","configure",{})
-	_check(_find_button(app.overlay,"Enter the Lighthouse") != null,"Verified admission after configuration can enter without requesting a store offering")
+	_check(_entry_button(app) != null,"Verified admission after configuration can enter without requesting a store offering")
 	app.store_flow.show_paywall()
 	app.store_flow.purchase_completed("verified-refresh","get_customer_info",{})
-	_check(_find_button(app.overlay,"Enter the Lighthouse") != null,"An explicitly refreshed admission restores the entry action without an offering")
+	_check(_entry_button(app) != null,"An explicitly refreshed admission restores the entry action without an offering")
 	app._show_home()
 	app.store_flow.purchase_completed("late-buy","purchase_package",{})
 	_check(app.mode == "home","A late checkout result does not pull the player into another screen")
@@ -457,7 +458,7 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	_check(not app.store_flow.restore_requested and not app.store_flow.store_action_pending and probe.restores == 2,"Leaving during configuration also cancels the queued Restore")
 	app._show_home()
 	app.identity_restart_required = true
-	app.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
+	app.journey_flow.open_solo_chapter("long-way-home@4")
 	_check(app.mode == "home","Recovery/restart hold prevents using the previous identity's unlock")
 	_check(app.saves.data == saved,"Viewing, cancelling, restoring and holding purchases never changes recorded gameplay")
 	# A finished buy or restore whose identity changed meanwhile still says so and drops the waiting card.
@@ -718,6 +719,11 @@ func _find_label(node: Node, text: String) -> Label:
 	return null
 
 ## A button by its text, or a Settings row by the label it reads out.
+## The bought page's way on: the button of the one level that has its own there, or while that is held back the chapters'.
+func _entry_button(app: Node) -> Button:
+	var pick := ChapterUnlocks.store_pick()
+	return _find_button(app.overlay,PlayerCopy.FULL_JOURNEY_TO_CHAPTERS if pick.is_empty() else str(ChapterIndex.data(pick).store_button))
+
 func _find_button(node: Node, text: String) -> Button:
 	if node is Button and (node.text==text or (node.text.is_empty() and node.accessibility_name==text)):
 		return node

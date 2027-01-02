@@ -137,7 +137,7 @@ func _run()->void:
 	root.size=Vector2i(1280,720)
 	await process_frame
 	await process_frame
-	screen.controls.chapter_label.text="The Sleeping Lighthouse · After the First Bell · Replay"
+	screen.controls.chapter_label.text="The Long Way Home · After the First Bell · Replay"
 	screen.hud.show()
 	await process_frame
 	await process_frame

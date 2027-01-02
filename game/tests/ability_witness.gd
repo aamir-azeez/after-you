@@ -791,8 +791,8 @@ func _mark_throws_land() -> void:
 				for _tick in range(int(thrown.flight_ticks) + 2): sim._advance_flights()
 				var spot := CarriedItems.spot(sim.level, str(thrown.to))
 				var item: Dictionary = sim._mechanisms.items[id]
-				# It rests at the landing spot, or a pip standing there caught it.
-				var home: bool = str(item.get("spot", "")) == str(thrown.to) or not str(item.get("holder", "")).is_empty()
+				# It rests at the landing spot (loose on its deck, wherever that stands, for one on a platform), or a pip standing there caught it.
+				var home: bool = sim._stops.has(str(spot.surface_id)) and sim._stops.get(str(item.surface_id)) == sim._stops[str(spot.surface_id)] or str(item.get("spot", "")) == str(thrown.to) or not str(item.get("holder", "")).is_empty()
 				if not took or not home or sim.finished: wrong.append("%s %s %s: %s (to %s)" % [key, str(stage.id), str(thrown.id), str(item), str(spot.get("id", ""))])
 	_check(seen > 0 and wrong.is_empty(), "Every throw mark in every latest chapter lands its item at its landing spot (%d marks; %s)" % [seen, str(wrong)])
 

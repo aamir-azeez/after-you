@@ -81,19 +81,23 @@ func _every_chapter() -> void:
 	var fresh := _from([])
 	_check(Unlocks.chain_key("") == "" and Unlocks.reached("", fresh) and Unlocks.reached("no-such@1", fresh), "Keys outside the chain, such as the earlier islands, are never gated")
 
-## The one order every list shows.
-const ORDER := ["first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two",
-	"conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
-## The order chapters opened in before, which nothing open then may be lost from.
+## The one order every list shows (a level held back is not in it).
+static var ORDER: Array = ["first-steps", "relay-isles", "high-and-low", "the-falls", "rolling-home", "a-house-for-two",
+	"conservatory", "the-wishing-well", "fog-marsh", "long-way-home", "level-next", "turn-of-the-tide"].filter(func(level: String) -> bool: return Registry.keys().any(func(key: String) -> bool: return key.get_slice("@", 0) == level and Index.data(key).released))
+## The order chapters opened in before, which nothing open then may be lost from. Sleeping Lighthouse is gone since.
 const BEFORE := ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh",
 	"sleeping-lighthouse", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
 
 static func _level_ids(keys: Array) -> Array:
 	return keys.map(func(key: String) -> String: return key.get_slice("@", 0))
 
-## The offered chapter key of a level id.
+## The offered chapter key of a level id, or the last key a level that is gone had.
 func _key(level: String) -> String:
-	return chain[_level_ids(chain).find(level)]
+	var at := _level_ids(chain).find(level)
+	return str(chain[at]) if at >= 0 else level + "@3"
+
+static func _paid(key: String) -> bool:
+	return bool(Registry.descriptor(key).get("premium", true))
 
 func _list_order() -> void:
 	var known := func(level: String) -> bool: return level in ORDER
@@ -136,7 +140,7 @@ func _update(state: Dictionary) -> Dictionary:
 ## is closed at the update, after a restart or after buying.
 func _nobody_loses() -> void:
 	var before: Array = BEFORE.map(_key)
-	var paid: Array = before.map(func(key: String) -> bool: return Registry.descriptor(key).premium)
+	var paid: Array = before.map(_paid)
 	var lost: Array[String] = []
 	var apart: Array[String] = []
 	for mask in 1 << before.size():
@@ -156,6 +160,7 @@ func _nobody_loses() -> void:
 				var after_buying := Unlocks.keep(fresh.call(true), "", true, KEPT)
 				for index in before.size():
 					var key: String = before[index]
+					if Registry.descriptor(key).is_empty(): continue
 					var was: bool = index <= frontier + 1
 					var was_open: bool = was and (bought or not paid[index]) and (Unlocks.price(key) <= 0 or bought or BEFORE[index] in fruits)
 					for state: Dictionary in [updated, restarted, after_buying]:
@@ -166,12 +171,12 @@ func _nobody_loses() -> void:
 		# Friends with the same clears hold the same chapters, the one after the
 		# furthest included, whoever has paid.
 		var furthest := -1
-		for key: String in cleared: furthest = maxi(furthest, chain.find(key))
+		for key: String in cleared: furthest = maxi(furthest, chain.find(Unlocks.chain_key(key)))
 		var next: String = ORDER[mini(furthest + 1, ORDER.size() - 1)]
 		if headers.size() != 1 or not next in str(headers.keys()[0]).get_slice(": ", 1).split(","): apart.append(str(cleared))
 		# A chapter only been in stays open too.
 		var been: String = before[mask % before.size()]
-		if not Unlocks.reached(been, _update(Unlocks.progress([], {}, {been: true}, true))): lost.append("been in " + been)
+		if not Registry.descriptor(been).is_empty() and not Unlocks.reached(been, _update(Unlocks.progress([], {}, {been: true}, true))): lost.append("been in " + been)
 	_check(lost.is_empty(), "Nobody loses a chapter or gets a paid one unpaid: %d, such as %s" % [lost.size(), lost.slice(0, 3)])
 	_check(apart.is_empty(), "A free and a paying friend in step join each other: %d, such as %s" % [apart.size(), apart.slice(0, 3)])
 	DirAccess.remove_absolute(KEPT)
@@ -180,7 +185,7 @@ func _nobody_loses() -> void:
 ## one before it, a free one by the free one before it.
 func _allowed(cleared: Array) -> Array:
 	var furthest := -1
-	for level: String in cleared: furthest = maxi(furthest, ORDER.find(level))
+	for level: String in cleared: furthest = maxi(furthest, ORDER.find(Unlocks.chain_key(_key(level)).get_slice("@", 0)))
 	var result: Array = []
 	for index in ORDER.size():
 		var leader := index - 1
@@ -212,7 +217,7 @@ func _new_walk() -> void:
 func _old_later() -> void:
 	for furthest in BEFORE.size():
 		var old: Array = BEFORE.slice(0, furthest + 1)
-		var record: Array = BEFORE.slice(0, furthest + 2).filter(func(level: String) -> bool: return not level in _allowed(old))
+		var record: Array = BEFORE.slice(0, furthest + 2).filter(func(level: String) -> bool: return not level in _allowed(old)).map(Index.standing)
 		var wrong: Array[String] = []
 		_update(Unlocks.progress([], {}, {}, true, old.map(_key)))
 		var cleared := old.duplicate()
@@ -231,23 +236,24 @@ func _record() -> void:
 	DirAccess.remove_absolute(KEPT)
 	var old: Array = BEFORE.slice(0, 6).map(_key)
 	var state := Unlocks.progress([], {}, {}, true, old)
-	var lighthouse := _key("sleeping-lighthouse")
-	_check(not Unlocks.reached(lighthouse, state), "The clears alone no longer open it")
+	if not "level-next" in ORDER: return # Only its place differs between the two orders (test_level_swap.gd runs this suite with it offered).
+	var kept_level := _key("level-next")
+	_check(not Unlocks.reached(kept_level, state), "The clears alone no longer open it")
 	for view: String in ["all", "fresh"]:
 		_check(Unlocks.keep(state, view, true, KEPT) == state and not FileAccess.file_exists(KEPT), "A tester's %s view makes no record" % view)
 	var held := Unlocks.unsettled(true)
 	_check(Unlocks.keep(held, "", true, KEPT) == held and not FileAccess.file_exists(KEPT), "A held ledger makes no record")
-	_check(Unlocks.reached(lighthouse, Unlocks.keep(state, "", false, KEPT)) and not FileAccess.file_exists(KEPT), "Before the rooms are known it answers and saves nothing")
+	_check(Unlocks.reached(kept_level, Unlocks.keep(state, "", false, KEPT)) and not FileAccess.file_exists(KEPT), "Before the rooms are known it answers and saves nothing")
 	Unlocks.keep(Unlocks.progress([], {}, {}, true), "", true, KEPT)
 	_check(not FileAccess.file_exists(KEPT), "With no clear yet nothing is saved")
-	_check(Unlocks.reached(lighthouse, Unlocks.keep(state, "", true, KEPT)) and FileAccess.file_exists(KEPT), "Progress restored later makes it")
-	_check(not Unlocks.reached(lighthouse, Unlocks.keep(state, "fresh", true, KEPT)), "A tester's view does not use the real record")
+	_check(Unlocks.reached(kept_level, Unlocks.keep(state, "", true, KEPT)) and FileAccess.file_exists(KEPT), "Progress restored later makes it")
+	_check(not Unlocks.reached(kept_level, Unlocks.keep(state, "fresh", true, KEPT)), "A tester's view does not use the real record")
 	for damaged: String in ["", "{", "[]", "{\"levels\": 3}"]:
 		var file := FileAccess.open(KEPT, FileAccess.WRITE)
 		file.store_string(damaged)
 		file.close()
-		_check(Unlocks.reached(lighthouse, Unlocks.keep(state, "", true, KEPT)), "A damaged record is made again: %s" % damaged)
-		_check(Unlocks.reached(lighthouse, Unlocks.keep(Unlocks.progress([], {}, {}, true), "", true, KEPT)), "And saved")
+		_check(Unlocks.reached(kept_level, Unlocks.keep(state, "", true, KEPT)), "A damaged record is made again: %s" % damaged)
+		_check(Unlocks.reached(kept_level, Unlocks.keep(Unlocks.progress([], {}, {}, true), "", true, KEPT)), "And saved")
 	DirAccess.remove_absolute(KEPT)
 
 ## Home's next keepsake follows the list, past Full Journey ones without it.
@@ -260,7 +266,7 @@ func _next_keepsake() -> void:
 		for level: String in cleared: earned.append_array(Fixture.cleared(_key(level)))
 		return KeepsakeStates.states(entries, earned, {}, true, bought).items.filter(func(item: Dictionary) -> bool: return item.look == "next").map(func(item: Dictionary) -> String: return item.id)
 	var falls := ORDER.slice(0, 4)
-	var first := ORDER[0] if school.is_empty() else school.get_slice("@", 0)
+	var first: String = ORDER[0] if school.is_empty() else school.get_slice("@", 0)
 	_check(next.call([], false) == [first] and next.call([], true) == [first], "A new player's next keepsake")
 	_check(next.call(falls, false) == ["the-wishing-well"], "Without Full Journey it passes the paid ones: %s" % [next.call(falls, false)])
 	_check(next.call(falls, true) == ["rolling-home"], "Bought partway, it is the first one skipped: %s" % [next.call(falls, true)])
@@ -344,7 +350,7 @@ func _existing_players() -> void:
 ## A Full Journey chapter needs the chain and Full Journey; screens that keep
 ## their own Full Journey lock ask reached() and get the chain's reason first.
 func _full_journey() -> void:
-	var paid := Registry.LIGHTHOUSE
+	var paid := _key("long-way-home")
 	var index := chain.find(paid)
 	var earned := Fixture.cleared_through(chain[index - 1])
 	var without := _from(earned, {}, false)
@@ -413,7 +419,7 @@ func _joining() -> void:
 	var finished_room := Unlocks.progress([], {}, {}, false, [chain[0]])
 	_check(Unlocks.reached(chain[1], finished_room) and not Unlocks.reached(chain[2], finished_room), "A finished room counts as a clear before its places reach this phone")
 	var unsettled := Unlocks.unsettled(false)
-	_check(_reached(unsettled) == chain and Unlocks.join_header(unsettled).is_empty() and not Unlocks.open(Registry.LIGHTHOUSE, unsettled), "Unsettled marks lock no chapter, send no join header and keep Full Journey as given")
+	_check(_reached(unsettled) == chain and Unlocks.join_header(unsettled).is_empty() and not Unlocks.open(_key("long-way-home"), unsettled), "Unsettled marks lock no chapter, send no join header and keep Full Journey as given")
 	var named := RegEx.create_from_string("^[a-z0-9-]{1,64}$")
 	var all := _levels(veteran)
 	_check(all.size() <= 64, "A join names at most the 64 levels the room reads")

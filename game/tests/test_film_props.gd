@@ -11,6 +11,7 @@ const Dressing = preload("res://content/dressing/catalog.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const ChapterChain = preload("res://tests/chapter_chain.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const FilmHandle = preload("res://presentation/kit/film_handle.gd")
 const ENDINGS := "res://content/endings/"
 ## A real level for the rule itself, and a model with a part to move and one to leave standing.
 const KEY := "first-steps@2"
@@ -86,7 +87,7 @@ func _lost(world: Node3D, films: Dictionary) -> Dictionary:
 		lost[film] = []
 		for id: String in films[film]:
 			var node := EndingPlayer.standing(world, films[film][id])
-			if node == null or int(drew[film][id]) == 0: lost[film].append("%s is not there" % id)
+			if node == null or (int(drew[film][id]) == 0 and not node is FilmHandle): lost[film].append("%s is not there" % id)
 			elif _drawn(node) != int(drew[film][id]): lost[film].append("%s is folded into the scenery" % id)
 	return lost
 

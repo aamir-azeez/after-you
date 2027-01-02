@@ -97,7 +97,7 @@ func _run() -> void:
 	var opens := 0 if Registry.opening_key().is_empty() else 1
 	var together_modes := 2 if app.hard_together() else 1
 	var upgrades: int = States.states(States.entries(), [], {}, app.hard_together()).upgrades[1]
-	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 12 + opens], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 12]]),
+	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 11 + opens], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 11]]),
 		"Home counts every keepsake, its upgrades and the Hard upgrades, a started paid chapter not yet among them: " + baseline.keepsakes)
 	_check(baseline.keepsake_places == _sorted(States.entries().map(func(entry: Dictionary) -> String: return entry.id)), "Every chapter card's keepsake has its place on Home")
 	var lines := _changelog_lines(false)
@@ -213,7 +213,7 @@ func _rule() -> void:
 
 ## Which places are paid, decided once from the level data.
 func _paid_places() -> void:
-	_check(Catalog.paid(Catalog.by_id("sleeping-lighthouse/borrowed-light")), "The Lighthouse's places are paid, through the chapter that earns them")
+	_check(Catalog.paid(Catalog.by_id("long-way-home/the-path-you-leave")), "Long Way Home's places are paid, through the chapter that earns them")
 	_check(Catalog.paid(Catalog.by_id("rolling-home/weight-of-a-friend")) and not Catalog.paid(Catalog.by_id("first-steps/a-little-lift")), "A premium chapter's places are paid and a free chapter's are not")
 	var earned: Array = [{"id": "rolling-home/weight-of-a-friend", "solo": true, "friend": true}, {"id": "first-steps/a-little-lift", "solo": true}]
 	_check(Catalog.variant_count(earned) == 3 and Catalog.variant_count(earned, true) == 1, "A paid place earned with a friend counts only where paid content shows")

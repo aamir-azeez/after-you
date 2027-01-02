@@ -82,8 +82,8 @@ func _test_screen(size: Vector2i, insets: Vector4, name: String, whole: bool) ->
 	kept.note_view(SERVER, ME, {"energy": {"schema_version": 1.0, "energy": 3.0, "max": 7.0, "full_at": T0 + 2400000.0, "step_ms": 600000.0, "now": float(T0), "refill_fruits": 20.0, "base_max": 7.0, "full_journey_max": 10.0}})
 	var inbox := Inbox.new()
 	for index in range(3):
-		inbox.rooms.append({"api_version": 2, "room_id": ("RST"[index]).repeat(22), "chapter_key": ["high-and-low@2", "sleeping-lighthouse@3", "turn-of-the-tide@3"][index],
-			"chapter_title": ["High and Low", "Sleeping Lighthouse", "Turn of the Tide"][index], "member_ids": ["me", "friend"], "status": ["your_turn", "waiting_for_their_turn", "waiting_for_their_turn"][index],
+		inbox.rooms.append({"api_version": 2, "room_id": ("RST"[index]).repeat(22), "chapter_key": ["high-and-low@2", "long-way-home@4", "turn-of-the-tide@3"][index],
+			"chapter_title": ["High and Low", "Long Way Home", "Turn of the Tide"][index], "member_ids": ["me", "friend"], "status": ["your_turn", "waiting_for_their_turn", "waiting_for_their_turn"][index],
 			"revision": 6, "remote_activity_sequence": 0, "activity_at": 0, "family": "relay", "open_turns": {"turn": 3, "cap": 10, "first_slot": "p1"}})
 	var hub := Hub.new()
 	hub.client = inbox

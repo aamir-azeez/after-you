@@ -15,7 +15,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _test_plain_garden_and_replacement()
 	await _test_relay_socket_readiness()
-	await _test_lighthouse_has_no_garden()
+	await _test_paid_has_no_garden()
 	print("AFTER YOU GARDEN ACTIVATION: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -122,15 +122,15 @@ func _test_relay_socket_readiness() -> void:
 	world.queue_free()
 	await process_frame
 
-func _test_lighthouse_has_no_garden() -> void:
-	var world: Node3D = Registry.world_script(Registry.LIGHTHOUSE).new()
+func _test_paid_has_no_garden() -> void:
+	var world: Node3D = Registry.world_script("long-way-home@4").new()
 	root.add_child(world)
 	world.set_process(false)
-	world.load_level(Registry.definition(Registry.LIGHTHOUSE))
+	world.load_level(Registry.definition("long-way-home@4"))
 	_check(world.garden == null and world.garden_activation == null and world.garden_petals.is_empty() and world.flowers.is_empty(),
-		"Lighthouse creates no garden, activation leaves or flowers through its base-class helpers")
+		"Long Way Home creates no garden, activation leaves or flowers through its base-class helpers")
 	_check(world.find_children("GardenActivation", "", true, false).is_empty(),
-		"No phantom planter or activation geometry appears in the Lighthouse scene")
+		"No phantom planter or activation geometry appears in Long Way Home scene")
 	world.queue_free()
 	await process_frame
 

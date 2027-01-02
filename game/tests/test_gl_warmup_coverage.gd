@@ -42,7 +42,7 @@ const NOT_WARMED: Array[String] = ["far_planet", "far_ring", "far_toy", "paper_f
 const PARTS := {
 	"gl_warmup_coverage_journey_a": ["the-falls@1", "a-house-for-two@2", "high-and-low@2"],
 	"gl_warmup_coverage_journey_b": ["fog-marsh@1", "rolling-home@2", "conservatory@3", "high-and-low@3"],
-	"gl_warmup_coverage_journey_c": ["conservatory@2", "long-way-home@3", "long-way-home@4", "sleeping-lighthouse@3"],
+	"gl_warmup_coverage_journey_c": ["conservatory@2", "long-way-home@3", "long-way-home@4"],
 }
 
 func _suite() -> String:

@@ -5,7 +5,7 @@ import { isStub } from "../src/v2/history-blob";
 import { CHAINS, GUEST, HOST, INVITE, fork, newRoom, open, play, value, type Room } from "./history-chains";
 
 afterEach(async () => { await reset(); });
-const relay = CHAINS[0], lighthouse = CHAINS[4];
+const relay = CHAINS[0], long = CHAINS[4];
 async function view(room: Room, player: string): Promise<HistoryView> { return value(await room.history(player, 1)); }
 async function offload(room: Room, position: number) {
   const link = (await view(room, HOST)).attempts[position].link;
@@ -21,10 +21,10 @@ const stored = (room: Room) => runInDurableObject(room, (_, ctx) => ({
 describe("a finished room's last attempt", () => {
   it("leaves with the room's other attempts, and comes back from its bytes before a fork", async () => {
     const room = newRoom();
-    let state = await play(room, await open(room, lighthouse), lighthouse, 0, 3);
+    let state = await play(room, await open(room, long), long, 0, 3);
     state = await fork(room, state, 2);                             // attempt 0 stops at stage 3; p0-0 and p0-1 stay in the lineage
-    state = await play(room, state, lighthouse, 2);                 // attempt 1 finishes the chapter
-    const all = ["p0-0", "p0-1", "p1-2", "p1-3", "p1-4", "p1-5", "t0-0-a", "t0-0-b", "t0-1-a", "t0-1-b", "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b", "t1-5-a", "t1-5-b"];
+    state = await play(room, state, long, 2);                 // attempt 1 finishes the chapter
+    const all = ["p0-0", "p0-1", "p1-2", "p1-3", "p1-4", "t0-0-a", "t0-0-b", "t0-1-a", "t0-1-b", "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b"];
     await offload(room, 0);
     expect((await stored(room)).full).toEqual(all);
     const bytes = value(await room.historyAttempt(GUEST, 1, 1)), lobby = value(await room.lobbySnapshot(HOST)), guestView = value(await room.snapshot(GUEST));
@@ -51,7 +51,7 @@ describe("a finished room's last attempt", () => {
     expect((await stored(room)).full).toEqual(all);
     const forked = await fork(room, value(await room.snapshot(HOST)), 1);
     expect(forked).toMatchObject({ branch: 2, stage_index: 1, completed_pair_ids: ["p0-0"] });
-    expect((await stored(room)).full).toEqual(["p0-0", "p1-2", "p1-3", "p1-4", "p1-5", "t0-0-a", "t0-0-b", "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b", "t1-5-a", "t1-5-b"]);
+    expect((await stored(room)).full).toEqual(["p0-0", "p1-2", "p1-3", "p1-4", "t0-0-a", "t0-0-b", "t1-2-a", "t1-2-b", "t1-3-a", "t1-3-b", "t1-4-a", "t1-4-b"]);
     // The partner still has attempt 1, so its ACK sends it away again; the room is in play now, so no tombstone.
     expect((await offload(room, 1)).attempts[1].state).toBe("offloaded");
     expect((await stored(room)).full).toEqual(["p0-0", "t0-0-a", "t0-0-b"]);

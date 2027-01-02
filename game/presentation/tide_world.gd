@@ -11,7 +11,6 @@ extends "res://presentation/water_world.gd"
 ## gates, spout, foreshore, ramps and lamps through its hooks (its
 ## moored boats and a drowning are the water world's).
 const RampRules = preload("res://presentation/kit/ramp_rules.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
@@ -1251,9 +1250,10 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, bridges: Dictionary, imm
 			_place_ramp_rope(hinge)
 
 ## What a push into a ramp the water spoils says, as a line to show: `event` is a "refused" edge of `state` (the
-## pip's step was cut at a drop) and its pip pushes into the deck of a lowered ramp whose water is wrong. "" otherwise.
+## pip's step was cut at a drop) and its pip pushes into the deck of a lowered ramp whose water is wrong. Any other event
+## says what every world says.
 func refusal_note(state: Dictionary, event: Dictionary) -> String:
-	if str(event.get("kind", "")) != str(RouteBarriers.EDGE): return ""
+	if str(event.get("kind", "")) != str(RouteBarriers.EDGE): return super(state, event)
 	var player: Variant = state.get("players", {}).get(str(event.get("slot", "")))
 	if not player is Dictionary: return ""
 	for id: String in _ramp_hindered:

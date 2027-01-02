@@ -13,7 +13,7 @@ const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
 const NOOR := "NNNNNNNNNNNNNNNNNNNNNN"
-const BOARD := "sleeping-lighthouse@3"
+const BOARD := "long-way-home@4"
 const DUEL := "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
 
 var checks := 0

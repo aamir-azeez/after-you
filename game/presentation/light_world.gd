@@ -190,7 +190,7 @@ func load_level(definition: Dictionary) -> void:
 	show_keepsake_landmark(str(definition.get("stage_id", "")))
 	_frame_camera()
 
-## The lighthouse lamp sleeps until the beacon is lit.
+## A tower's lamp sleeps until the goal is lit.
 func _dressed_prop(prop: Node3D) -> void:
 	super._dressed_prop(prop)
 	var lamp := prop.find_child("TowerLamp", true, false) as MeshInstance3D
@@ -436,7 +436,7 @@ func _build_source(control: Dictionary, emitter: Dictionary) -> void:
 func _build_mirror(control: Dictionary) -> void:
 	var at := point(control.position_cm)
 	var base_height := _control_base_height(control)
-	var held := MirrorKit.held(_piece_style("mirror", str(control.get("optical_id", control.id))), _beam_height())
+	var held := MirrorKit.modelled(_piece_style("mirror", str(control.get("optical_id", control.id))))
 	# A modelled holder has its own foot.
 	if not held: cylinder(0.18, 0.07, Color("98a8ad"), at + Vector3(0, base_height + 0.035, 0), terrain)
 	ring(float(control.radius_cm) / 100.0, Color("8caab9"), at + Vector3(0, base_height + 0.04, 0), terrain)
@@ -478,7 +478,7 @@ func _source_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) 
 func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, id: String = "") -> Node3D:
 	var axis := _beam_height()
 	var look := _piece_style("mirror", id)
-	if MirrorKit.held(look, axis) and (not faded or MirrorKit.stretches(look)):
+	if MirrorKit.modelled(look):
 		return MirrorKit.build(look, at, base_height, parent, axis, _faded.bind(faded))
 	cylinder(0.055, axis - base_height, _faded(Color("819199"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
 	ContactShadows.post(parent, at + Vector3(0, base_height, 0), 0.055, axis - base_height)

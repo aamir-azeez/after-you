@@ -133,8 +133,6 @@ const OVERLAP_PX2 := 16.0
 ## The pip reach checks (kit/walk_reach.gd) name a chapter (every version)
 ## and a surface: where a neighbour or a piece leaves a side short.
 const KNOWN := {
-	"sleeping-lighthouse gallery-ladder": "an open deck by design: rungs between two rails, nothing solid under them, drawn wider (kit/walk_reach.gd) but never a solid floor",
-	"sleeping-lighthouse gallery": "its edge by the gallery ladder's top: the rungs are an open deck",
 	"long-way-home source-court": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
 	"long-way-home partner-bank": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
 	"long-way-home selector-landing": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
@@ -142,6 +140,13 @@ const KNOWN := {
 	"long-way-home middle-rock": "its corner by a swing span's stop: the span's deck ends a reach short of the floor's corner, so a pip at the very corner stands a few cm past the drawn ground",
 	"conservatory mirror-room": "a neighbour 24 cm off (the recovery landing): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
 	"conservatory recovery-landing": "a neighbour 24 cm off (the mirror room): the gap between them stays readable (WalkReach KEEP_GAP_CM), so this side reaches only part of the way",
+	"level-next edge-": "its corner by a ladder: the ladder's rungs are an open deck",
+	"level-next down-": "an open deck by design: a ladder's rungs between two rails",
+	"level-next ladder-": "an open deck by design: a ladder's rungs between two rails",
+	"level-next high-": "its edge by a cart's stop: a floor never reaches under a platform's stop (WalkReach), the deck moves off it; or its corner by a ladder",
+	"level-next islet": "its edge by a cart's stop: a floor never reaches under a platform's stop (WalkReach), the deck moves off it",
+	"level-next low-": "its edge by a cart's stop: a floor never reaches under a platform's stop (WalkReach), the deck moves off it; or its corner by a ladder",
+	"level-next shore": "its edge by a cart's stop: a floor never reaches under a platform's stop (WalkReach), the deck moves off it",
 	"fog-marsh bank": "its corner by stepping stones: the open water round the stones' mouth stays open a reach either side of them (WalkReach open), walled at the floor's edge",
 	"fog-marsh jetty": "its edge by the raft's stop: a floor never reaches under a platform's stop (WalkReach), the raft moves off it",
 	"fog-marsh lift-low": "the lift runs up the stilts' face, so a pip on the car stands against that wall",
@@ -450,9 +455,12 @@ func _cover(world: Node3D, where: String, view: Dictionary, base: Dictionary) ->
 	var routes: Dictionary = {}
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []): routes[str(route.id)] = true
 	var surfaces: Array = view.get("islands", []) + view.get("bridges", []) + view.get("stairs", [])
-	# A lift's or a raft's stops: its car or raft is drawn where the snapshot has it.
+	# A lift's or a raft's stops, and a cart's in any stage: each is drawn only where the snapshot has it.
 	var moving: Dictionary = {str(world.current_level.get("lift", {}).get("id", "")): true}
-	for platform: Dictionary in view.get("platforms", []):
+	var platforms: Array = view.get("platforms", []).duplicate()
+	for stage: Dictionary in Registry.definition(where.get_slice(" ", 0)).get("stages", []):
+		platforms.append_array(stage.get("platforms", []).filter(func(platform: Dictionary) -> bool: return platform.has("cart_cm")))
+	for platform: Dictionary in platforms:
 		for id: Variant in platform.get("stops", []): moving[str(id)] = true
 	var short: Dictionary = {}
 	for surface: Dictionary in surfaces:

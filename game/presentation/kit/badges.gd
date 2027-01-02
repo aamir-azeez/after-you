@@ -1,7 +1,7 @@
 extends RefCounted
 ## World kit: the "You" / "Memory" / "Waiting" badge above each spirit, one
 ## style in every chapter. Worlds keep their own badge dictionaries
-## (actor_badges on the day worlds, _badges on the Lighthouse lineage).
+## (actor_badges on the day worlds, _badges on the night worlds).
 ##
 ## The badge keeps a fixed size on screen: with an orthographic camera, a
 ## fixed-size label is a constant fraction of the view height, so it reads the

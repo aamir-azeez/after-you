@@ -4,12 +4,12 @@ const Catalog = preload("res://services/chapter_thumbnail_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 
 func _initialize() -> void:
-	var expected: Array[String] = [Registry.FIRST_STEPS, "sleeping-lighthouse", Registry.RELAY]
+	var expected: Array[String] = [Registry.FIRST_STEPS, Registry.RELAY]
 	for key: String in Registry.keys():
 		if key not in expected:
 			expected.append(key)
 	var found := Catalog.keys()
-	assert(found == expected, "Thumbnail catalog covers Lighthouse and all registry chapters")
+	assert(found == expected, "Thumbnail catalog covers all registry chapters")
 	assert(Catalog.entry("unknown-chapter").is_empty(), "Unknown chapters have no thumbnail entry")
 	for key: String in expected:
 		var item := Catalog.entry(key)

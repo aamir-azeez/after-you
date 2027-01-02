@@ -48,6 +48,7 @@ const TalkActions = preload("res://services/talk_actions.gd")
 const TalkActs = preload("res://presentation/talk/talk_acts.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const CastNames = preload("res://services/cast_names.gd")
@@ -1007,6 +1008,7 @@ func _sound_word(line: Dictionary) -> void:
 	word.reduced = bool(host.settings.get("reduced_motion", false))
 	word.room = _room.bind(layer)
 	var beside: Array = line.get("beside", [0.0, 0.0])
+	word.grow = float(line.get("grow", 1.0))
 	word.side = -1.0 if float(beside[0]) < 0.0 else 1.0
 	word.follow = func() -> Variant:
 		var camera: Camera3D = layer.get_viewport().get_camera_3d()
@@ -1349,6 +1351,7 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 	# A "beat": they are quiet for so long (seconds) before they say it.
 	wait = maxf(wait, float(line.get("beat", 0.0)))
 	if is_instance_valid(_arrival): wait = maxf(wait, _arrival.time_left())
+	if is_instance_valid(_window): wait = maxf(wait, _window.shuts_in())
 	# A sound in a bubble is not said, so whoever makes it goes on with what they were doing (talk_bubbles.gd has the same).
 	if not beat and (not line.has("cue") or str(line.get("place", "")) != "bubble"): _act(id, mood, seconds + wait, true)
 	# One that is switched off goes as its line is said.
@@ -1433,7 +1436,7 @@ func _in_the_window(look: Dictionary) -> bool:
 	if kind != "window":
 		view.rest()
 		var taken := [false]
-		picture_due.emit(look, run.go_on, taken)
+		picture_due.emit(look, _seen_over, taken)
 		if not taken[0]: run.go_on()
 		return true
 	if not _window.drawn(look): return false
@@ -1443,9 +1446,14 @@ func _in_the_window(look: Dictionary) -> bool:
 	_window.played.connect(func() -> void: if is_same(run.line(), line): run.go_on(), CONNECT_ONE_SHOT)
 	return true
 
-## What a bubble keeps off: everybody here, and a window that stays up.
+## A picture the window stayed up for is over: in a view of the film's own it finds its place anew.
+func _seen_over() -> void:
+	if is_instance_valid(_window) and not host.get_tree().get_nodes_in_group(LazyScripts.fetch("res://presentation/ending_player.gd").STILL).is_empty(): _window.place_again()
+	run.go_on()
+
+## What a bubble keeps off: everybody here, what the call is about, and a window that stays up.
 func _kept_clear() -> Array:
-	var found := _figure_rects(view)
+	var found := _figure_rects(view) + _thing_rects()
 	if _in_call() and _window.place().has_area(): found.append(_window.place())
 	return found
 
@@ -1478,7 +1486,7 @@ func _open_window(look: Dictionary, words := true) -> bool:
 	_window.reduced = view.reduced
 	_window.pips = _pip
 	_window.there = _there
-	_window.around = func() -> Array: return [_bell_rect(), _figure_rects(view) + view.taken(words, _most_replies() if not _call.is_empty() else 0)]
+	_window.around = func() -> Array: return [_bell_rect(), _figure_rects(view) + _thing_rects() + view.taken(words, _most_replies() if not _call.is_empty() else 0)]
 	_window.small = bool(_call.get("small", false))
 	_window.tiny = bool(look.get("tiny", false))
 	var source := host.world.find_child(str(look.get("out_of", "")), true, false) as Node3D if look.has("out_of") else null
@@ -1498,11 +1506,29 @@ func _screen_spot(thing: Node3D) -> Vector2:
 
 ## The camera leaves a window that much of the side.
 func _make_room(window: Script, words := true) -> void:
-	shot.clear_side(window.room(words, bool(_call.get("small", false))), _bells().map(func(bell: Node3D) -> Vector3: return bell.global_position))
+	shot.clear_side(window.room(words, bool(_call.get("small", false))), _bells().map(func(bell: Node3D) -> Vector3: return bell.global_position), _things())
+
+## What the call is about ("shows"), as boxes in the level.
+func _things() -> Array:
+	return Array(_call.get("shows", [])).map(func(id: String) -> Node3D: return host.world.find_child(id, true, false) as Node3D).filter(func(thing: Node3D) -> bool: return thing != null and thing.is_visible_in_tree()).map(func(thing: Node3D) -> AABB: return thing.global_transform * Primitives.bounds(thing))
+
+## Where they are on screen, in the talk screen's space.
+func _thing_rects() -> Array:
+	var camera: Camera3D = host.world.get_viewport().get_camera_3d()
+	var into := view.get_global_transform_with_canvas().affine_inverse()
+	var found: Array = []
+	for box: AABB in _things():
+		var ends := range(8).map(func(index: int) -> Vector3: return box.get_endpoint(index))
+		if ends.any(camera.is_position_behind): continue
+		var seen := Rect2(into * camera.unproject_position(ends[0]), Vector2.ZERO)
+		for end: Vector3 in ends: seen = seen.expand(into * camera.unproject_position(end))
+		found.append(seen)
+	return found
 
 func _shut_window() -> void:
 	if is_instance_valid(_window): _window.close()
-	if _window != null and is_instance_valid(shot): shot.clear_side(0.0)
+	# Also after one that shut by itself.
+	if is_instance_valid(shot): shot.clear_side(0.0)
 	_window = null
 
 ## The most answers any line still to come has.

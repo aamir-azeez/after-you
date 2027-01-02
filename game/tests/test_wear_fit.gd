@@ -46,7 +46,6 @@ const BESIDE := {
 	"daisy": "a flower on the head's far front corner",
 	"seashell": "a shell on the head's front side, under the leaf",
 	"lantern": "hangs on the far side",
-	"lighthouse_lamp": "on the head's far corner",
 	"top_ten_ribbon": "a rosette on the far front corner",
 	"flower_pot": "on the head's far side, leaning away from the leaf",
 	"tea_cup": "on the head's far side",
@@ -356,7 +355,7 @@ func _preview() -> void:
 	_check(WearFit.class_for("apple_leaf") == WearFit.MEDIUM and WearFit.class_for("") == WearFit.SMALL, "A leaf's class is known without a pip at hand")
 	for hat: String in _hats:
 		_check(WearFit.shown_with({"hat": hat, "leaf": "apple_leaf"}) == {"hat": hat, "leaf": "apple_leaf"}, "%s keeps the Apple leaf showing, so its preview keeps the hat" % hat)
-	_check(WearFit.reach("lighthouse_lamp") > 0.01 and WearFit.reach("knit") <= 0.01, "The Lighthouse lamp reaches past the pip and pulls the views back; a skin does not: %.3f, %.3f" % [WearFit.reach("lighthouse_lamp"), WearFit.reach("knit")])
+	_check(WearFit.reach("lighthouse_lamp") > 0.01 and WearFit.reach("knit") <= 0.01, "The hat of level-next reaches past the pip and pulls the views back; a skin does not: %.3f, %.3f" % [WearFit.reach("lighthouse_lamp"), WearFit.reach("knit")])
 	_check(WearFit.shown_with({"hat": "straw_hat", "leaf": "gold_leaf"}) == {"hat": "straw_hat", "leaf": "gold_leaf"}, "A hat that shows the leaf stays on")
 	_check(WearFit.shown_with({"hat": "rain_cap"}) == {"hat": "rain_cap"}, "A hat with the plain leaf stays on")
 
@@ -384,7 +383,7 @@ func _head_top(point: Vector3) -> float:
 
 # --- Carrying -----------------------------------------------------------------
 
-## Hats stay on while the pip carries a seed or the Lighthouse lens (the
+## Hats stay on while the pip carries a seed or a lens (the
 ## owner's choice), and the leaf stays as it was: carrying hides nothing a hat
 ## or leaf draws.
 func _hats_stay_on() -> void:

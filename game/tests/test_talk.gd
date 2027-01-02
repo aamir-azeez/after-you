@@ -67,6 +67,7 @@ func _initialize() -> void:
 
 ## Every window drawn so far has its drawings and their times, and opens over nobody.
 func _windows() -> void:
+	_finds_its_place()
 	for name: String in ResourceLoader.list_directory(TalkWindow.FOLDER):
 		if name.get_extension() != "webp": continue
 		var look := {"look": name.get_basename()}
@@ -79,8 +80,11 @@ func _windows() -> void:
 		for index in scenes.size() - 1:
 			var from := int(scenes[index])
 			var to := int(scenes[index + 1])
-			_check(rows.get("loop", false) or TalkWindow.length({"holds": held.holds.slice(from, to)}) >= TalkWindow.FULL + (TalkWindow._grown_at(rows) if from == 0 else 0.0) - 0.001 and held.holds.slice(from, to - 1) == rows.holds.slice(from, to - 1), "%s is seen at its full size long enough, a scene's last drawing the longest" % name)
+			_check(rows.get("loop", false) or rows.get("shuts", false) or TalkWindow.length({"holds": held.holds.slice(from, to)}) >= TalkWindow.FULL + (TalkWindow._grown_at(rows) if from == 0 else 0.0) - 0.001 and held.holds.slice(from, to - 1) == rows.holds.slice(from, to - 1), "%s is seen at its full size long enough, a scene's last drawing the longest" % name)
 	_check(TalkWindow.drawing({"holds": [1.0, 1.0]}, 9.0, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 9.5, false) == 1 and TalkWindow.drawing({"holds": [1.0, 1.0], "loop": true}, 8.5, false) == 0, "One goes round, the other stays")
+	var gone := {"holds": [1.0, 1.0], "shuts": true}
+	_check(TalkWindow.held(gone) == gone and is_equal_approx(TalkWindow.arrives(gone, false), 2.0 + TalkWindow.SHUT), "One that shuts is gone after its last drawing, and the words wait for that")
+	_check(is_equal_approx(TalkWindow.arrives(gone, true), 2.0) and TalkWindow.arrives({"holds": [1.0, 1.0]}, true) == 0.0, "With Reduce motion the words still wait for one that shuts, and for no other")
 	_check(TalkWindow.sheet({"look": "window_1", "variant": 9}) == TalkWindow.sheet({"look": "window_1"}) and TalkWindow.sheet({"look": "nobody"}).is_empty(), "A variant nobody drew is the plain one, a look nobody drew is none")
 	var safe := Rect2(40, 0, 1200, 720)
 	var bell := Rect2(700, 260, 90, 120)
@@ -90,6 +94,30 @@ func _windows() -> void:
 	_same([TalkWindow.leaves(Vector2(100, 100), Vector2(500, 100), [Rect2(50, 50, 200, 100)]), TalkWindow.leaves(Vector2(100, 100), Vector2(500, 100), [Rect2(50, 150, 200, 100)])], [148.0, 0.0], "The bell's rings set off where nobody stands on their way")
 	var free := TalkWindow.spot(Rect2(), safe, [])
 	_check(free.size.y >= TalkWindow.SIDES[0] * safe.size.y - 0.1 and free.get_center().distance_to(safe.get_center()) < safe.size.y * TalkWindow.LOOK, "With nobody in its way it is big, and in the middle: %s" % free)
+
+## One that stays up over a new view goes to where it is clear in that, and waits while the camera is on its way.
+func _finds_its_place() -> void:
+	var window := TalkWindow.new()
+	window.reduced = true
+	root.add_child(window)
+	var there := [true]
+	var taken: Array = [Rect2()]
+	window.there = func() -> bool: return there[0]
+	window.around = func() -> Array: return [Rect2(), taken]
+	window.open({"look": "window_1"})
+	window._process(0.0)
+	var first := window.place()
+	taken[0] = Rect2(first.position, first.size * Vector2(0.25, 1.0))
+	window._process(0.0)
+	_same(window.place(), first, "A window stays where it opened")
+	window.place_again()
+	there[0] = false
+	window._process(0.0)
+	_same(window.place(), Rect2(), "It is away until the new view is there")
+	there[0] = true
+	window._process(0.0)
+	_check(window.place().has_area() and not window.place().intersects(taken[0]), "and then clear of what is there now: %s, from %s" % [window.place(), first])
+	window.free()
 
 class StillPip extends Node3D:
 	func outfit() -> Dictionary:

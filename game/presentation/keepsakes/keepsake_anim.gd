@@ -4,13 +4,12 @@ extends RefCounted
 ## from the beat's start; the layer owns the Tween, so leaving Home ends it.
 ## Every node a call moves, lights or shows must be one of the parts its
 ## build() returned, or a part made for the tap with spawn(), which goes when
-## the tap ends; the layer puts every part back to its rest pose after, except
-## what a beat keep()s or spin()s, which it holds until the next press.
+## the tap ends; the layer puts every part back to its rest pose after.
 ##
 ## With reduced motion on nothing slides or spins: each node and property jumps
 ## once to the first value a beat gives it (the lit pose: a path's `peak`) when
 ## the layer calls apply_jumps(), and the layer holds that for a moment before
-## putting everything back but what a beat keeps.
+## putting everything back.
 const Parts = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
 
@@ -27,8 +26,6 @@ var looks: Array[Material] = []
 ## Where parts made for the tap go: a node in the keepsake's own frame (its
 ## footing's floor, not its raised body). The layer makes and frees it.
 var fx: Node3D
-## Parts a builder made in one beat and reuses in a later one, by name.
-var made: Dictionary = {}
 ## (cue: String, variant: int) -> void.
 var cue: Callable
 ## The pip, when it set the keepsake off in Explore (null for a tap): carry()
@@ -45,49 +42,9 @@ var landing: Variant = null
 ## the pip, () -> void gives a light tap of the phone. Either may be empty.
 var pop_heart: Callable
 var haptic: Callable
-## What the tap leaves as it ends, by node (keep()), and what keeps turning
-## after it (spin()): the layer holds both until the keepsake is pressed again.
-var kept: Dictionary = {}
-var spins: Array[Dictionary] = []
 var _landing_at := -INF
 var _first: Dictionary = {}
 var _jumps: Array = []
-
-## Leaves `node` (a moving part or a part made for the tap) as the tap ends it
-## instead of putting it back: the keepsake's builder says what pressing it
-## again does (keepsake_builder.gd press_again()).
-func keep(node: Node) -> void:
-	touched[node] = true
-	kept[node] = true
-
-## Keeps `node` turning about its up axis at `rate` radians a second once the
-## tap ends, for as long as the keepsake holds its end state (never under
-## Reduce motion, and only while Home is drawn). Each of `answers`, [part,
-## bearing, lit look, dark look], is lit while the node's +x points within
-## ANSWER_WIDTH of its bearing (a beam passing over it).
-func spin(node: Node3D, rate: float, answers: Array = []) -> void:
-	keep(node)
-	for answer: Array in answers:
-		keep(answer[0])
-		looks.append_array([answer[2], answer[3]])
-	spins.append({"node": node, "rate": rate, "answers": answers})
-
-## How near the beam points to an answer's bearing to light it (radians).
-const ANSWER_WIDTH := 0.22
-
-## Turns every spin on by `step` seconds and lights its answers. Writes
-## nothing else; a light changes only as the beam comes or goes.
-static func advance_spins(list: Array[Dictionary], step: float) -> void:
-	for turning: Dictionary in list:
-		if not is_instance_valid(turning.node): continue
-		var node: Node3D = turning.node
-		var angle := fposmod(node.rotation.y + float(turning.rate) * step, TAU)
-		node.rotation.y = angle
-		for answer: Array in turning.answers:
-			if not is_instance_valid(answer[0]): continue
-			var part: MeshInstance3D = answer[0]
-			var look: Material = answer[2] if absf(angle_difference(angle, float(answer[1]))) <= ANSWER_WIDTH else answer[3]
-			if part.material_override != look: part.material_override = look
 
 ## Tweens `node`'s `property` (a subpath such as "rotation:y" is fine) to `to`
 ## over `time` seconds, starting `at`.

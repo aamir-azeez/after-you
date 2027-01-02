@@ -9,7 +9,8 @@ extends RefCounted
 ## which carries:
 ##   "refused": [{slot, kind, id, push (unit Vector2, into the barrier)}], the
 ##     first tick a barrier holds the spirit back (and again every REPEAT_TICKS
-##     while it goes on), and
+##     while it goes on), or of kind RouteBarriers.PULL or THROW with "why" (core/journey/simulation.gd), a press on a
+##     pull that moves nothing or a throw that does not go, and
 ##   "locked": [{slot, kind: &"lock", id}], a pip arriving at or pressing a
 ##     control it may not work, and
 ##   "sticks": {slot: {way (unit Vector2, ZERO at rest), on (it walks on, or is
@@ -58,6 +59,8 @@ const REPEAT_TICKS := 30
 ## let go or walked off), its next bump comes at once.
 const RELEASE_TICKS := 6
 const STILL := {"x": 0, "z": 0, "action": false}
+## The engine's events for a press that did nothing, "name:slot:id:why", and the kind each is shown as.
+const REFUSED_PRESSES := {"pull_refused": RouteBarriers.PULL, "throw_refused": RouteBarriers.THROW}
 
 var _definition: Dictionary = {}
 var _stage_id := ""
@@ -163,6 +166,10 @@ func annotate(state: Dictionary, input: Dictionary = {}) -> Dictionary:
 		var pressed := bool(frame.action) and not bool(_held.get(who, false))
 		if _at_lock.get(lock.id, "") != who or pressed: locked.append({"slot": who, "kind": RouteBarriers.LOCK, "id": lock.id})
 		_at_lock[lock.id] = who
+	for event: Variant in state.get("events", []):
+		var parts := str(event).split(":")
+		if not REFUSED_PRESSES.has(parts[0]): continue
+		refused.append({"slot": parts[1], "kind": REFUSED_PRESSES[parts[0]], "id": parts[2], "why": parts[3], "push": Vector2.ZERO})
 	for slot: String in frames: _held[slot] = bool(frames[slot].action)
 	_remember(state)
 	var shown := state.duplicate()

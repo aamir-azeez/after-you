@@ -56,7 +56,7 @@ func _init() -> void:
 	add_child(_clip)
 	_pip = PipAvatar.new(true, PipAvatar.PEACH, PIP_SIZE, true, true)
 	_pip.name = "HomeAvatarPip"
-	# The board's framing for every outfit: a hat, leaf or back item never pulls the camera back and shrinks the pip.
+	# The board's framing for every outfit: a hat, leaf or back item never pulls the camera back and shrinks the pip, only a tall one does (PipStage.TALL_FROM).
 	_pip.fixed_fov = PipStage.FOV * PipStage.ZOOM_OUT
 	_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.add_child(_pip)

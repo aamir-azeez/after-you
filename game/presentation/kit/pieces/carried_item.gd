@@ -13,7 +13,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       (tools/blender/models/winch_handle.py). It lies on its side on the
 ##       ground and in a pip's hands; fitted (resting at a solid spot: a winch,
 ##       socket.gd winch()) it stands with its stub in the socket (fit()).
-##   "lens": the Lighthouse's portable lens: a sea-glass disc in a brass ring
+##   "lens": a portable lens: a sea-glass disc in a brass ring
 ##       with three notches (light_world.gd's lens), standing on its edge.
 ##   "basket": a wicker lunch basket under a checked cloth (Pip School).
 ##
@@ -95,6 +95,8 @@ var height := 0.0
 ## The spirit carrying it, or null while it rests.
 var holder: SpiritVisual = null
 var _rest_at := Vector3.ZERO
+## How it is turned where it rests (radians): its spot's say (socket.gd rest_turn).
+var lies := 0.0
 ## Where it was when it last asked the shadows to gather again (rest()).
 var _rested_seen := Transform3D(Basis.IDENTITY, Vector3.INF)
 var _floating := false
@@ -322,7 +324,7 @@ func rest(at: Vector3, parent: Node3D, floating: bool, flying: bool = false, imm
 	_flying = flying
 	# Landed, it stands upright again.
 	if thrown and not flying: throw_look.turn(Quaternion.IDENTITY)
-	root.rotation = Vector3.ZERO
+	root.rotation = Vector3(0, lies, 0)
 	root.scale = Vector3.ONE
 	var posed := false
 	if thrown:

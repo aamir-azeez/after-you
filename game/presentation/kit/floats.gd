@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## Each float's builder lays its keel at its node's origin (y 0) and takes its
 ## numbers here rather than setting its height by hand (the dressing's "boat"
-## props and the Lighthouse keepsake's pond boat still stand where placed).
+## props still stand where placed).
 ## The heave moves the freeboard by `bob` either way against the flat water;
 ## the floor stays dry through it. Per kind, metres above the keel:
 ##   draft: where still water meets the hull

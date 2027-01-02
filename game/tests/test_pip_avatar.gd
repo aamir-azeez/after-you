@@ -254,7 +254,7 @@ func _still_one_a_frame() -> void:
 	for pip: Control in [a, b, c]: pip.queue_free()
 	await process_frame
 
-## Home's small pips look the same way for every outfit: a worn item never pulls the camera back.
+## Home's small pips look the same way for every outfit: a worn item never pulls the camera back, except one so tall its top would be cut off.
 func _fixed_view() -> void:
 	var Stage = load("res://presentation/kit/pip_stage.gd")
 	var plain := Camera3D.new()
@@ -262,11 +262,23 @@ func _fixed_view() -> void:
 	root.add_child(plain)
 	root.add_child(dressed)
 	Stage.frame(plain, {}, false, 19.0)
-	Stage.frame(dressed, Outfit.of("lighthouse_lamp", true), false, 19.0)
-	_check(plain.global_transform.is_equal_approx(dressed.global_transform) and is_equal_approx(dressed.fov, 19.0), "A fixed view frames every outfit the same")
-	Stage.frame(dressed, Outfit.of("lighthouse_lamp", true))
+	Stage.frame(dressed, Outfit.of("lantern", true), false, 19.0)
+	_check(plain.global_transform.is_equal_approx(dressed.global_transform) and is_equal_approx(dressed.fov, 19.0), "A fixed view frames a leaf raiser and a bare head the same")
+	Stage.frame(dressed, Outfit.of("lantern", true))
 	_check(not plain.global_transform.is_equal_approx(dressed.global_transform) and is_equal_approx(dressed.fov, Stage.FOV), "while the shared studio still pulls back for a raised leaf")
 	_check(Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0, Stage.REST_FACE, 19.0) != Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0), "and a fixed view is its own still picture")
+	var tall := Outfit.of("lighthouse_lamp", true)
+	var pip: Node3D = Stage.pip(Look.PEACH, tall)
+	root.add_child(pip)
+	var high := 0.0
+	for mesh: MeshInstance3D in pip.find_children("*", "MeshInstance3D", true, false):
+		if mesh.visible and mesh.mesh != null: high = maxf(high, (mesh.global_transform * mesh.get_aabb()).end.y)
+	for fov: float in [Stage.FOV * Stage.ZOOM_OUT, load("res://presentation/home_menu.gd").WARDROBE_PIP_FOV * Stage.ZOOM_OUT, Stage.HEAD_FOV, 0.0]:
+		Stage.frame(dressed, tall, false, fov)
+		var at := dressed.global_transform.affine_inverse() * Vector3(0, high, 0)
+		var up := -at.y / at.z / tan(deg_to_rad(dressed.fov) * 0.5)
+		_check(up < 0.97, "The tallest hat's top stays in the picture (view %.1f, %.2f of the way up)" % [fov, up])
+	pip.queue_free()
 	plain.free()
 	dressed.free()
 

@@ -91,6 +91,10 @@ static func _all() -> Dictionary:
 		_kept = parsed if parsed is Dictionary else {}
 	return _kept
 
+## Whether the journal at `path` holds a run under way of a level of `stages` stages. Read whole, nothing kept.
+static func under_way(path: String, stages: int) -> bool:
+	return not _first(path).is_empty() and _stage(path, stages) > 0
+
 ## The stage waiting in the journal, read whole, or 0.
 static func _stage(path: String, stages: int) -> int:
 	parses += 1

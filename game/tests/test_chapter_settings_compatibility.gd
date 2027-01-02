@@ -22,7 +22,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	_predicate()
-	for chapter: String in [Registry.FIRST_STEPS,Registry.RELAY,Registry.LIGHTHOUSE]:
+	for chapter: String in [Registry.FIRST_STEPS,Registry.RELAY,"long-way-home@4"]:
 		_chapter(chapter)
 	for path: String in paths:
 		for suffix: String in ["",".tmp",".backup"]:
@@ -53,7 +53,7 @@ func _fixture(path: String) -> Dictionary:
 
 ## The first stage's three open turns, then the next stage's first turn.
 func _contributions(chapter: String) -> Array[Dictionary]:
-	var names: Array = {"first-steps@2": ["first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow"], "relay-isles@3": ["relay-isles-v3-relay", "relay-isles-v3-garden"], "sleeping-lighthouse@3": ["sleeping-lighthouse-v3-borrowed-light", "sleeping-lighthouse-v3-missing-piece"]}[chapter]
+	var names: Array = {"first-steps@2": ["first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow"], "relay-isles@3": ["relay-isles-v3-relay", "relay-isles-v3-garden"], "long-way-home@4": ["long-way-home-v4-the-path-you-leave", "long-way-home-v4-a-place-beside-you"]}[chapter]
 	var folder:="res://tests/fixtures/journey/"
 	return [_fixture(folder+names[0]+"-a.json"),_fixture(folder+names[0]+"-b.json"),_fixture(folder+names[0]+"-c.json"),_fixture(folder+names[1]+"-a.json")]
 

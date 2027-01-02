@@ -65,7 +65,8 @@ const JOIN_REFUSAL := "chapter_not_open"
 ## Worked out on first ask, then only read.
 static var _chain: Array[String] = []
 static var _premium: Dictionary = {}
-## Level id (a key before "@", how keepsakes join a chapter) -> chain key.
+## Level id (a key before "@", how keepsakes join a chapter) -> chain key. A level that is gone has the key in its
+## place, or while that one is held back the chapter before it.
 static var _by_level: Dictionary = {}
 ## {level id: Fruits} in place of the descriptors' prices; tests set their own.
 static var prices_override: Dictionary = {}
@@ -98,6 +99,8 @@ static func chain_key(key: String) -> String:
 ## partner's last turn), and a duel's clear.
 ## `fruit_levels`: {"on": the server sells levels for Fruits, "open": the level
 ## ids this player paid for} (services/fruit_wallet.gd).
+## A clear of a level that is gone (a descriptor's "replaces") counts for the one in its place, and while that one is
+## held back for the chapter before it, so what came after it stays open either way.
 static func progress(earned: Array, hard: Dictionary = {}, touched_keys: Dictionary = {}, full_journey: bool = false, finished_elsewhere: Array = [], fruit_levels: Dictionary = {}) -> Dictionary:
 	_build()
 	var cleared := {}
@@ -108,6 +111,9 @@ static func progress(earned: Array, hard: Dictionary = {}, touched_keys: Diction
 		if counted.is_empty(): continue
 		if item.base: cleared[counted] = true
 		if item.base or item.look == "started": opened[counted] = true
+	for gone: String in Index.replaced():
+		if KeepsakeStates.gone_marks(gone, earned, hard).base: cleared[str(_by_level[gone])] = true
+	cleared.erase("")
 	for key: Variant in finished_elsewhere:
 		var counted := chain_key(str(key))
 		if not counted.is_empty(): cleared[counted] = true
@@ -133,7 +139,7 @@ static func keep(state: Dictionary, view: String = "", settled: bool = true, pat
 	var levels: Array = saved if saved != null else _opened_before(state)
 	if saved == null and settled and not (state.cleared as Dictionary).is_empty(): add_record(levels, path)
 	var result := state.duplicate()
-	result.kept = levels
+	result.kept = levels.map(func(level: Variant) -> String: return Index.standing(str(level)))
 	return result
 
 ## The saved record's level ids, or null when there is none to read.
@@ -154,11 +160,12 @@ static func add_record(levels: Array, path: String = KEPT_PATH) -> bool:
 ## furthest) that the chain does not.
 static func _opened_before(state: Dictionary) -> Array:
 	var furthest := -1
-	for key: String in state.cleared: furthest = maxi(furthest, BEFORE.find(key.get_slice("@", 0)))
+	var order := BEFORE.map(Index.standing)
+	for key: String in state.cleared: furthest = maxi(furthest, order.find(key.get_slice("@", 0)))
 	var result: Array = []
 	for key: String in _chain:
 		var level := key.get_slice("@", 0)
-		var was := BEFORE.find(level)
+		var was := order.find(level)
 		if was >= 0 and was <= furthest + 1 and _chain.find(opens_after(key)) > int(state.frontier): result.append(level)
 	return result
 
@@ -268,6 +275,13 @@ static func first_paid() -> String:
 		if _premium[key]: return key
 	return ""
 
+## The offered chapter with a button of its own on the page shown once Full Journey is bought ("store_button"), or "".
+static func store_pick() -> String:
+	_build()
+	for key: String in _chain:
+		if not str(Index.data(key).store_button).is_empty(): return key
+	return ""
+
 ## Whether `key` happens before a level the player has already cleared and they
 ## have never been in it: its story names that level as "before"
 ## (content/story/layer.gd). Always false while the story is off.
@@ -294,6 +308,9 @@ static func touched(room_chapters: Array = [], journals: bool = true) -> Diction
 		if result.has(key): continue
 		var path := _journal(source)
 		if not path.is_empty() and FileAccess.file_exists(path): result[key] = true
+	if journals:
+		for gone: String in Index.replaced():
+			if FileAccess.file_exists(str(Index.replaced()[gone].journal)): result[chain_key(gone)] = true
 	result.erase("")
 	return result
 
@@ -335,6 +352,12 @@ static func _build() -> void:
 		premium[key] = bool(Registry.descriptor(key).get("premium", false))
 	var by_level := {}
 	for key: String in offered: by_level[key.get_slice("@", 0)] = key
+	for gone: String in Index.replaced():
+		var place := ""
+		for key: String in Index.shown_keys():
+			if key in offered: place = key
+			if key == str(Index.replaced()[gone].by): break
+		by_level[gone] = place
 	_premium = premium
 	_by_level = by_level
 	_chain = offered

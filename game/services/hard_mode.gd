@@ -21,6 +21,7 @@ extends RefCounted
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Index = preload("res://content/chapters/index.gd")
 const Typed = preload("res://services/typed_values.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
@@ -221,7 +222,8 @@ func adopt(incoming: Dictionary) -> bool:
 	var next := _marks.duplicate(true)
 	for key: Variant in incoming:
 		var mark: Variant = incoming[key]
-		if not key is String or key.length() > 64 or not mark is Dictionary or not eligible(key): continue
+		# A level that is gone keeps its marks under its own name, for the keepsake in its place (home_keepsake_states.gd).
+		if not key is String or key.length() > 64 or not mark is Dictionary or not (eligible(key) or Index.replaced().has(key.get_slice("@", 0))): continue
 		var offered := Registry.latest_key(key)
 		var had: Dictionary = next.get(offered, {SOLO: false, TOGETHER: false})
 		next[offered] = {SOLO: had[SOLO] or _true(mark.get(SOLO)), TOGETHER: had[TOGETHER] or _true(mark.get(TOGETHER))}

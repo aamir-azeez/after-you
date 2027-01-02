@@ -4,17 +4,9 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 
-const SLEEPING_LIGHTHOUSE := "sleeping-lighthouse"
-## Images for entries that are not registered chapters. A registered chapter
-## names its image in its descriptor ("thumbnail").
-const OTHER_THUMBNAILS := {
-	"sleeping-lighthouse": "res://assets/paid_levels/sleeping-lighthouse.png",
-}
-
 static func keys() -> Array[String]:
 	var result: Array[String] = []
 	result.append(ChapterRegistry.FIRST_STEPS)
-	result.append(SLEEPING_LIGHTHOUSE)
 	result.append(ChapterRegistry.RELAY)
 	for key: String in ChapterRegistry.keys():
 		if key not in result:
@@ -22,8 +14,7 @@ static func keys() -> Array[String]:
 	return result
 
 static func path(key: String) -> String:
-	var chapter := Index.data(key)
-	return str(chapter.thumbnail) if not chapter.is_empty() else str(OTHER_THUMBNAILS.get(key, ""))
+	return str(Index.data(key).get("thumbnail", ""))
 
 ## A stage's own small picture, kept by level and stage id so every version
 ## of a level shares them; a stage without one shows its level's small picture.

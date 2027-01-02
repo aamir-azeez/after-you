@@ -33,8 +33,8 @@ const SHARED_PLACINGS_PATH := "user://board-feedback-placings-shared-test.json"
 const Rows = preload("res://presentation/leaderboard_rows.gd")
 const RUNS_PATH := "user://board-feedback-runs-test.json"
 const PLACINGS_PATH := "user://board-feedback-placings-test.json"
-## The Lighthouse's board.
-var LIGHTHOUSE_BOARD := Runs.board_key(Registry.LIGHTHOUSE)
+## Long Way Home's board.
+var PAID_BOARD := Runs.board_key("long-way-home@4")
 const RELAY_BOARD := "relay-isles@3"
 
 var checks := 0
@@ -148,11 +148,11 @@ func _clear(path: String) -> void:
 func _now_iso(offset_seconds: int = 0) -> String:
 	return Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) + offset_seconds) + ".000Z"
 
-## The Lighthouse's real final checkpoint read as a run played with Forgiving
+## Long Way Home's real final checkpoint read as a run played with Forgiving
 ## catches off: every turn says so, and the turns' lengths are cut so the run
 ## takes 1473 ticks (the times below are built on it). Only the board reads it.
-func _lighthouse_final() -> Dictionary:
-	var final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
+func _paid_final() -> Dictionary:
+	var final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/long-way-home-v4-final-checkpoint.json"))
 	var turns: Array = []
 	var stage: Dictionary = final
 	while stage.get("proof") is Dictionary and not stage.proof.is_empty():
@@ -179,7 +179,7 @@ func _row(rank: int, entry: String, ticks: int) -> Dictionary:
 
 func _states() -> void:
 	var now := Time.get_unix_time_from_system()
-	var fresh := {"board": LIGHTHOUSE_BOARD, "entry_id": "a".repeat(32), "ticks": 1473, "assisted": false, "finished_at": _now_iso(-30)}
+	var fresh := {"board": PAID_BOARD, "entry_id": "a".repeat(32), "ticks": 1473, "assisted": false, "finished_at": _now_iso(-30)}
 	var old := fresh.duplicate()
 	old.finished_at = "2026-10-20T10:00:00.000Z"
 	var assisted := fresh.duplicate()
@@ -187,41 +187,41 @@ func _states() -> void:
 	_check(BoardStatus.of_run(fresh, false, {}, now).state == BoardStatus.OFF, "with leaderboards off on the server, nothing was posted")
 	_check(BoardStatus.of_run(assisted, true, {}, now).state == BoardStatus.ASSISTED, "a run with Forgiving catches on can't rank")
 	_check(BoardStatus.of_run(fresh, true, {}, now).state == BoardStatus.CHECKING, "a run just finished counts as checking before any board read")
-	_check(BoardStatus.of_run(fresh, true, _view(LIGHTHOUSE_BOARD, [], [fresh.entry_id]), now).state == BoardStatus.CHECKING, "a run the board lists as checking is checking")
-	var ranked := BoardStatus.of_run(fresh, true, _view(LIGHTHOUSE_BOARD, [_row(1, "c".repeat(32), 900), _row(2, fresh.entry_id, 1473)], []), now)
+	_check(BoardStatus.of_run(fresh, true, _view(PAID_BOARD, [], [fresh.entry_id]), now).state == BoardStatus.CHECKING, "a run the board lists as checking is checking")
+	var ranked := BoardStatus.of_run(fresh, true, _view(PAID_BOARD, [_row(1, "c".repeat(32), 900), _row(2, fresh.entry_id, 1473)], []), now)
 	_check(ranked.state == BoardStatus.RANKED and ranked.rank == 2 and ranked.ticks == 1473, "a run in the top 10 has its place: %s" % [ranked])
-	_check(BoardStatus.of_run(fresh, true, _view(LIGHTHOUSE_BOARD, [], []), now).state == BoardStatus.CHECKING, "a board copy from before the post does not call a new run settled")
-	_check(BoardStatus.of_run(old, true, _view(LIGHTHOUSE_BOARD, [], []), now).state == BoardStatus.NOT_LISTED, "an older run the board no longer lists is off the board")
+	_check(BoardStatus.of_run(fresh, true, _view(PAID_BOARD, [], []), now).state == BoardStatus.CHECKING, "a board copy from before the post does not call a new run settled")
+	_check(BoardStatus.of_run(old, true, _view(PAID_BOARD, [], []), now).state == BoardStatus.NOT_LISTED, "an older run the board no longer lists is off the board")
 	var ten: Array = []
 	for index in range(10): ten.append(_row(index + 1, "%032x" % (index + 1), 100 + index))
-	_check(BoardStatus.of_run(fresh, true, _view(LIGHTHOUSE_BOARD, ten, []), now).state == BoardStatus.NOT_LISTED, "a run slower than ten listed runs is off the board at once")
-	_check(BoardStatus.of_run({"board": LIGHTHOUSE_BOARD, "entry_id": "d".repeat(32), "ticks": 5, "assisted": false, "finished_at": ""}, true, _view(LIGHTHOUSE_BOARD, [], []), now).state == BoardStatus.CHECKING, "a run with no readable time is never called settled")
+	_check(BoardStatus.of_run(fresh, true, _view(PAID_BOARD, ten, []), now).state == BoardStatus.NOT_LISTED, "a run slower than ten listed runs is off the board at once")
+	_check(BoardStatus.of_run({"board": PAID_BOARD, "entry_id": "d".repeat(32), "ticks": 5, "assisted": false, "finished_at": ""}, true, _view(PAID_BOARD, [], []), now).state == BoardStatus.CHECKING, "a run with no readable time is never called settled")
 	_check(BoardStatus.of_run(old, true, {}, now).state == BoardStatus.UNKNOWN and Line.text(BoardStatus.of_run(old, true, {}, now)).is_empty(), "an older run with no board read has no line, never a guess")
 	# One entry per pair (backend board.ts submit): a repeat no faster than the pair's own listed run was never taken.
-	var mine_first := {"board": LIGHTHOUSE_BOARD, "entry_id": "e".repeat(32), "ticks": 1400, "assisted": false, "finished_at": _now_iso(-3600), "partner": PARTNER}
+	var mine_first := {"board": PAID_BOARD, "entry_id": "e".repeat(32), "ticks": 1400, "assisted": false, "finished_at": _now_iso(-3600), "partner": PARTNER}
 	var repeat := fresh.duplicate()
 	repeat.partner = PARTNER
-	var waiting := _view(LIGHTHOUSE_BOARD, [], [mine_first.entry_id])
+	var waiting := _view(PAID_BOARD, [], [mine_first.entry_id])
 	_check(BoardStatus.of_run(repeat, true, waiting, now, [mine_first, repeat]).state == BoardStatus.NOT_LISTED, "a slower repeat by the same pair is off the board at once, even just finished")
-	_check(BoardStatus.of_run(repeat, true, _view(LIGHTHOUSE_BOARD, [_row(1, mine_first.entry_id, 1400)], []), now, [mine_first, repeat]).state == BoardStatus.NOT_LISTED, "the same when the pair's faster run is ranked")
+	_check(BoardStatus.of_run(repeat, true, _view(PAID_BOARD, [_row(1, mine_first.entry_id, 1400)], []), now, [mine_first, repeat]).state == BoardStatus.NOT_LISTED, "the same when the pair's faster run is ranked")
 	var other_partner := mine_first.duplicate()
 	other_partner.partner = "PPPPPPPPPPPPPPPPPPPPPP"
 	_check(BoardStatus.of_run(repeat, true, waiting, now, [other_partner, repeat]).state == BoardStatus.CHECKING, "a run with another partner is a different pair")
 	var slower := mine_first.duplicate()
 	slower.ticks = 1600
 	_check(BoardStatus.of_run(repeat, true, waiting, now, [slower, repeat]).state == BoardStatus.CHECKING, "a faster repeat replaces the pair's run, so it may be checking")
-	_check(BoardStatus.listed_checking(fresh, _view(LIGHTHOUSE_BOARD, [], [fresh.entry_id])) and not BoardStatus.listed_checking(fresh, _view(LIGHTHOUSE_BOARD, [], [])) and not BoardStatus.listed_checking(fresh, {}), "only a board that lists the run says it is checking")
+	_check(BoardStatus.listed_checking(fresh, _view(PAID_BOARD, [], [fresh.entry_id])) and not BoardStatus.listed_checking(fresh, _view(PAID_BOARD, [], [])) and not BoardStatus.listed_checking(fresh, {}), "only a board that lists the run says it is checking")
 	# The server's own rules (backend board.ts submit, rules.ts compareRuns): equal times keep the earlier run ahead.
 	var level_tenth := fresh.duplicate()
 	level_tenth.ticks = 109
-	_check(BoardStatus.of_run(level_tenth, true, _view(LIGHTHOUSE_BOARD, ten, []), now).state == BoardStatus.NOT_LISTED and not BoardStatus.stands_waiting(level_tenth, _view(LIGHTHOUSE_BOARD, ten, []), now, [level_tenth]), "a run level with the tenth never enters")
+	_check(BoardStatus.of_run(level_tenth, true, _view(PAID_BOARD, ten, []), now).state == BoardStatus.NOT_LISTED and not BoardStatus.stands_waiting(level_tenth, _view(PAID_BOARD, ten, []), now, [level_tenth]), "a run level with the tenth never enters")
 	var level_pair := repeat.duplicate()
 	level_pair.ticks = 1400
 	_check(BoardStatus.of_run(level_pair, true, waiting, now, [mine_first, level_pair]).state == BoardStatus.NOT_LISTED and not BoardStatus.stands_waiting(level_pair, waiting, now, [mine_first, level_pair]), "nor a repeat level with the pair's own waiting run")
 	_check(BoardStatus.stands_waiting(repeat, waiting, now, [slower, repeat]) and not BoardStatus.stands_waiting(repeat, waiting, now, [mine_first, repeat]), "a run counts as waiting only when it would stand above the pair's own run")
 
 func _run_on(entry: String, ticks: int, partner: String, finished_at: String, assisted: bool = false) -> Dictionary:
-	return {"board": LIGHTHOUSE_BOARD, "entry_id": entry, "ticks": ticks, "assisted": assisted, "finished_at": finished_at, "partner": partner}
+	return {"board": PAID_BOARD, "entry_id": entry, "ticks": ticks, "assisted": assisted, "finished_at": finished_at, "partner": partner}
 
 func _ranks(rows: Array) -> Array:
 	return rows.map(func(row: Dictionary) -> Array: return [row.rank, str(row.entry_id).left(2), bool(row.pending)])
@@ -232,7 +232,7 @@ func _shown_rows() -> void:
 	var ten: Array = []
 	for index in range(10): ten.append(_row(index + 1, ("%02d" % (index + 1)).repeat(16), 1000 + 100 * index))
 	var waiting := _run_on("aa".repeat(16), 1250, PARTNER, _now_iso(-30))
-	var view := _view(LIGHTHOUSE_BOARD, ten, [waiting.entry_id])
+	var view := _view(PAID_BOARD, ten, [waiting.entry_id])
 	var rows := BoardStatus.shown_rows(view, [waiting], now)
 	_check(rows.size() == 10 and rows[3].entry_id == waiting.entry_id and rows[3].pending and rows[3].rank == 4 and rows[4].entry_id == ten[3].entry_id and rows[4].rank == 5, "a run waiting for its check stands at the place its time gets, the rest move down: %s" % [_ranks(rows)])
 	_check(not rows.any(func(row: Dictionary) -> bool: return row.entry_id == ten[9].entry_id), "and the tenth drops off the board this phone shows")
@@ -240,25 +240,25 @@ func _shown_rows() -> void:
 	_check(ten[3].rank == 4 and not ten[3].has("pending"), "the board read is never changed")
 	var tie := waiting.duplicate()
 	tie.ticks = 1300
-	_check(BoardStatus.place(tie, _view(LIGHTHOUSE_BOARD, ten, [tie.entry_id]), now, [tie]) == 5, "on equal times the listed run stays ahead")
-	var others := _view(LIGHTHOUSE_BOARD, ten.slice(0, 3), ["bb".repeat(16), "cc".repeat(16)])
+	_check(BoardStatus.place(tie, _view(PAID_BOARD, ten, [tie.entry_id]), now, [tie]) == 5, "on equal times the listed run stays ahead")
+	var others := _view(PAID_BOARD, ten.slice(0, 3), ["bb".repeat(16), "cc".repeat(16)])
 	_check(_ranks(BoardStatus.shown_rows(others, [], now)) == [[1, "01", false], [2, "02", false], [3, "03", false]], "other pairs' runs waiting for their checks move nobody")
 	# The pair's slower ranked run gives its place to the faster run waiting, and keeps its names.
 	var ranked := _run_on("dd".repeat(16), 1650, PARTNER, "2026-10-20T10:00:00.000Z")
 	var with_ranked: Array = ten.duplicate(true)
 	with_ranked[6] = _row(7, ranked.entry_id, 1650)
 	with_ranked[6].names = ["Ada", "Bo"]
-	rows = BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, with_ranked, [waiting.entry_id]), [ranked, waiting], now)
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, with_ranked, [waiting.entry_id]), [ranked, waiting], now)
 	_check(rows.size() == 10 and not rows.any(func(row: Dictionary) -> bool: return row.entry_id == ranked.entry_id) and rows[3].pending and rows[3].names == ["Ada", "Bo"] and rows[9].entry_id == ten[9].entry_id, "one row a pair: the waiting run takes the pair's ranked row's place and names: %s" % [_ranks(rows)])
 	var slower := waiting.duplicate()
 	slower.entry_id = "ee".repeat(16)
 	slower.ticks = 1700
-	var slower_view := _view(LIGHTHOUSE_BOARD, with_ranked, [])
+	var slower_view := _view(PAID_BOARD, with_ranked, [])
 	_check(BoardStatus.place(slower, slower_view, now, [ranked, slower]) == 0 and BoardStatus.place(ranked, slower_view, now, [ranked, slower]) == 7 and not BoardStatus.shown_rows(slower_view, [ranked, slower], now).any(func(row: Dictionary) -> bool: return row.pending), "a repeat slower than the pair's ranked run shows nothing waiting")
 	var both := waiting.duplicate()
 	both.entry_id = "ff".repeat(16)
 	both.ticks = 1150
-	rows = BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, ten, []), [waiting, both], now)
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, ten, []), [waiting, both], now)
 	_check(rows.filter(func(row: Dictionary) -> bool: return row.pending).size() == 1 and rows[2].entry_id == both.entry_id, "two runs just finished by one pair: only the faster shows: %s" % [_ranks(rows)])
 	# A pair named on another board this phone read: its waiting run carries those names (pair_names).
 	var relay_run := _run_on("ab".repeat(16), 5000, PARTNER, "2026-10-20T10:00:00.000Z")
@@ -277,37 +277,37 @@ func _shown_rows() -> void:
 	rows = BoardStatus.shown_rows(view, [waiting], now, {}, known)
 	_check(rows[3].pending and rows[3].names == ["Ada", "Bo"], "the waiting row is named as the board will name it: %s" % [rows[3].names])
 	_check(BoardStatus.shown_rows(view, [waiting], now)[3].names == null, "and with no names known it is \"A pair\"")
-	rows = BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, with_ranked, [waiting.entry_id]), [ranked, waiting], now, {}, {PARTNER: ["Cy", "Di"]})
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, with_ranked, [waiting.entry_id]), [ranked, waiting], now, {}, {PARTNER: ["Cy", "Di"]})
 	_check(rows[3].names == ["Ada", "Bo"], "the pair's ranked row on this board names it first")
 	_check(BoardStatus.shown_row(waiting, view, now, [waiting], known).names == ["Ada", "Bo"], "shown_row names it the same")
 	var first := waiting.duplicate()
 	first.ticks = 900
 	var gold: Array = ten.duplicate(true)
 	gold[0].gold_leaf = true
-	rows = BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, gold, [first.entry_id]), [first], now)
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, gold, [first.entry_id]), [first], now)
 	_check(rows[0].pending and rows[0].gold_leaf and not rows[1].gold_leaf and rows.filter(func(row: Dictionary) -> bool: return row.gold_leaf).size() == 1, "a waiting first place wears the Gold leaf here, and the run it passes loses it: %s" % [rows.slice(0, 2)])
-	rows = BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, gold, []), [first], now, {first.entry_id: true})
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, gold, []), [first], now, {first.entry_id: true})
 	_check(not rows[0].pending and rows[0].gold_leaf and rows[0].entry_id == gold[0].entry_id, "a failed check takes it off quietly: the first place has its leaf back")
-	_check(BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, [], [first.entry_id]), [first], now)[0].gold_leaf, "first on an empty board wears it too")
+	_check(BoardStatus.shown_rows(_view(PAID_BOARD, [], [first.entry_id]), [first], now)[0].gold_leaf, "first on an empty board wears it too")
 	var level := first.duplicate()
 	level.ticks = 1000
-	_check(not BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, gold, [level.entry_id]), [level], now)[0].pending, "a waiting run level with first stays behind it")
+	_check(not BoardStatus.shown_rows(_view(PAID_BOARD, gold, [level.entry_id]), [level], now)[0].pending, "a waiting run level with first stays behind it")
 	var two := first.duplicate()
 	two.entry_id = "cd".repeat(16)
 	two.partner = "PPPPPPPPPPPPPPPPPPPPPP"
-	rows = BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, gold, [first.entry_id, two.entry_id]), [first, two], now)
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, gold, [first.entry_id, two.entry_id]), [first, two], now)
 	_check(rows[0].pending and rows[1].pending and not rows[0].gold_leaf and not rows[1].gold_leaf and not rows[2].gold_leaf, "two waiting runs level at the top: neither is strictly first, so no leaf: %s" % [rows.slice(0, 3)])
-	_check(BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, ten, [first.entry_id]), [first], now)[0].gold_leaf, "a waiting run passing a first place with no leaf still earns it")
+	_check(BoardStatus.shown_rows(_view(PAID_BOARD, ten, [first.entry_id]), [first], now)[0].gold_leaf, "a waiting run passing a first place with no leaf still earns it")
 	# A board read that does not list the run yet (the server's copy from before the post).
-	_check(BoardStatus.place(waiting, _view(LIGHTHOUSE_BOARD, ten, []), now, [waiting]) == 4, "a run a moment old the board does not list yet keeps its place")
+	_check(BoardStatus.place(waiting, _view(PAID_BOARD, ten, []), now, [waiting]) == 4, "a run a moment old the board does not list yet keeps its place")
 	# Refused: off the checking list once past the settle window.
 	var refused := waiting.duplicate()
 	refused.finished_at = _now_iso(-BoardStatus.SETTLE_SECONDS - 60)
-	_check(BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, ten, []), [refused], now).all(func(row: Dictionary) -> bool: return not row.pending), "a run that failed its check leaves the board quietly")
-	_check(BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, ten, []), [waiting], now, {waiting.entry_id: true}).all(func(row: Dictionary) -> bool: return not row.pending), "and at once when an earlier read listed it waiting, inside the settle window too")
+	_check(BoardStatus.shown_rows(_view(PAID_BOARD, ten, []), [refused], now).all(func(row: Dictionary) -> bool: return not row.pending), "a run that failed its check leaves the board quietly")
+	_check(BoardStatus.shown_rows(_view(PAID_BOARD, ten, []), [waiting], now, {waiting.entry_id: true}).all(func(row: Dictionary) -> bool: return not row.pending), "and at once when an earlier read listed it waiting, inside the settle window too")
 	var accepted: Array = ten.duplicate(true)
 	accepted.insert(3, _row(4, waiting.entry_id, 1250))
-	rows = BoardStatus.shown_rows(_view(LIGHTHOUSE_BOARD, accepted.slice(0, 10), []), [waiting], now)
+	rows = BoardStatus.shown_rows(_view(PAID_BOARD, accepted.slice(0, 10), []), [waiting], now)
 	_check(rows[3].entry_id == waiting.entry_id and not rows[3].pending, "a run that passed is an ordinary row, no clock")
 	var assisted := waiting.duplicate()
 	assisted.assisted = true
@@ -315,7 +315,7 @@ func _shown_rows() -> void:
 	_check(BoardStatus.shown_rows({}, [waiting], now).is_empty() and BoardStatus.place(waiting, {}, now, [waiting]) == 0, "without a board read nothing is placed")
 	var eleventh := waiting.duplicate()
 	eleventh.ticks = 5000
-	_check(BoardStatus.place(eleventh, _view(LIGHTHOUSE_BOARD, ten, [eleventh.entry_id]), now, [eleventh]) == 0, "a run slower than the ten listed has no place")
+	_check(BoardStatus.place(eleventh, _view(PAID_BOARD, ten, [eleventh.entry_id]), now, [eleventh]) == 0, "a run slower than the ten listed has no place")
 
 func _line_words() -> void:
 	_check(Line.text({"state": BoardStatus.CHECKING, "ticks": 1473}).is_empty(), "a run waiting for its check has no words on the card (2026-11-02): its place is celebrated instead")
@@ -347,15 +347,15 @@ func _frames(count: int) -> void:
 func _end_of_run_line() -> void:
 	var host := _host()
 	var flow := Flow.new(host)
-	var path := "/v1/leaderboards/" + LIGHTHOUSE_BOARD
+	var path := "/v1/leaderboards/" + PAID_BOARD
 	var room := "L1L1L1L1L1L1L1L1L1L1L1"
 	var entry := Runs.entry_id(room, 1)
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [entry])}
-	var line: Control = flow.line_for(_snapshot(room, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [], [entry])}
+	var line: Control = flow.line_for(_snapshot(room, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	root.add_child(line)
 	var words := line.find_child("BoardStatusText", true, false) as Label
 	_check(not line.visible and words.text.is_empty(), "the end-of-run card never says the time is being checked")
-	_check(Runs.on_board(OWNER, LIGHTHOUSE_BOARD).any(func(run: Dictionary) -> bool: return run.entry_id == entry), "the finished run is noted for the board screen too")
+	_check(Runs.on_board(OWNER, PAID_BOARD).any(func(run: Dictionary) -> bool: return run.entry_id == entry), "the finished run is noted for the board screen too")
 	await _frames(4)
 	_check(host.api.requests.size() == 1 and host.api.requests[0][1] == path, "the line reads its board once: %s" % [host.api.requests])
 	_check(not line.visible and not (line.find_child("BoardStatusTurnOff", true, false) as Button).visible, "nor once the board confirms it is checking; no button")
@@ -370,9 +370,9 @@ func _end_of_run_line() -> void:
 	host.toasts.clear()
 	# Just finished and not listed yet: the card guesses checking; Home stays quiet.
 	var guess_room := "Q1Q1Q1Q1Q1Q1Q1Q1Q1Q1Q1"
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [], [])}
 	Client.shared(host.api, OWNER)._views.clear()
-	line = flow.line_for(_snapshot(guess_room, _lighthouse_final(), _now_iso(-1)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(guess_room, _paid_final(), _now_iso(-1)), "long-way-home@4")
 	root.add_child(line)
 	await _frames(4)
 	_check((line.find_child("BoardStatusText", true, false) as Label).text.is_empty(), "nor for a run a moment old the board does not list yet")
@@ -383,9 +383,9 @@ func _end_of_run_line() -> void:
 	line.queue_free()
 	# A run already ranked by the time the card opens again shows its place.
 	var ranked_room := "R1R1R1R1R1R1R1R1R1R1R1"
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, Runs.entry_id(ranked_room, 1), 1473)], [])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, Runs.entry_id(ranked_room, 1), 1473)], [])}
 	Client.shared(host.api, OWNER)._views.clear()
-	line = flow.line_for(_snapshot(ranked_room, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(ranked_room, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	root.add_child(line)
 	await _frames(4)
 	_check((line.find_child("BoardStatusText", true, false) as Label).text == PlayerCopy.BOARD_LINE_RANKED % ["0:49.1", "1st"], "a ranked run's card names its place")
@@ -413,14 +413,14 @@ func _end_of_run_line() -> void:
 	# Leaderboards off on the server: says so, asks nothing.
 	host.relay_session.on = false
 	host.api.requests.clear()
-	line = flow.line_for(_snapshot(room, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(room, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	root.add_child(line)
 	await _frames(3)
 	_check((line.find_child("BoardStatusText", true, false) as Label).text == PlayerCopy.BOARD_LINE_OFF and host.api.requests.is_empty(), "with the board off the line says it was not posted")
 	line.queue_free()
-	var solo := _snapshot(room, _lighthouse_final(), _now_iso())
+	var solo := _snapshot(room, _paid_final(), _now_iso())
 	solo.guest_id = null
-	_check(flow.line_for(solo, Registry.LIGHTHOUSE) == null, "a room without a partner has no line")
+	_check(flow.line_for(solo, "long-way-home@4") == null, "a room without a partner has no line")
 	_drop(host)
 
 ## Each case its own runs: one pair's runs share one row.
@@ -440,14 +440,14 @@ func _end_of_run_celebration() -> void:
 	host.relay_child = room
 	root.add_child(room)
 	var flow := Flow.new(host)
-	var path := "/v1/leaderboards/" + LIGHTHOUSE_BOARD
+	var path := "/v1/leaderboards/" + PAID_BOARD
 	var three := [_row(1, "01".repeat(16), 900), _row(2, "02".repeat(16), 1200), _row(3, "03".repeat(16), 2000)]
 	var first_room := "C1C1C1C1C1C1C1C1C1C1C1"
 	var entry := Runs.entry_id(first_room, 1)
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, three, [entry])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, three, [entry])}
 	Client.shared(host.api, OWNER)._views.clear()
-	var snapshot := _snapshot(first_room, _lighthouse_final(), _now_iso(-5))
-	var line: Control = flow.line_for(snapshot, Registry.LIGHTHOUSE)
+	var snapshot := _snapshot(first_room, _paid_final(), _now_iso(-5))
+	var line: Control = flow.line_for(snapshot, "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	var shown: Node = room.ui.find_child(Celebration.NODE_NAME, false, false)
@@ -459,22 +459,22 @@ func _end_of_run_celebration() -> void:
 	await _frames(1)
 	# The card drawn again (the room refreshed, or opened again later): no second one.
 	line.queue_free()
-	line = flow.line_for(snapshot, Registry.LIGHTHOUSE)
+	line = flow.line_for(snapshot, "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	_check(not Celebration.showing(room.ui) and room.soundscape.cues.size() == 1, "a run is celebrated once")
 	# It passes: the read that ranks it queues nothing for Home.
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [three[0], three[1], _row(3, entry, 1473), _row(4, three[2].entry_id, 2000)], [])}
-	await Client.shared(host.api, OWNER).board(LIGHTHOUSE_BOARD, true)
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [three[0], three[1], _row(3, entry, 1473), _row(4, three[2].entry_id, 2000)], [])}
+	await Client.shared(host.api, OWNER).board(PAID_BOARD, true)
 	_check(not Placings.shared().has_pending(OWNER), "its confirmation later is no news")
 	line.queue_free()
 	# A board already read celebrates at once, before the card's own read.
 	_fresh_runs()
 	var kept_room := "C2C2C2C2C2C2C2C2C2C2C2"
 	var kept_entry := Runs.entry_id(kept_room, 1)
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
-	await Client.shared(host.api, OWNER).board(LIGHTHOUSE_BOARD, true)
-	line = flow.line_for(_snapshot(kept_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
+	await Client.shared(host.api, OWNER).board(PAID_BOARD, true)
+	line = flow.line_for(_snapshot(kept_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(1)
 	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
@@ -492,7 +492,7 @@ func _end_of_run_celebration() -> void:
 	room.boards_opened = 0
 	var view_room := "C3C3C3C3C3C3C3C3C3C3C3"
 	Client.shared(host.api, OWNER)._views.clear()
-	line = flow.line_for(_snapshot(view_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(view_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
@@ -508,9 +508,9 @@ func _end_of_run_celebration() -> void:
 	var gold_row := _row(1, Runs.entry_id(gold_room, 1), 1473)
 	gold_row.names = ["Ada", "Bo"]
 	gold_row.gold_leaf = true
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [gold_row], [])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [gold_row], [])}
 	Client.shared(host.api, OWNER)._views.clear()
-	line = flow.line_for(_snapshot(gold_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(gold_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
@@ -529,8 +529,8 @@ func _end_of_run_celebration() -> void:
 	client._views.clear()
 	client._views[RELAY_BOARD] = {"at": Time.get_ticks_msec(), "view": _view(RELAY_BOARD, [relay_row], [])}
 	var named_room := "C9C9C9C9C9C9C9C9C9C9C9"
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [Runs.entry_id(named_room, 1)])}
-	line = flow.line_for(_snapshot(named_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [Runs.entry_id(named_room, 1)])}
+	line = flow.line_for(_snapshot(named_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
@@ -541,9 +541,9 @@ func _end_of_run_celebration() -> void:
 	# The room changed under the card's read: nothing, and Home can still celebrate it.
 	_fresh_runs()
 	var swap_room := "C8C8C8C8C8C8C8C8C8C8C8"
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
 	Client.shared(host.api, OWNER)._views.clear()
-	line = flow.line_for(_snapshot(swap_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(swap_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	var other := FakeRoom.new()
 	other.host = host
@@ -558,7 +558,7 @@ func _end_of_run_celebration() -> void:
 	_fresh_runs()
 	var gone_room := "C4C4C4C4C4C4C4C4C4C4C4"
 	Client.shared(host.api, OWNER)._views.clear()
-	line = flow.line_for(_snapshot(gone_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(gone_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	line.queue_free()
 	await _frames(5)
@@ -566,7 +566,7 @@ func _end_of_run_celebration() -> void:
 	var failed_room := "C5C5C5C5C5C5C5C5C5C5C5"
 	Client.shared(host.api, OWNER)._views.clear()
 	host.api.replies["GET " + path] = {"ok": false, "code": "offline"}
-	line = flow.line_for(_snapshot(failed_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(failed_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	_check(not Celebration.showing(room.ui) and not Placings.shared().was_shown(OWNER, Runs.entry_id(failed_room, 1)), "no board read, no guess")
@@ -574,9 +574,9 @@ func _end_of_run_celebration() -> void:
 	var ten: Array = []
 	for index in range(10): ten.append(_row(index + 1, ("%02d" % (index + 11)).repeat(16), 100 + index))
 	var slow_room := "C6C6C6C6C6C6C6C6C6C6C6"
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, ten, [])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, ten, [])}
 	Client.shared(host.api, OWNER)._views.clear()
-	line = flow.line_for(_snapshot(slow_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(slow_room, _paid_final(), _now_iso(-2)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	_check(not Celebration.showing(room.ui), "a time outside the top 10 celebrates nothing")
@@ -596,9 +596,9 @@ func _home_watch() -> void:
 	var flow := Flow.new(host)
 	var room := "H1H1H1H1H1H1H1H1H1H1H1"
 	var entry := Runs.entry_id(room, 1)
-	var path := "/v1/leaderboards/" + LIGHTHOUSE_BOARD
-	Runs.note(OWNER, _snapshot(room, _lighthouse_final(), _now_iso(-60)), Registry.LIGHTHOUSE)
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [entry])}
+	var path := "/v1/leaderboards/" + PAID_BOARD
+	Runs.note(OWNER, _snapshot(room, _paid_final(), _now_iso(-60)), "long-way-home@4")
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [], [entry])}
 	host.free_for_card = false
 	flow.service_home()
 	await _frames(3)
@@ -618,9 +618,9 @@ func _home_watch() -> void:
 	_check(host.api.requests.size() == 1, "the same board is read again only after READ_MS")
 	# Ten minutes on, the run has ranked: the read hands it to Home's celebration and stops.
 	flow._next_check = 0
-	flow._read_at[LIGHTHOUSE_BOARD] = Time.get_ticks_msec() - Flow.READ_MS - 1
+	flow._read_at[PAID_BOARD] = Time.get_ticks_msec() - Flow.READ_MS - 1
 	Client.shared(host.api, OWNER)._views.clear()
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(4, entry, 1473)], [])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, [_row(4, entry, 1473)], [])}
 	flow.service_home()
 	await _frames(4)
 	_check(host.api.requests.size() == 2 and host.toasts.size() == 1, "one more read, no second note")
@@ -654,30 +654,30 @@ func _refused_run(me: String) -> void:
 	host.relay_child = room
 	root.add_child(room)
 	var flow := Flow.new(host)
-	var path := "/v1/leaderboards/" + LIGHTHOUSE_BOARD
+	var path := "/v1/leaderboards/" + PAID_BOARD
 	var tag := me.left(1)
 	# The pair's earlier run, ranked second with the same time (1473 ticks).
 	var earlier_room := tag + "E" + "1".repeat(20)
-	Runs.note(me, _snapshot(earlier_room, _lighthouse_final(), "2026-10-20T10:00:00.000Z"), Registry.LIGHTHOUSE)
+	Runs.note(me, _snapshot(earlier_room, _paid_final(), "2026-10-20T10:00:00.000Z"), "long-way-home@4")
 	var top := [_row(1, "01".repeat(16), 900), _row(2, Runs.entry_id(earlier_room, 1), 1473), _row(3, "03".repeat(16), 2000)]
 	var refused_room := tag + "N" + "1".repeat(20)
 	var refused := Runs.entry_id(refused_room, 1)
-	var board := _view(LIGHTHOUSE_BOARD, top, [])
-	client._views[LIGHTHOUSE_BOARD] = {"at": Time.get_ticks_msec(), "view": board}
+	var board := _view(PAID_BOARD, top, [])
+	client._views[PAID_BOARD] = {"at": Time.get_ticks_msec(), "view": board}
 	host.api.replies["GET " + path] = {"ok": true, "data": board}
-	var line: Control = flow.line_for(_snapshot(refused_room, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	var line: Control = flow.line_for(_snapshot(refused_room, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(1)
 	_check(not Celebration.showing(room.ui), "%s: a run no faster than the pair's ranked run is not celebrated from the kept board" % tag)
 	await _frames(5)
-	var run: Dictionary = Runs.on_board(me, LIGHTHOUSE_BOARD).filter(func(item: Dictionary) -> bool: return item.entry_id == refused)[0]
-	_check(not Celebration.showing(room.ui) and not Placings.shared().was_shown(me, refused) and not BoardStatus.stands_waiting(run, board, Time.get_unix_time_from_system(), Runs.on_board(me, LIGHTHOUSE_BOARD)), "%s: nor after the card's read, and it never stands waiting" % tag)
+	var run: Dictionary = Runs.on_board(me, PAID_BOARD).filter(func(item: Dictionary) -> bool: return item.entry_id == refused)[0]
+	_check(not Celebration.showing(room.ui) and not Placings.shared().was_shown(me, refused) and not BoardStatus.stands_waiting(run, board, Time.get_unix_time_from_system(), Runs.on_board(me, PAID_BOARD)), "%s: nor after the card's read, and it never stands waiting" % tag)
 	flow._next_check = 0
 	flow.service_home()
 	await _frames(4)
 	_check(host.toasts.is_empty() and not flow._seen_checking.has(refused), "%s: Home says nothing about it: %s" % [tag, host.toasts])
 	# A board that lists it waiting anyway (never from the server) still moves nothing.
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, top, [refused])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, top, [refused])}
 	client._views.clear()
 	flow._next_check = 0
 	flow._read_at.clear()
@@ -696,11 +696,11 @@ func _refused_run(me: String) -> void:
 	var faster_room := tag + "F" + "1".repeat(20)
 	var faster := Runs.entry_id(faster_room, 1)
 	var slower_top := [_row(1, "01".repeat(16), 900), _row(2, Runs.entry_id(earlier_room, 1), 1600), _row(3, "03".repeat(16), 2000)]
-	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, slower_top, [faster])}
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(PAID_BOARD, slower_top, [faster])}
 	# The board this phone kept from before the post does not list it: the card's read is fresh, so it hears the post's answer.
 	client._views.clear()
-	client._views[LIGHTHOUSE_BOARD] = {"at": Time.get_ticks_msec(), "view": _view(LIGHTHOUSE_BOARD, slower_top, [])}
-	line = flow.line_for(_snapshot(faster_room, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	client._views[PAID_BOARD] = {"at": Time.get_ticks_msec(), "view": _view(PAID_BOARD, slower_top, [])}
+	line = flow.line_for(_snapshot(faster_room, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	var shown: Node = room.ui.find_child(Celebration.NODE_NAME, false, false)
@@ -737,12 +737,12 @@ func _board_reasons() -> void:
 	screen.close()
 	_clear(RUNS_PATH)
 	Runs.use_path(RUNS_PATH)
-	Runs.note(OWNER, _snapshot("B1B1B1B1B1B1B1B1B1B1B1", _lighthouse_final(), "2026-10-20T10:00:00.000Z"), Registry.LIGHTHOUSE)
-	api.replies["GET /v1/leaderboards/" + LIGHTHOUSE_BOARD] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [])}
+	Runs.note(OWNER, _snapshot("B1B1B1B1B1B1B1B1B1B1B1", _paid_final(), "2026-10-20T10:00:00.000Z"), "long-way-home@4")
+	api.replies["GET /v1/leaderboards/" + PAID_BOARD] = {"ok": true, "data": _view(PAID_BOARD, [], [])}
 	screen = Screen.new()
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
+	screen.chapter_filter = func(key: String) -> bool: return key == "long-way-home@4"
 	root.add_child(screen)
 	await _frames(10)
 	own = screen.find_child("LeaderboardOwn", true, false)
@@ -782,26 +782,26 @@ func _refused_row() -> void:
 	root.add_child(api)
 	var room := "X1X1X1X1X1X1X1X1X1X1X1"
 	var entry := Runs.entry_id(room, 1)
-	Runs.note(OWNER, _snapshot(room, _lighthouse_final(), _now_iso(-60)), Registry.LIGHTHOUSE)
-	var lighthouse := "GET /v1/leaderboards/" + LIGHTHOUSE_BOARD
-	api.replies[lighthouse] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 900)], [entry])}
+	Runs.note(OWNER, _snapshot(room, _paid_final(), _now_iso(-60)), "long-way-home@4")
+	var paid := "GET /v1/leaderboards/" + PAID_BOARD
+	api.replies[paid] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 900)], [entry])}
 	api.replies["GET /v1/leaderboards/" + RELAY_BOARD] = {"ok": true, "data": _view(RELAY_BOARD, [], [])}
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
-	screen.chapter_key = Registry.LIGHTHOUSE
-	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.LIGHTHOUSE, Registry.RELAY]
+	screen.chapter_key = "long-way-home@4"
+	screen.chapter_filter = func(key: String) -> bool: return key in ["long-way-home@4", Registry.RELAY]
 	root.add_child(screen)
 	await _frames(10)
 	var waiting: Node = screen.find_child("LeaderboardRow2", true, false)
 	_check(waiting != null and waiting.find_child("LeaderboardWaiting", true, false) != null, "the run waiting for its check stands second with its clock")
-	api.replies[lighthouse] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 900)], [])}
+	api.replies[paid] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 900)], [])}
 	screen._load(true)
 	await _frames(4)
 	_check(screen.find_child("LeaderboardWaiting", true, false) == null and screen.find_child("LeaderboardRow2", true, false) == null, "a read that lists it nowhere takes it off at once, quietly")
 	screen._choose(Registry.RELAY)
 	await _frames(4)
-	screen._choose(Registry.LIGHTHOUSE)
+	screen._choose("long-way-home@4")
 	await _frames(4)
 	_check(screen.find_child("LeaderboardWaiting", true, false) == null and screen.find_child("LeaderboardRow1", true, false) != null, "and it stays off when its board shows again")
 	_check(screen.find_child(Celebration.NODE_NAME, true, false) == null, "with nothing to celebrate")
@@ -895,19 +895,19 @@ func _shared_player() -> void:
 	root.add_child(api)
 	var with_partner := "W1W1W1W1W1W1W1W1W1W1W1"
 	var with_other := "W2W2W2W2W2W2W2W2W2W2W2"
-	Runs.note(OWNER, _snapshot(with_partner, _lighthouse_final(), "2026-10-20T10:00:00.000Z"), Registry.LIGHTHOUSE)
-	var other := _snapshot(with_other, _lighthouse_final(), "2026-10-21T10:00:00.000Z")
+	Runs.note(OWNER, _snapshot(with_partner, _paid_final(), "2026-10-20T10:00:00.000Z"), "long-way-home@4")
+	var other := _snapshot(with_other, _paid_final(), "2026-10-21T10:00:00.000Z")
 	other.guest_id = OTHER
-	Runs.note(OWNER, other, Registry.LIGHTHOUSE)
+	Runs.note(OWNER, other, "long-way-home@4")
 	var first := Runs.entry_id(with_partner, 1)
 	var second := Runs.entry_id(with_other, 1)
 	var top := [_row(1, "01".repeat(16), 900), _row(2, second, 1473), _row(3, "03".repeat(16), 1473), _row(4, first, 1473), _row(5, "05".repeat(16), 2000)]
-	var view := _view(LIGHTHOUSE_BOARD, top, [])
-	api.replies["GET /v1/leaderboards/" + LIGHTHOUSE_BOARD] = {"ok": true, "data": view}
+	var view := _view(PAID_BOARD, top, [])
+	api.replies["GET /v1/leaderboards/" + PAID_BOARD] = {"ok": true, "data": view}
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
+	screen.chapter_filter = func(key: String) -> bool: return key == "long-way-home@4"
 	root.add_child(screen)
 	await _frames(10)
 	var lit: Array = []
@@ -922,7 +922,7 @@ func _shared_player() -> void:
 	# Each place is celebrated once, whoever the partner was.
 	_clear(SHARED_PLACINGS_PATH)
 	var placings: RefCounted = Placings.new(SHARED_PLACINGS_PATH)
-	placings.learn(OWNER, LIGHTHOUSE_BOARD, view)
+	placings.learn(OWNER, PAID_BOARD, view)
 	var news: Array = []
 	while placings.has_pending(OWNER):
 		var next: Dictionary = placings.next(OWNER)
@@ -972,11 +972,11 @@ func _platform_rule() -> void:
 	# The state, shared by every surface.
 	var refused := _run_on("ab".repeat(16), 1250, PARTNER, _now_iso(-30))
 	refused.refused = Runs.REFUSED_YOU
-	var empty := _view(LIGHTHOUSE_BOARD, [], [])
+	var empty := _view(PAID_BOARD, [], [])
 	var status := BoardStatus.of_run(refused, true, empty, now, [refused])
 	_check(status.state == BoardStatus.PLATFORM and status.refused == Runs.REFUSED_YOU, "a refused run says so, never checking: %s" % [status])
 	_check(BoardStatus.of_run(refused, true, {}, now).state == BoardStatus.PLATFORM, "also with no board read")
-	_check(BoardStatus.of_run(refused, true, _view(LIGHTHOUSE_BOARD, [], [refused.entry_id]), now, [refused]).state == BoardStatus.CHECKING, "a board that lists it still wins")
+	_check(BoardStatus.of_run(refused, true, _view(PAID_BOARD, [], [refused.entry_id]), now, [refused]).state == BoardStatus.CHECKING, "a board that lists it still wins")
 	_check(BoardStatus.shown_rows(empty, [refused], now).is_empty() and not BoardStatus.stands_waiting(refused, empty, now, [refused]), "it never stands on the board as waiting, so no clock, card, celebration or Home note")
 	_check(Line.text(status, "Play Games") == PlayerCopy.BOARD_LINE_PLATFORM_YOU % "Play Games" and Line.text({"state": BoardStatus.PLATFORM, "refused": Runs.REFUSED_PARTNER}) == PlayerCopy.BOARD_LINE_PLATFORM_PARTNER, "the line says who must sign in")
 	var words := [PlayerCopy.BOARD_LINE_PLATFORM_YOU, PlayerCopy.BOARD_LINE_PLATFORM_PARTNER, PlayerCopy.BOARD_LINE_SIGN_IN, PlayerCopy.LEADERBOARD_OWN_PLATFORM_YOU, PlayerCopy.LEADERBOARD_OWN_PLATFORM_PARTNER]
@@ -985,7 +985,7 @@ func _platform_rule() -> void:
 	_fresh_runs()
 	var room_one := "P1P1P1P1P1P1P1P1P1P1P1"
 	var entry_one := Runs.entry_id(room_one, 1)
-	Runs.note(OWNER, _snapshot(room_one, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	Runs.note(OWNER, _snapshot(room_one, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	_check(not Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, "bad") and Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one), "a refusal needs the run's room")
 	Runs.use_path(RUNS_PATH)
 	var kept: Dictionary = Runs.runs_of(OWNER)[0]
@@ -994,7 +994,7 @@ func _platform_rule() -> void:
 	Runs.set_refused(OWNER, entry_one, "")
 	_check(Runs.runs_of(OWNER)[0].refused == "" and not Runs.runs_of(OWNER)[0].has("room"), "posted: the mark and its room go")
 	var file := FileAccess.open(RUNS_PATH, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"schema_version": 1, "players": {OWNER: [{"board": LIGHTHOUSE_BOARD, "entry_id": entry_one, "ticks": 5, "assisted": false, "refused": "everyone", "room": 7}]}}))
+	file.store_string(JSON.stringify({"schema_version": 1, "players": {OWNER: [{"board": PAID_BOARD, "entry_id": entry_one, "ticks": 5, "assisted": false, "refused": "everyone", "room": 7}]}}))
 	file.close()
 	Runs.use_path(RUNS_PATH)
 	_check(Runs.runs_of(OWNER)[0].refused == "" and not Runs.runs_of(OWNER)[0].has("room"), "a mark that is not one is dropped")
@@ -1010,11 +1010,11 @@ func _platform_rule() -> void:
 	host.relay_child = room
 	root.add_child(room)
 	var flow := Flow.new(host)
-	var board_path := "/v1/leaderboards/" + LIGHTHOUSE_BOARD
-	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
+	var board_path := "/v1/leaderboards/" + PAID_BOARD
+	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
 	Client.shared(host.api, OWNER)._views.clear()
 	host.api.replies["POST " + Client.POST_PATH] = {"ok": true, "data": {"schema_version": 1, "status": "platform_required", "you": false, "partner": true}}
-	var line: Control = flow.line_for(_snapshot(room_one, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	var line: Control = flow.line_for(_snapshot(room_one, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	var text := line.find_child("BoardStatusText", true, false) as Label
@@ -1025,7 +1025,7 @@ func _platform_rule() -> void:
 	_check(Runs.runs_of(OWNER)[0].refused == Runs.REFUSED_YOU, "the run is noted refused")
 	line.queue_free()
 	# Drawn again this session: not asked again.
-	line = flow.line_for(_snapshot(room_one, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(room_one, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	_check(host.api.requests.filter(func(request: Array) -> bool: return request[0] == "POST").size() == 1 and (line.find_child("BoardStatusText", true, false) as Label).text == PlayerCopy.BOARD_LINE_PLATFORM_YOU % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES, "the card drawn again keeps its line and asks nothing new")
@@ -1033,7 +1033,7 @@ func _platform_rule() -> void:
 	# The partner is the one missing.
 	var room_two := "P2P2P2P2P2P2P2P2P2P2P2"
 	host.api.replies["POST " + Client.POST_PATH] = {"ok": true, "data": {"schema_version": 1, "status": "platform_required", "you": true, "partner": false}}
-	line = flow.line_for(_snapshot(room_two, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(room_two, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	_check((line.find_child("BoardStatusText", true, false) as Label).text == PlayerCopy.BOARD_LINE_PLATFORM_PARTNER and not (line.find_child("BoardStatusSignIn", true, false) as Button).visible, "a partner without an account: says so, no button for this player")
@@ -1048,7 +1048,7 @@ func _platform_rule() -> void:
 	var room_three := "P3P3P3P3P3P3P3P3P3P3P3"
 	var entry_three := Runs.entry_id(room_three, 1)
 	host.api.replies["POST " + Client.POST_PATH] = {"ok": true, "data": {"schema_version": 1, "status": "platform_required", "you": false, "partner": true}}
-	line = flow.line_for(_snapshot(room_three, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(room_three, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(5)
 	var sign_in := line.find_child("BoardStatusSignIn", true, false) as Button
@@ -1061,7 +1061,7 @@ func _platform_rule() -> void:
 	games.links_on_sign_in = true
 	host.api.requests.clear()
 	host.api.replies["POST " + Client.POST_PATH] = {"ok": true, "data": {"schema_version": 1, "status": "posted"}}
-	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [entry_three])}
+	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [entry_three])}
 	sign_in.pressed.emit()
 	await _frames(10)
 	var posts: Array = host.api.requests.filter(func(request: Array) -> bool: return request[0] == "POST")
@@ -1078,8 +1078,8 @@ func _platform_rule() -> void:
 	# Both linked: the final turn posted it, the card's read lists it, so the route is never asked.
 	var listed_room := "P5P5P5P5P5P5P5P5P5P5P5"
 	host.api.requests.clear()
-	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [Runs.entry_id(listed_room, 1)])}
-	line = flow.line_for(_snapshot(listed_room, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [Runs.entry_id(listed_room, 1)])}
+	line = flow.line_for(_snapshot(listed_room, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(8)
 	_check(host.api.requests.size() == 1 and host.api.requests[0][0] == "GET", "a run the board lists needs no post: %s" % [host.api.requests])
@@ -1092,8 +1092,8 @@ func _platform_rule() -> void:
 	for reply: Dictionary in [{"ok": true, "data": {"schema_version": 1, "status": "not_placed"}}, {"ok": false, "status": 503, "code": "unavailable"}]:
 		var unsure_room := "P4P4P4P4P4P4P4P4P4P4P%d" % int(reply.ok)
 		host.api.replies["POST " + Client.POST_PATH] = reply
-		host.api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
-		line = flow.line_for(_snapshot(unsure_room, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+		host.api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
+		line = flow.line_for(_snapshot(unsure_room, _paid_final(), _now_iso(-5)), "long-way-home@4")
 		room.card.add_child(line)
 		await _frames(8)
 		_check(not Celebration.showing(room.ui) and _kept(OWNER, Runs.entry_id(unsure_room, 1)).refused == "", "a run the server did not confirm is not celebrated from a guess: %s" % [reply])
@@ -1101,10 +1101,10 @@ func _platform_rule() -> void:
 	# The partner who did not take the final turn opens the card hours later: still asked, and still told to sign in.
 	var late_room := "P6P6P6P6P6P6P6P6P6P6P6"
 	host.api.requests.clear()
-	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
+	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, [_row(1, "01".repeat(16), 2000)], [])}
 	host.api.replies["POST " + Client.POST_PATH] = {"ok": true, "data": {"schema_version": 1, "status": "platform_required", "you": false, "partner": true}}
 	games.is_linked = false
-	line = flow.line_for(_snapshot(late_room, _lighthouse_final(), _now_iso(-3 * 3600)), Registry.LIGHTHOUSE)
+	line = flow.line_for(_snapshot(late_room, _paid_final(), _now_iso(-3 * 3600)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(8)
 	_check(host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST" and request[1] == Client.POST_PATH + "/" + late_room) and (line.find_child("BoardStatusText", true, false) as Label).text == PlayerCopy.BOARD_LINE_PLATFORM_YOU % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES, "a run finished hours ago is still posted or explained: %s" % [host.api.requests])
@@ -1114,18 +1114,18 @@ func _platform_rule() -> void:
 	var ten: Array = []
 	for index in range(10): ten.append(_row(index + 1, "%032x" % (index + 1), 100 + index))
 	host.api.requests.clear()
-	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, ten, [])}
-	line = flow.line_for(_snapshot(slow_room, _lighthouse_final(), _now_iso(-3 * 3600)), Registry.LIGHTHOUSE)
+	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, ten, [])}
+	line = flow.line_for(_snapshot(slow_room, _paid_final(), _now_iso(-3 * 3600)), "long-way-home@4")
 	room.card.add_child(line)
 	await _frames(8)
 	_check(not host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST"), "a run the board rules out needs no post")
 	line.queue_free()
 	games.is_linked = true
 	# A board read that lists a refused run takes its mark off (the partner linked and posted).
-	Runs.note(OWNER, _snapshot(room_two, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	Runs.note(OWNER, _snapshot(room_two, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	_check(_kept(OWNER, Runs.entry_id(room_two, 1)).refused == Runs.REFUSED_PARTNER, "the partner's refusal is still noted")
-	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [Runs.entry_id(room_two, 1)])}
-	await Client.shared(host.api, OWNER).board(LIGHTHOUSE_BOARD, true)
+	host.api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, [], [Runs.entry_id(room_two, 1)])}
+	await Client.shared(host.api, OWNER).board(PAID_BOARD, true)
 	_check(_kept(OWNER, Runs.entry_id(room_two, 1)).refused == "", "listed on a board read, its mark goes")
 	# Already linked (Settings, or the quiet sign-in at launch): Home posts this player's refused runs once a session.
 	Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one)
@@ -1208,15 +1208,15 @@ func _platform_rule() -> void:
 	host.relay_session.platform = true
 	# Your best on the board screen says who must sign in.
 	_fresh_runs()
-	Runs.note(OWNER, _snapshot(room_one, _lighthouse_final(), _now_iso(-5)), Registry.LIGHTHOUSE)
+	Runs.note(OWNER, _snapshot(room_one, _paid_final(), _now_iso(-5)), "long-way-home@4")
 	Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one)
 	var api := FakeApi.new()
 	root.add_child(api)
-	api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [])}
+	api.replies["GET " + board_path] = {"ok": true, "data": _view(PAID_BOARD, [], [])}
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
+	screen.chapter_filter = func(key: String) -> bool: return key == "long-way-home@4"
 	root.add_child(screen)
 	await _frames(10)
 	var own: Node = screen.find_child("LeaderboardOwn", true, false)
@@ -1240,11 +1240,11 @@ func _platform_rule() -> void:
 	_drop(host)
 	await _frames(2)
 
-## This phone's copies of the Lighthouse's finished run in `room`: every turn, every stage's
+## This phone's copies of Long Way Home's finished run in `room`: every turn, every stage's
 ## checkpoint and the final one, as a room played here leaves them.
 func _keep_run(room: String) -> void:
 	var store := OpenTurnStore.new(OWNER, room)
-	var stage: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
+	var stage: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/long-way-home-v4-final-checkpoint.json"))
 	var final := stage
 	while stage.get("proof") is Dictionary and not stage.proof.is_empty():
 		for turn: Dictionary in stage.proof.turns: _check(store.keep_turn(int(stage.stage_index) - 1, turn), "The phone keeps a turn of the run")

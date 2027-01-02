@@ -14,7 +14,7 @@ const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Bonk = preload("res://tests/test_pip_bonk.gd")
 ## Where a friend at rest used to block the only way: [level, crossing].
 const NARROW := [["the-wishing-well@2", "garden-plank"], ["the-wishing-well@2", "rope-walk"], ["the-wishing-well@2", "cliff-steps"], ["the-wishing-well@2", "long-stair"], ["the-wishing-well@2", "well-ladder"],
-	["sleeping-lighthouse@3", "gallery-ladder"], ["conservatory@3", "court-return"], ["conservatory@3", "room-return"], ["long-way-home@4", "garden-arch"], ["long-way-home@4", "garden-door"]]
+	["conservatory@3", "court-return"], ["conservatory@3", "room-return"], ["long-way-home@4", "garden-arch"], ["long-way-home@4", "garden-door"]]
 const STONES := [["fog-marsh@1", "reed-stones"], ["fog-marsh@1", "swirl-stones"]]
 var checks := 0
 var failures := 0
@@ -208,7 +208,7 @@ func _every_crossing() -> void:
 
 ## Let go at any tick of it, on a plank, a ladder and at a crossing's mouth: you end clear of your friend.
 func _lets_go() -> void:
-	for place: Array in [["the-wishing-well@2", "garden-plank", 0], ["the-wishing-well@2", "well-ladder", 0], ["sleeping-lighthouse@3", "gallery-ladder", 0], ["conservatory@3", "court-return", 30], ["the-wishing-well@2", "garden-plank", 70]]:
+	for place: Array in [["the-wishing-well@2", "garden-plank", 0], ["the-wishing-well@2", "well-ladder", 0], ["conservatory@3", "court-return", 30], ["the-wishing-well@2", "garden-plank", 70]]:
 		var level := Registry.definition(place[0])
 		var route := _route(level, place[1])
 		var axis := _axis(level, route)

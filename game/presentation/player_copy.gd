@@ -20,7 +20,6 @@ const COSMETIC_DAISY := "Daisy"
 const COSMETIC_SEASHELL := "Seashell"
 const COSMETIC_STRAW_HAT := "Straw hat"
 const COSMETIC_LANTERN := "Lantern"
-const COSMETIC_LIGHTHOUSE_LAMP := "Lighthouse lamp"
 const COSMETIC_TIDE := "Tide"
 const COSMETIC_GOLD_LEAF := "Gold leaf"
 const COSMETIC_EVERY_HARD := "Every Hard"
@@ -972,7 +971,7 @@ const LEVEL_UNLOCK_CONFIRM_NOTE := "Pay once and it's yours. Full Journey player
 const LEVEL_UNLOCK_FOR := "Open for"
 const LEVEL_UNLOCK_DONE := "%s is open."
 # Full Journey unlocked before the player reaches it: the chapter before the
-# Lighthouse, then the Lighthouse's own name; and the button to their chapters.
+# first Full Journey level, then that level's own name; and the button to their chapters.
 const FULL_JOURNEY_NOT_REACHED := "Finish %s to reach %s. Your Full Journey chapters open from there, one after another."
 const FULL_JOURNEY_TO_CHAPTERS := "Go to your chapters"
 # A join refused because the room's chapter is past this player's. %s is the
@@ -1165,12 +1164,6 @@ const KEEPSAKE_RELAY_MASTS_ACTION := "Tug the rope"
 const KEEPSAKE_RELAY_MASTS_TOGETHER := "mint mast"
 const KEEPSAKE_RELAY_MASTS_HARD := "signal flags"
 const KEEPSAKE_RELAY_MASTS_TOP := "gold lamps"
-const KEEPSAKE_LIGHTHOUSE_NAME := "Lighthouse"
-const KEEPSAKE_LIGHTHOUSE_ACTION := "Wake the lamp"
-const KEEPSAKE_LIGHTHOUSE_HELD_ACTION := "Rest the lamp"
-const KEEPSAKE_LIGHTHOUSE_TOGETHER := "mint boat"
-const KEEPSAKE_LIGHTHOUSE_HARD := "gallery and bell"
-const KEEPSAKE_LIGHTHOUSE_TOP := "gold weathervane"
 const KEEPSAKE_GIANT_STEPS_NAME := "Giant Steps"
 const KEEPSAKE_GIANT_STEPS_ACTION := "Climb the steps"
 const KEEPSAKE_GIANT_STEPS_TOGETHER := "mint seesaw"
@@ -2020,8 +2013,6 @@ const LIGHTHOUSE_PREVIEW_2485A17DBAB1 := "Couldn't verify your purchase. Check i
 const LIGHTHOUSE_PREVIEW_1453A93A9BD0 := "Full Journey is no longer on. Your rehearsal is retained. Return to the journey and recheck access again or use Restore purchases."
 # Lighthouse chapter — require access
 const LIGHTHOUSE_PREVIEW_8215C097B885 := "Check your Full Journey purchase to continue. Your saved progress is kept."
-# sleeping-lighthouse@2's chapter line (About this chapter).
-const LIGHTHOUSE_SUMMARY := "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam."
 # Chapter letters (About this chapter, presentation/letter/letter_view.gd): each
 # chapter's summary above is its letter; its descriptor's "letter" names the
 # envelope's address, postmark and sign-off from these.
@@ -2061,10 +2052,6 @@ const LETTER_OLD_WELL := "The Old Well"
 const LETTER_OLD_WELL_LINE := "Under the Cliff Houses"
 const LETTER_OLD_BOAT := "The Old Boat"
 const LETTER_OLD_BOAT_LINE := "Up the Beach"
-const LETTER_LIGHTHOUSE := "The Striped Lighthouse"
-const LETTER_LIGHTHOUSE_LINE := "Across the Water"
-# Lighthouse chapter — show collection
-const LIGHTHOUSE_PREVIEW_7F3B08F42FED := "The lighthouse is on."
 # Lighthouse chapter — show collection
 # Lighthouse chapter — confirm checkpoint
 const LIGHTHOUSE_PREVIEW_E1352BA6D9BA := "Record another route?"
@@ -3162,62 +3149,6 @@ const STAGE_CATALOG_9C41FEF5E8F3 := "Step on the low lift. Ride up, walk to the 
 const STAGE_CATALOG_E2903051E240 := "Take the seed on the upper level. Throw it from the marked edge and open the garden with the other pad."
 # First Steps chapter catalog — initial display; hint b
 const STAGE_CATALOG_3B8B09C9B607 := "Catch the thrown seed at the bottom ring. Take it to the garden and plant it when the leaves open."
-# Lighthouse chapter catalog — borrowed light; hint a
-const STAGE_CATALOG_5CB0F8C748CE := "Leave a light on for your friend."
-# Lighthouse chapter catalog — borrowed light; hint b
-const STAGE_CATALOG_2D249B804408 := "Locate a bell to ring."
-# Lighthouse chapter catalog — missing piece; hint a
-const STAGE_CATALOG_3AC21DFE1370 := "Light a way to the missing lens."
-# Lighthouse chapter catalog — missing piece; hint b
-const STAGE_CATALOG_F928DF96CA2E := "Take the missing lens home."
-# Lighthouse chapter catalog — two promises
-const STAGE_CATALOG_AB2B94CAA7D7 := "Your friend requires additional time in the light."
-# Lighthouse chapter catalog — two promises
-const STAGE_CATALOG_73173CD29A96 := "Your friend should have a light to follow."
-# Lighthouse chapter catalog — two promises
-const STAGE_CATALOG_AD4DEFD472A8 := "The light was cut off. Try another turn."
-# Lighthouse chapter catalog — two promises
-const STAGE_CATALOG_93A249472FFA := "The light is not yet ready to save."
-# Lighthouse chapter catalog — two promises; hint a
-const STAGE_CATALOG_6020135FC748 := "Leave one light on for your friend."
-# Lighthouse chapter catalog — two promises; hint b
-const STAGE_CATALOG_AE526D45F8E5 := "Light both receivers."
-# Lighthouse chapter catalog — two promises; completion message
-const STAGE_CATALOG_FE222A57C423 := "Both receivers are illuminated. Preview your turn, then save it."
-# Lighthouse chapter catalog — after the first bell
-const STAGE_CATALOG_40BF95F22427 := "Light the first path"
-# Lighthouse chapter catalog — after the first bell
-const STAGE_CATALOG_96788A978EE0 := "Light the second path"
-# Lighthouse chapter catalog — after the first bell
-const STAGE_CATALOG_7220843FC24F := "Start the light sequence over from the beginning."
-# Lighthouse chapter catalog — after the first bell; hint a
-const STAGE_CATALOG_7C53331C7B69 := "Leave a trail of light for your friend."
-# Lighthouse chapter catalog — after the first bell; hint b
-const STAGE_CATALOG_76EEF9EFC796 := "Find a way to the tower bell."
-# Lighthouse chapter catalog — after the first bell; completion message
-const STAGE_CATALOG_1716777DE4B4 := "You reached the tower and rang its bell. Preview your turn, then save it."
-# Lighthouse chapter catalog — what carried you; title
-const STAGE_CATALOG_7EF4E1C96BAC := "What Carried You Can Come With You"
-# Lighthouse chapter catalog — what carried you; hint a
-const STAGE_CATALOG_269CDD6F2BE9 := "Leave the lens where your friend can reach it."
-# Lighthouse chapter catalog — what carried you; hint b
-const STAGE_CATALOG_383A6AD272C5 := "Bring the lens to the tower."
-# Lighthouse chapter catalog — what carried you; completion message
-const STAGE_CATALOG_0114C1D56C6E := "The lens is in the tower projector. Preview your turn, then save it."
-# Lighthouse chapter catalog — a welcome left on
-const STAGE_CATALOG_3C6C84A6D7BD := "Your friend should have a light to follow."
-# Lighthouse chapter catalog — a welcome left on
-const STAGE_CATALOG_2C0D4F05AB0E := "The light was cut off. Try another turn."
-# Lighthouse chapter catalog — a welcome left on
-const STAGE_CATALOG_E098029083B0 := "Your friend requires additional time in the light."
-# Lighthouse chapter catalog — a welcome left on
-const STAGE_CATALOG_44C1B603DE80 := "Complete when the upper light is on."
-# Lighthouse chapter catalog — a welcome left on; hint a
-const STAGE_CATALOG_0CC2BDA77E68 := "Leave your light shining."
-# Lighthouse chapter catalog — a welcome left on; hint b
-const STAGE_CATALOG_C838C3A12944 := "Wake the lighthouse."
-# Lighthouse chapter catalog — a welcome left on; completion message
-const STAGE_CATALOG_E5568B4B09C7 := "The lighthouse is on. Preview your turn, then save it."
 # V2 chapter catalog — relay isles; hint a
 const STAGE_CATALOG_9607D8DF8300 := "Hold the west plate and throw to the middle island."
 # V2 chapter catalog — relay isles; hint b
@@ -3334,7 +3265,6 @@ const TEXT := {
 	"block.hold_door_a": BLOCK_HOLD_DOOR_HINT_A_SHOWN,
 	"block.relay_lever_a": BLOCK_RELAY_LEVER_HINT_A_SHOWN,
 	"block.selector_gate_a": BLOCK_SELECTOR_GATE_HINT_A_SHOWN,
-	"sleeping_lighthouse.borrowed_b": SLEEPING_LIGHTHOUSE_BORROWED_HINT_B_SHOWN,
 	"pip_school.stage_1_b": PIP_SCHOOL_STAGE_1_HINT_B_SHOWN,
 	"house.open_the_house_a": HOUSE_OPEN_HINT_A,
 	"house.open_the_house_b": HOUSE_OPEN_HINT_B,
@@ -3415,7 +3345,6 @@ const TEXT := {
 	"lighthouse_preview.2485a17dbab1": LIGHTHOUSE_PREVIEW_2485A17DBAB1,
 	"lighthouse_preview.1453a93a9bd0": LIGHTHOUSE_PREVIEW_1453A93A9BD0,
 	"lighthouse_preview.8215c097b885": LIGHTHOUSE_PREVIEW_8215C097B885,
-	"lighthouse_preview.7f3b08f42fed": LIGHTHOUSE_PREVIEW_7F3B08F42FED,
 	"lighthouse_preview.e1352ba6d9ba": LIGHTHOUSE_PREVIEW_E1352BA6D9BA,
 	"lighthouse_preview.ce5202bed332": LIGHTHOUSE_PREVIEW_CE5202BED332,
 	"lighthouse_preview.dc7ede5d9a53": LIGHTHOUSE_PREVIEW_DC7EDE5D9A53,
@@ -3861,34 +3790,6 @@ const TEXT := {
 	"stage_catalog.9c41fef5e8f3": STAGE_CATALOG_9C41FEF5E8F3,
 	"stage_catalog.e2903051e240": STAGE_CATALOG_E2903051E240,
 	"stage_catalog.3b8b09c9b607": STAGE_CATALOG_3B8B09C9B607,
-	"stage_catalog.5cb0f8c748ce": STAGE_CATALOG_5CB0F8C748CE,
-	"stage_catalog.2d249b804408": STAGE_CATALOG_2D249B804408,
-	"stage_catalog.3ac21dfe1370": STAGE_CATALOG_3AC21DFE1370,
-	"stage_catalog.f928df96ca2e": STAGE_CATALOG_F928DF96CA2E,
-	"stage_catalog.ab2b94caa7d7": STAGE_CATALOG_AB2B94CAA7D7,
-	"stage_catalog.73173cd29a96": STAGE_CATALOG_73173CD29A96,
-	"stage_catalog.ad4defd472a8": STAGE_CATALOG_AD4DEFD472A8,
-	"stage_catalog.93a249472ffa": STAGE_CATALOG_93A249472FFA,
-	"stage_catalog.6020135fc748": STAGE_CATALOG_6020135FC748,
-	"stage_catalog.ae526d45f8e5": STAGE_CATALOG_AE526D45F8E5,
-	"stage_catalog.fe222a57c423": STAGE_CATALOG_FE222A57C423,
-	"stage_catalog.40bf95f22427": STAGE_CATALOG_40BF95F22427,
-	"stage_catalog.96788a978ee0": STAGE_CATALOG_96788A978EE0,
-	"stage_catalog.7220843fc24f": STAGE_CATALOG_7220843FC24F,
-	"stage_catalog.7c53331c7b69": STAGE_CATALOG_7C53331C7B69,
-	"stage_catalog.76eef9efc796": STAGE_CATALOG_76EEF9EFC796,
-	"stage_catalog.1716777de4b4": STAGE_CATALOG_1716777DE4B4,
-	"stage_catalog.7ef4e1c96bac": STAGE_CATALOG_7EF4E1C96BAC,
-	"stage_catalog.269cdd6f2be9": STAGE_CATALOG_269CDD6F2BE9,
-	"stage_catalog.383a6ad272c5": STAGE_CATALOG_383A6AD272C5,
-	"stage_catalog.0114c1d56c6e": STAGE_CATALOG_0114C1D56C6E,
-	"stage_catalog.3c6c84a6d7bd": STAGE_CATALOG_3C6C84A6D7BD,
-	"stage_catalog.2c0d4f05ab0e": STAGE_CATALOG_2C0D4F05AB0E,
-	"stage_catalog.e098029083b0": STAGE_CATALOG_E098029083B0,
-	"stage_catalog.44c1b603de80": STAGE_CATALOG_44C1B603DE80,
-	"stage_catalog.0cc2bda77e68": STAGE_CATALOG_0CC2BDA77E68,
-	"stage_catalog.c838c3a12944": STAGE_CATALOG_C838C3A12944,
-	"stage_catalog.e5568b4b09c7": STAGE_CATALOG_E5568B4B09C7,
 	"stage_catalog.9607d8df8300": STAGE_CATALOG_9607D8DF8300,
 	"stage_catalog.24e735096121": STAGE_CATALOG_24E735096121,
 	"stage_catalog.a4e97d8e7d9e": STAGE_CATALOG_A4E97D8E7D9E,
@@ -3904,7 +3805,6 @@ const CANONICAL_KEYS := {
 	BLOCK_HOLD_DOOR_HINT_A: "block.hold_door_a",
 	BLOCK_RELAY_LEVER_HINT_A: "block.relay_lever_a",
 	BLOCK_SELECTOR_GATE_HINT_A: "block.selector_gate_a",
-	SLEEPING_LIGHTHOUSE_BORROWED_HINT_B: "sleeping_lighthouse.borrowed_b",
 	PIP_SCHOOL_STAGE_1_HINT_B: "pip_school.stage_1_b",
 	TURN_OF_THE_TIDE_SET_HINT_A: "turn_of_the_tide.set_the_tide_a",
 	TURN_OF_THE_TIDE_V2_SLACK_HINT_B: "turn_of_the_tide_v2.slack_water_b",
@@ -3962,34 +3862,6 @@ const CANONICAL_KEYS := {
 	"Step onto the low lift. Ride up, walk to the bell and ring it.": "stage_catalog.9c41fef5e8f3",
 	"Take the seed upstairs. Throw from the marked edge, then open the garden with the other pad.": "stage_catalog.e2903051e240",
 	"Catch the seed at the lower ring. Bring it to the garden and plant when the leaves open.": "stage_catalog.3b8b09c9b607",
-	"Stand on the light pad. Keep it shining, then finish your recording.": "stage_catalog.5cb0f8c748ce",
-	"Turn the mirror toward the receiver. Cross the lit bridge and ring the Court bell.": "stage_catalog.2d249b804408",
-	"Turn the Court mirror toward North. Leave the path lit for your partner.": "stage_catalog.3ac21dfe1370",
-	"Follow the lit bridge. Take the lens, then fit it into the matching Court cradle.": "stage_catalog.f928df96ca2e",
-	"Align the upper mirror earlier so your partner can reach the South control.": "stage_catalog.ab2b94caa7d7",
-	"Turn the upper mirror toward the North receiver.": "stage_catalog.73173cd29a96",
-	"The North promise was interrupted. Leave the upper mirror aligned through Finish.": "stage_catalog.ad4defd472a8",
-	"Leave the North promise steady for a moment before finishing.": "stage_catalog.93a249472ffa",
-	"The fitted lens has two paths. Turn the upper mirror toward North and leave that promise lit.": "stage_catalog.6020135fc748",
-	"Your friend's North light is kept. Cross the safe South bridge and align the other mirror so both symbols shine.": "stage_catalog.ae526d45f8e5",
-	"Two promises, kept together. Preview, then save this contribution.": "stage_catalog.fe222a57c423",
-	"Light the first path": "stage_catalog.40bf95f22427",
-	"Light the second path": "stage_catalog.96788a978ee0",
-	"Restart the light sequence": "stage_catalog.7220843fc24f",
-	"Light the first path long enough for your partner to reach Rest Rock, then light the second. Record both parts before finishing.": "stage_catalog.7c53331c7b69",
-	"Follow the first light to Rest Rock, then the second to the tower bell. A path keeps your footsteps once you enter it.": "stage_catalog.76eef9efc796",
-	"The tower remembers the way you came. Preview, then save this contribution.": "stage_catalog.1716777de4b4",
-	"What Carried You Can Come With You": "stage_catalog.7ef4e1c96bac",
-	"The paths remember. Take the Court lens and leave it on the matching perch at Rest Rock for your partner.": "stage_catalog.269cdd6f2be9",
-	"Meet your friend's recording at Rest Rock. Take the lens they leave, then fit it into the tower projector.": "stage_catalog.383a6ad272c5",
-	"What carried you has come with you. Preview, then save this contribution.": "stage_catalog.0114c1d56c6e",
-	"Align the upper mirror, then stand on its matching light pad.": "stage_catalog.3c6c84a6d7bd",
-	"The upper light was interrupted. Keep the pad held and the mirror aligned through Finish.": "stage_catalog.2c0d4f05ab0e",
-	"Light the upper branch earlier so your partner has time to reach the lower mirror and crest.": "stage_catalog.e098029083b0",
-	"Finish while the upper light is shining.": "stage_catalog.44c1b603de80",
-	"The lens has reached the tower. Turn the upper mirror, then hold its light pad. Leave that half of the welcome shining.": "stage_catalog.0cc2bda77e68",
-	"Meet your friend's light at the tower. Align the lower mirror, then stand on the crest and leave the light on together.": "stage_catalog.c838c3a12944",
-	"A welcome, left on. The lighthouse is awake. Preview, then save this contribution.": "stage_catalog.e5568b4b09c7",
 	"Hold the west plate and throw to the middle island.": "stage_catalog.9607d8df8300",
 	"Catch the seed, then place it in the relay socket.": "stage_catalog.24e735096121",
 	"Take the seed from the relay. Hold the next plate and throw.": "stage_catalog.a4e97d8e7d9e",
@@ -4114,28 +3986,6 @@ const FOG_MARSH_KEEPSAKE_ACTION := "Make the frog hop"
 const FOG_MARSH_KEEPSAKE_TOGETHER := "snail in a bag"
 const FOG_MARSH_KEEPSAKE_HARD := "purple smoke"
 const FOG_MARSH_KEEPSAKE_TOP := "gold cap"
-# sleeping-lighthouse@3 (open turns, the shared rules, light pieces). Its
-# summary, completion and stage titles are the Lighthouse's; the hints are
-# drafts awaiting the owner.
-const SLEEPING_LIGHTHOUSE_TITLE := "Sleeping Lighthouse"
-const SLEEPING_LIGHTHOUSE_BORROWED_TITLE := "Borrowed Light"
-const SLEEPING_LIGHTHOUSE_BORROWED_HINT_A := "The lamp shines while someone stands on the light pad."
-const SLEEPING_LIGHTHOUSE_BORROWED_HINT_B := "Turn the mirrors toward the bridge. Leave a light on for your friend."
-const SLEEPING_LIGHTHOUSE_BORROWED_HINT_B_SHOWN := "Turn the mirrors toward the bridge. Leave a light on for {other_name}."
-const SLEEPING_LIGHTHOUSE_MISSING_TITLE := "The Missing Piece"
-const SLEEPING_LIGHTHOUSE_MISSING_HINT_A := "The court lamp shines while someone stands on its pad."
-const SLEEPING_LIGHTHOUSE_MISSING_HINT_B := "Bring the lens over the lit bridge and set it in its cradle."
-const SLEEPING_LIGHTHOUSE_PROMISES_TITLE := "Two Promises"
-const SLEEPING_LIGHTHOUSE_PROMISES_HINT_A := "Send the lens's light north, then hold the pad on the north isle."
-const SLEEPING_LIGHTHOUSE_PROMISES_HINT_B := "Cross south while the bridge is lit and turn the mirror to the south promise."
-const SLEEPING_LIGHTHOUSE_BELL_TITLE := "After the First Bell"
-const SLEEPING_LIGHTHOUSE_BELL_HINT_A := "Hold the path pad and turn the selector: the first path, then the second."
-const SLEEPING_LIGHTHOUSE_BELL_HINT_B := "Cross each path as it lights, and turn the mirrors to keep it lit."
-const SLEEPING_LIGHTHOUSE_CARRIED_HINT_A := "Hold the tower pad so the tower bridge stays lit."
-const SLEEPING_LIGHTHOUSE_CARRIED_HINT_B := "Taking the lens darkens its path. Throw it from the court's edge to Rest Rock."
-const SLEEPING_LIGHTHOUSE_WELCOME_TITLE := "A Welcome, Left On"
-const SLEEPING_LIGHTHOUSE_WELCOME_HINT_A := "Stand on the bellows by the tower door to keep the lamp burning."
-const SLEEPING_LIGHTHOUSE_WELCOME_HINT_B := "Climb the ladder while the lamp burns, then turn the big lens until the beam lands on the harbour."
 
 ## The match queue (presentation/queue_kit.gd, world_picker_multi.gd): Duels' queue card and level pick, Play with a friend's Public switch and queue rows.
 const QUEUE_WAITING := "Waiting for a match"
@@ -4336,3 +4186,44 @@ const TALK_BOTH := "Both pips"
 ## The stamp book (presentation/stamp_book/).
 const STAMP_BOOK := "Pipsport"
 const STAMP_NEW := "New stamp"
+
+# Level Next (level-next@1): placeholder copy from scripts/new_chapter.py.
+## Why a pull moved nothing, by the simulation's reason (core/journey/simulation.gd _pull_refusal).
+const PULL_REFUSED := {
+	"held": "TODO copy: pull, something holds it",
+	"end": "TODO copy: pull, the end of the track that way",
+	"rolling": "TODO copy: pull, it is still rolling",
+	"boarding": "TODO copy: pull, your friend is getting on or off",
+}
+## Why a throw did not go, by the simulation's reason (core/journey/simulation.gd _item_action).
+const THROW_REFUSED := {
+	"away": "TODO copy: throw, nothing there to catch it",
+}
+const LEVEL_NEXT_TITLE := "Level Next"
+const LEVEL_NEXT_STORE_BUTTON := "TODO copy: Level Next, its button once the Full Journey is bought"
+const LEVEL_NEXT_HAT_NAME := "Level Next hat"
+const LEVEL_NEXT_SUMMARY := "TODO copy: Level Next summary"
+const LEVEL_NEXT_COMPLETION := "TODO copy: Level Next completion"
+const LEVEL_NEXT_LETTER_PLACE := "TODO copy: Level Next letter place"
+const LEVEL_NEXT_LETTER_PLACE_LINE := "TODO copy: Level Next letter place, line under it"
+const LEVEL_NEXT_LETTER_POSTMARK := "TODO copy: Level Next postmark"
+const LEVEL_NEXT_STAGE_1_TITLE := "TODO copy: Level Next, stage 1"
+const LEVEL_NEXT_STAGE_1_HINT_A := "TODO copy: Level Next, stage 1, first turn"
+const LEVEL_NEXT_STAGE_1_HINT_B := "TODO copy: Level Next, stage 1, second turn"
+const LEVEL_NEXT_STAGE_2_TITLE := "TODO copy: Level Next, stage 2"
+const LEVEL_NEXT_STAGE_2_HINT_A := "TODO copy: Level Next, stage 2, first turn"
+const LEVEL_NEXT_STAGE_2_HINT_B := "TODO copy: Level Next, stage 2, second turn"
+const LEVEL_NEXT_STAGE_3_TITLE := "TODO copy: Level Next, stage 3"
+const LEVEL_NEXT_STAGE_3_HINT_A := "TODO copy: Level Next, stage 3, first turn"
+const LEVEL_NEXT_STAGE_3_HINT_B := "TODO copy: Level Next, stage 3, second turn"
+const LEVEL_NEXT_STAGE_4_TITLE := "TODO copy: Level Next, stage 4"
+const LEVEL_NEXT_STAGE_4_HINT_A := "TODO copy: Level Next, stage 4, first turn"
+const LEVEL_NEXT_STAGE_4_HINT_B := "TODO copy: Level Next, stage 4, second turn"
+const LEVEL_NEXT_STAGE_5_TITLE := "TODO copy: Level Next, stage 5"
+const LEVEL_NEXT_STAGE_5_HINT_A := "TODO copy: Level Next, stage 5, first turn"
+const LEVEL_NEXT_STAGE_5_HINT_B := "TODO copy: Level Next, stage 5, second turn"
+const LEVEL_NEXT_KEEPSAKE_NAME := "TODO copy: Level Next keepsake name"
+const LEVEL_NEXT_KEEPSAKE_ACTION := "TODO copy: Level Next keepsake action"
+const LEVEL_NEXT_KEEPSAKE_TOGETHER := "TODO copy: Level Next keepsake together"
+const LEVEL_NEXT_KEEPSAKE_HARD := "TODO copy: Level Next keepsake hard"
+const LEVEL_NEXT_KEEPSAKE_TOP := "TODO copy: Level Next keepsake top"

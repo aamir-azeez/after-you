@@ -21,7 +21,7 @@ extends RefCounted
 ## {speaker: [x, z] cm}, "talk": the talk a scene is part of when several play as one (one Skip, one time heard), "points": a play
 ## control shown with it, or with no words at all (presentation/chapter_controls.gd point_at), "leaves": which answer leaves the
 ## level (0 the first), and "hook" with "needs_answer" for the scene's line "hook_at" (the first; those up to "hook_to" go with it), "of": the node of the level whose noise the line is,
-## its word starting "beside" [right, up] m from it (presentation/talk/sound_word.gd).
+## its word starting "beside" [right, up] m from it and "grow" times as big (1) (presentation/talk/sound_word.gd).
 ## "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
 ## An action is a tag in the words, "Hands off! <claw_snap>" (services/talk_actions.gd); "spots" {name: [x, z] cm, or the name of a node that stands in the level} are the places one points at.
 ## lines() turns that into the cue lines services/talk_cues.gd and services/talk_run.gd work with, and spoken() picks

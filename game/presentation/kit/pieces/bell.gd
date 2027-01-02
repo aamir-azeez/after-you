@@ -1,6 +1,6 @@
 extends RefCounted
 ## World kit: the one bell every place hangs (the goal's bell, First Steps'
-## loft bell, the Lighthouse's remembered bell and every keepsake bell). A
+## loft bell, and every keepsake bell). A
 ## chapel bell cast from one profile (crown, shoulder, waist, thick flared
 ## lip), faceted, with its iron clapper on its own hinge inside and its hanger
 ## over the crown.

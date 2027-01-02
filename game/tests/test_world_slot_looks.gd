@@ -1,7 +1,7 @@
 extends SceneTree
 ## Each slot's pip in a chapter world wears its own player's look
 ## (IslandWorld.wear_slots, presentation/slot_looks.gd), in every family of
-## world (First Steps, Relay and the lighthouse family), and keeps it when a
+## world (First Steps, Relay and the paid family), and keeps it when a
 ## stage is built again; a slot left out wears the default look, and the other
 ## slot's look never moves to it. A solo chapter (RelayPreview with no room)
 ## dresses both pips in the player's own look.

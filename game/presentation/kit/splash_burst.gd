@@ -48,12 +48,14 @@ var _drops: Array[MeshInstance3D] = []
 var _foam: Array[MeshInstance3D] = []
 var _rings: Array[MeshInstance3D] = []
 var look: StandardMaterial3D
+var _tint := Color.WHITE
 const CLIP := preload("res://presentation/kit/splash_clip.gdshader")
 
 ## Starts a burst under `parent` at `at` (parent's space, the water's surface),
-## for a thing `size` m across. Returns it; its advance() says while it lasts.
-static func start(parent: Node3D, at: Vector3, size: float, reduced: bool) -> RefCounted:
+## for a thing `size` m across, `tint` the colour of what it drops into. Returns it; its advance() says while it lasts.
+static func start(parent: Node3D, at: Vector3, size: float, reduced: bool, tint := Color.WHITE) -> RefCounted:
 	var burst := new()
+	burst._tint = tint
 	burst._build(parent, at, maxf(size, 0.1), reduced)
 	return burst
 
@@ -169,7 +171,7 @@ func _build(parent: Node3D, at: Vector3, size: float, reduced: bool) -> void:
 	look = StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.albedo_color = Color(1, 1, 1, 0.85)
+	look.albedo_color = Color(_tint, 0.85)
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
@@ -203,7 +205,7 @@ func _sheet(texture: Texture2D, label: String) -> MeshInstance3D:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_texture = texture
-	material.albedo_color = Color(1, 1, 1, 0.0)
+	material.albedo_color = Color(_tint, 0.0)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.disable_receive_shadows = true
 	sheet.material_override = material

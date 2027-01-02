@@ -14,6 +14,9 @@ SERVED = (
     ("records", "game/content/cosmetics/record_files.gd", "record", "services/record_downloads.gd"),
     ("level-music", "game/content/level_music_files.gd", "track", "services/level_music.gd"),
 )
+# Tracks of a level the app no longer has, served only for the versions before 0.9.1. They go from backend/public once the
+# lowest version the game lets play is 0.9.1.
+GONE = {"level-music": ("sleeping-lighthouse", "sleeping-lighthouse-2")}
 
 
 def write(folder: str, table: str, what: str, service: str) -> None:
@@ -31,6 +34,8 @@ def write(folder: str, table: str, what: str, service: str) -> None:
         for stale in paths[1:]:
             stale.unlink()
         keep.replace(named)
+        if name in GONE.get(folder, ()):
+            continue
         rows.append(f'\t"{name}": {{"file": "{named.name}", "bytes": {len(data)}, "sha256": "{digest}"}},\n')
     (ROOT / table).write_text(
         "extends RefCounted\n"

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { CHAPTERS, paid } from "../src/v2/chapters";
+import { CHAPTERS, paid, replaced } from "../src/v2/chapters";
 import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { boardKey, boardKeys } from "../src/leaderboards/boards";
 import { deriveJobToken } from "../src/leaderboards/job-token";
@@ -316,7 +316,14 @@ describe("the match queue", () => {
         return made!.match!;
       };
       const clear = async () => { for (const account of [a, b]) for (const entry of (await ok(me(account, "friend", now))).entries) await ok(leave(account, "friend", entry.entry_id, now)); };
+      // A replaced level is left to the apps from before its replacement, and those are gone once matches bonk.
       for (const row of CHAPTERS) {
+        if (replaced(row.adapter)) {
+          const made = await match(boardKey(row.adapter.key), before);
+          expect(await roomRules(a, made.room_id), made.level).toBeUndefined();
+          await clear();
+          continue;
+        }
         const made = await match(boardKey(row.adapter.key), now);
         expect(await roomRules(a, made.room_id), made.level).toBe(BONKS[row.adapter.simulation_version]);
         await clear();

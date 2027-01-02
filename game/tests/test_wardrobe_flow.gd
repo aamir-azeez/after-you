@@ -329,7 +329,7 @@ func _buying() -> void:
 	_check("tide" in t.store.view(SERVER, ME).items and t.flow.model().balance == 4000 and PlayerCopy.WARDROBE_BOUGHT % "Tide" in t.host.toasts, "Then it is owned, the balance follows, and the player is told")
 	_check(_texts(t.host.overlay.find_child("WardrobeAction", true, false)) == [PlayerCopy.WARDROBE_WEAR], "The bought item now offers Wear")
 	var lamp: Dictionary = t.flow._entry("lighthouse_lamp")
-	_check(lamp.locked and str(lamp.unlock_name) != "sleeping-lighthouse", "A Special waits for its chapter, named by title")
+	_check(lamp.locked and str(lamp.unlock_name) != "level-next", "A Special waits for its chapter, named by title")
 	t.flow.select("lighthouse_lamp")
 	_check((t.host.overlay.find_child("WardrobeAction", true, false) as Button).disabled and PlayerCopy.WARDROBE_LOCKED % lamp.unlock_name in _texts(t.host.overlay), "A locked Special's button is off and says where it opens")
 	await t.flow.act("lighthouse_lamp")
@@ -1971,6 +1971,16 @@ func _talk_bubble() -> void:
 		(t.host.overlay.find_child("WardrobeView_friend", true, false) as Button).pressed.emit()
 		await _frames(3)
 		_check(t.flow.model().bubble == "" and not (t.host.overlay.find_child("WardrobeTalkBubble", true, false) as Control).is_visible_in_tree(), "Your friend's view has no bubble")
+		# A pip preview out of the tree (its page closing) draws nothing in the bubble's reach, and does not error.
+		var preview: Node = null
+		for node: Node in t.host.overlay.find_children("*", "TextureRect", true, false):
+			if node.has_method("reaches"): preview = node
+		_check(preview != null, "The bubble's pip preview is on the page")
+		if preview != null:
+			var holder := preview.get_parent()
+			holder.remove_child(preview)
+			_check(not preview.reaches(Rect2(0, 0, 100, 100)), "A preview out of the tree reaches nothing")
+			holder.add_child(preview)
 		t.host.queue_free()
 		await _frames(2)
 	DirAccess.remove_absolute(words)

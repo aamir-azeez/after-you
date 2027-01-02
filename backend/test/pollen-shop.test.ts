@@ -82,6 +82,7 @@ describe("the shop flag", () => {
       offered: ["daisy", "seashell", "straw_hat", "tide", "lantern", "lighthouse_lamp", "gold_leaf", "every_hard", "top_ten_ribbon"],
       prices: { daisy: 1000, seashell: 1000, straw_hat: 5000, tide: 20000, lantern: 50000, lighthouse_lamp: 100000 }, offered_packs: ["big_feelings"], pack_price: 5000, sets: {}, unlocked: [] });
     expect(view.name_price).toBe(0);
+    // An app before 0.9.1 clears the level this one replaced: the same hat opens.
     await clear(player, "sleeping-lighthouse");
     expect((await wallet(player)).wardrobe.unlocked).toEqual(["lighthouse_lamp"]);
   });
@@ -116,7 +117,7 @@ describe("spending", () => {
     await refused(spendBody("Daisy!", 1000), 400, "invalid_pollen_spend");
     await refused(spendBody("daisy", 1000, "hat"), 400, "invalid_pollen_spend");
     expect(await wallet(player)).toMatchObject({ balance: 120000, wardrobe: { items: [] } });
-    await clear(player, "sleeping-lighthouse");
+    await clear(player, "level-next");
     const lamp = await spend(player, spendBody("lighthouse_lamp", 100000));
     expect(lamp.status).toBe(200);
     await refused(spendBody("lantern", 50000), 402, "pollen_short");

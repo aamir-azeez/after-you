@@ -13,7 +13,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
-const BOARD := "sleeping-lighthouse@3"
+const BOARD := "long-way-home@4"
 const SERVER := "https://end-fit.example.test"
 ## [physical pixels, name].
 const SCREENS := [[Vector2i(1280, 720), "1280x720"], [Vector2i(2400, 1080), "2400x1080"], [Vector2i(1024, 768), "1024x768"]]

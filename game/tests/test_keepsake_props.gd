@@ -19,7 +19,7 @@ const Reach = preload("res://tests/keepsake_reach.gd")
 ## Round 2's keepsakes are bigger: the README budget for all eleven with every
 ## upgrade is 45,000 triangles (Home's isles included, counted by the layer suite).
 ## The Mill Wheel and Fog Marsh's keepsake add about 5,100 more before folding
-## (approved 2026-11-20). The Sleeping Lighthouse is the climax keep model: +800, so 43,000.
+## (approved 2026-11-20). The level that ends the climb: +800, so 43,000.
 ## The A House for Two remodel (a model for every stage, 2026-12-20) adds about 2,300: 45,500, until the owner says otherwise.
 const MAX_PARTS := 90
 const MAX_TRIANGLES := 6000

@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "dc15e646d608c39480b883b6959b128d6c852d987b337dfc5ec633854cfd2277",
+	"completed": false,
+	"definition_hash": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+	"duration_ticks": 368,
+	"final_state_hash": "04dc3be831d0ff4c2f1ee6e07fef1c9c57315cb08e054516c6478f21890abcf4",
+	"handoff_hash": "93360436823f20b7ec9a498c3cf6a0312f7a558311a9368f6b7b27b98f99d85e",
+	"handoff_tick": 0,
+	"level_id": "level-next",
+	"level_version": 1,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AREOAGRIZAAKAJx8ZAACMgCQAWQAAjIAHABkAgAZAgAAAwAAVAAALpwAArUAAgAAAwAAxgEAADMox1PcPO5Y20Do3a2Adj2b+OKV015hW9G/r+MMrQwlVVo1C3YJslfY76Y1F50Xml+2T1QQN6VSmZf286RxIteGFwSHG8UGgxVVrN8VE9Shgt1du7WlBSkmNVm/OLT3h0HUSRPFkNQoPvt5IMYhXz5DFTnaGLUNVEkbhv2onKBxLiwaslU3dPuyp+lXcjme1Q==",
+	"player_slot": "p1",
+	"recording_hash": "e7357d33cf8fa0546db7d802f7e12ae9ea8b7f0633406f4ceb2c3a570fca2f95",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "0c12cda2dd0ab0d7d8b3cd2b0a9af25d4594e82ade91a5e38a78bd9bf70dcbe4",
+	"stage_id": "next-three",
+	"stage_version": 1,
+	"start_hash": "d7fab6eb4606477c10eb76fe2e40e96605232eab5a73b70a4057fbda0bc2b9a1",
+	"tick_rate": 30
+}

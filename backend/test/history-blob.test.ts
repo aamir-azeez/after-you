@@ -98,7 +98,7 @@ describe("attempt blobs and the attempt hash chain", () => {
     expect(live.records.map(record => [record.position, record.last_stage, record.pair_ids])).toEqual([[0, 2, ["p0-0", "p0-1"]], [1, 1, []], [2, 0, []]]);
     const done = await inRoom(room, storage => historyChain(storage, key, finishedAttempts(state.branch, state.stage_index === chain.stages.length)));
     expect(done.records).toHaveLength(4); expect(done.records.slice(0, 3)).toEqual(live.records);
-    expect(done.records[3]).toMatchObject({ last_stage: 6, state: "held", pair_ids: ["p3-0", "p3-1", "p3-2", "p3-3", "p3-4", "p3-5"] });
+    expect(done.records[3]).toMatchObject({ last_stage: chain.stages.length, state: "held", pair_ids: chain.stages.map((_, index) => `p3-${index}`) });
     let previous = ZERO_LINK;
     for (const { record, bytes } of done.fresh) {
       expect(record.digest).toBe(await bytesDigest(bytes));

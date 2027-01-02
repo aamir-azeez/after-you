@@ -1066,9 +1066,9 @@ func _apply_pose(amount: float) -> void:
 	torso.scale=TORSO_SCALE*rest.torso_scale
 	# Face and sprout are the head's siblings: they lift and turn with it.
 	var rise := Vector3(0,rest.head_lift,0)
-	# A hat makes way for a carried seed or lens; the leaf follows the hat's fit.
+	# A hat makes way for a carried seed or lens, and for what a hurrah holds up; the leaf follows the hat's fit.
 	if _wearing!=null:
-		_wearing.set_carrying(carrying_seed,carried_radius)
+		_wearing.set_carrying(carrying_seed or is_instance_valid(_hurrah_thing),carried_radius)
 		_leaf_lift.y=_wearing.leaf_lift
 	head.position=HEAD_CENTER+rise
 	face.position=HEAD_CENTER+rise

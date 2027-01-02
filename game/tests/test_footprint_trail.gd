@@ -201,4 +201,4 @@ func _check_sources() -> void:
 	var shader := FileAccess.get_file_as_string("res://presentation/kit/footprint.gdshader")
 	_check(shader.find("VERTEX *= shown") != -1 and shader.find("!(age < 1.0)") != -1, "A dead or broken print has no area and never draws (footprint.gdshader)")
 	var source := FileAccess.get_file_as_string("res://presentation/light_world.gd")
-	_check(source.find("RememberedFootsteps") == -1 and source.find("var footprint") == -1 and source.find("a68c60") == -1, "The lighthouse bridge draws no footprints of its own")
+	_check(source.find("RememberedFootsteps") == -1 and source.find("var footprint") == -1 and source.find("a68c60") == -1, "The paid bridge draws no footprints of its own")

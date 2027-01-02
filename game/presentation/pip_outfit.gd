@@ -24,7 +24,8 @@ extends RefCounted
 ## - travel(step): step(look, at, delta, reduced) on every frame of the pip's
 ##   motion, `at` its feet's global position (a trail drops marks along it);
 ##   on_reset(step): step(look) when the pip is placed (a replay seek, a
-##   reset), not walked. A step returns at once when it has nothing to do.
+##   reset), not walked; on_carry(step): step(look, carrying) when it takes or
+##   lets go of something. A step returns at once when it has nothing to do.
 ## - in_world(): false on a picture of a pip; root(): the pip's own node, which
 ##   moves but never turns.
 ## - animate(step): step(look, seconds) poses the item's moving parts (look is
@@ -90,6 +91,7 @@ var _undo: Array[Callable] = []
 var _steps: Array[Callable] = []
 var _travels: Array[Callable] = []
 var _resets: Array[Callable] = []
+var _carries: Array[Callable] = []
 var _clock := 0.0
 var _tick := -1
 
@@ -243,6 +245,9 @@ func travel(step: Callable) -> void:
 func on_reset(step: Callable) -> void:
 	_resets.append(step)
 
+func on_carry(step: Callable) -> void:
+	_carries.append(step)
+
 func _may_change(part: GeometryInstance3D) -> bool:
 	if part == spirit.head:
 		push_error("A cosmetic never replaces the head: its material draws the face.")
@@ -257,6 +262,8 @@ func _may_change(part: GeometryInstance3D) -> bool:
 func set_carrying(carrying: bool, radius: float) -> void:
 	# Asked every pose: work only when what is carried changes.
 	if carrying == _carrying and radius == _radius: return
+	if carrying != _carrying:
+		for step: Callable in _carries: step.call(self, carrying)
 	_carrying = carrying
 	_radius = radius
 
@@ -361,3 +368,4 @@ func undress() -> void:
 	leaf_lift = 0.0
 	_travels.clear()
 	_resets.clear()
+	_carries.clear()

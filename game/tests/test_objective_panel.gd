@@ -19,7 +19,7 @@ func _run() -> void:
 			controls.show_play()
 			var snapshot := {"tick": 120, "objective_display": {"label": "First path", "current": 2.5, "required": 4.0, "unit": "seconds", "detail": "Keep the path lit"}}
 			var original := snapshot.duplicate(true)
-			controls.update_state("A long Lighthouse chapter title", 16.0, snapshot, true)
+			controls.update_state("A long Long Way Home chapter title", 16.0, snapshot, true)
 			await _settle()
 			var panel: PanelContainer = controls.objective_panel
 			var bounds := panel.get_global_rect()

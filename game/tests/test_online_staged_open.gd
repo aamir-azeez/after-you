@@ -35,7 +35,7 @@ func _run() -> void:
 	await _room(Registry.RELAY, 0)
 	await _room(Registry.RELAY, 1)
 	await _room("the-wishing-well@2", 0)
-	await _room(Registry.LIGHTHOUSE, 0)
+	await _room("long-way-home@4", 0)
 	await _room("turn-of-the-tide@3", 0)
 	await _room("turn-of-the-tide@3", 1)
 	await _back_mid_build(Registry.RELAY)

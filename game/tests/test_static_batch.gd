@@ -591,7 +591,7 @@ func _world(key: String) -> Node3D:
 	return world
 
 func _chapters() -> void:
-	for key: String in [WISHING_WELL, Registry.FIRST_STEPS, Registry.LIGHTHOUSE]:
+	for key: String in [WISHING_WELL, Registry.FIRST_STEPS, "long-way-home@4"]:
 		var world := _world(key)
 		var terrain: Node3D = world.terrain
 		var held: Dictionary = {}

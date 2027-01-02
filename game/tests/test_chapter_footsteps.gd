@@ -9,7 +9,7 @@ const AudioMix = preload("res://services/audio_mix.gd")
 const Retained = preload("res://tests/retained_chapter_fixture.gd")
 
 ## Each chapter's first stage, as its turn fixtures are named.
-const FIRST_TURNS := {"first-steps@2": "first-steps-v2-a-little-lift", "relay-isles@3": "relay-isles-v3-relay", "sleeping-lighthouse@3": "sleeping-lighthouse-v3-borrowed-light"}
+const FIRST_TURNS := {"first-steps@2": "first-steps-v2-a-little-lift", "relay-isles@3": "relay-isles-v3-relay", "long-way-home@4": "long-way-home-v4-the-path-you-leave"}
 
 var checks := 0
 var failures := 0
@@ -17,7 +17,7 @@ var failures := 0
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
-	for chapter: String in [Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE]:
+	for chapter: String in [Registry.FIRST_STEPS, Registry.RELAY, "long-way-home@4"]:
 		await _chapter(chapter)
 	await create_timer(0.2).timeout
 	print("CHAPTER FOOTSTEPS: %d checks, %d failures" % [checks, failures])

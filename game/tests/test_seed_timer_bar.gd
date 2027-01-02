@@ -24,7 +24,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _check_component()
 	await _check_layouts()
-	for key: String in [Registry.RELAY, "the-wishing-well@2", "conservatory@2", Registry.LIGHTHOUSE]:
+	for key: String in [Registry.RELAY, "the-wishing-well@2", "conservatory@2", "long-way-home@4"]:
 		await _check_chapter(key)
 	await _check_shared_replay()
 	for path: String in cleanup:
@@ -127,7 +127,7 @@ func _check_chapter(key: String) -> void:
 	screen.settings = SETTINGS.duplicate()
 	root.add_child(screen)
 	screen.set_physics_process(false)
-	# A chapter that loads its proofs first (the Lighthouse) opens on its ready card a few frames later.
+	# A chapter that loads its proofs first (Long Way Home) opens on its ready card a few frames later.
 	var deadline := Time.get_ticks_msec() + 30000
 	while screen.mode == "loading" and Time.get_ticks_msec() < deadline: await process_frame
 	screen.set_process(false)

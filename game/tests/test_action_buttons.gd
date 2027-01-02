@@ -22,7 +22,7 @@ func _run() -> void:
 	await _one_primary()
 	await _chapter_scene(Registry.RELAY, "relay-isles-v3-relay", "relay-isles-v3-garden-a")
 	await _chapter_scene(Registry.FIRST_STEPS, "first-steps-v2-a-little-lift", "first-steps-v2-a-place-to-grow-a")
-	await _chapter_scene(Registry.LIGHTHOUSE, "sleeping-lighthouse-v3-borrowed-light", "sleeping-lighthouse-v3-missing-piece-a")
+	await _chapter_scene("long-way-home@4", "long-way-home-v4-the-path-you-leave", "long-way-home-v4-a-place-beside-you-a")
 	for path: String in paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)

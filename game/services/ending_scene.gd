@@ -171,7 +171,7 @@ extends RefCounted
 ## still() one, which it takes: tests/test_film_props.gd looks after every film), "talker" a character of the dressing's "talkers", or "item" a carried item where it lies (with "part": a named painted part inside that item). Its
 ## "at" is where it stands ([0, 0, 0] and left out), so a step's "to" is metres from there, and turns, tilts and sways go
 ## round its own origin. The scene's end puts it back, or leaves it as the scene did with "stays": true (a door that opened),
-## or with "stays": "talk" only until the talk the film is shown in is over. "ball" is a ball of the level by id.
+## or with "stays": "talk" only until the talk the film is shown in is over. "ball" is a ball of the level by id, "goal" what its set stands behind that goal's plate.
 ## A talker also takes "act" in a prop step: a mood or clip of its own ("walk", "surprised") for "for" seconds; a level node
 ## with an act() of its own takes it too (the story's stream).
 ##   say:     {"id"}: the talk file's line with "on": "scene:<id>" is said now (presentation/level_talk.gd); none, nothing.
@@ -191,11 +191,12 @@ extends RefCounted
 ##   lick:    {"who": a role, "for": 0.7}: the pip leans to what it faces and boops it once with the tip of its tongue (a longer one stays on it)
 ##            (presentation/spirit_visual.gd play_lick). The cursor stays, as for a pose.
 ##   talk:    {"id"}: the whole talk with that id is had here (presentation/level_talk.gd): the scene's clock stands still, and it goes
-##            on once the talk is over or skipped, or at once when there is none or it was had before a missed jump.
+##            on once the talk is over or skipped, or at once when there is none or it was had before a missed jump. "keeps" as for talk_on.
 ##   talk_on: a picture of that talk is drawn by the scene itself, from the talk (or its last picture) to here: at the talk's
 ##            next picture with no kind of its own the clock runs on to here, and the talk goes on. Skipped, or with fewer
 ##            pictures than these, the scene plays on through all of it, so it always ends the same. "asked": true is a picture
 ##            only some answers come to: a talk that ends without it leaves out the steps since the picture before (without_asked()).
+##            "keeps": true: the talk is told over the view this picture ends with, until its next one.
 ##   scene:   {"of": the name of another scene file, "from": a step of it, "until": a later one}: its steps from the first like
 ##            "from" up to the next like "until" (left out: to its end) go here as they are, with every prop of it that this
 ##            scene has none of by that id. For a scene that shares a stretch with one that must stay as it is (whole()).
@@ -247,7 +248,7 @@ const Way = preload("res://services/ending_way.gd")
 const ROLES := ["carrier", "other"]
 const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "paper", "ring", "outline", "rope", "cloud", "dock", "motes", "placed", "actor", "kit", "shadow"]
 ## What a "placed" prop may name: exactly one of them.
-const PLACED := ["node", "talker", "item", "ball"]
+const PLACED := ["node", "talker", "item", "ball", "goal"]
 const EASES := Motion.EASES
 const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail", "say", "actor", "hurrah", "lick", "talk", "talk_on"]
 ## How a character goes: its clips (the first its model has) and its pace, m/s. It turns to each leg over TURN_TIME and fades
@@ -369,7 +370,7 @@ static func check(data: Dictionary) -> String:
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
 		if prop.shape == "placed":
-			if PLACED.filter(func(key: String) -> bool: return not str(prop.get(key, "")).is_empty()).size() != 1: return "placed prop %s names one node, talker, item or ball" % id
+			if PLACED.filter(func(key: String) -> bool: return not str(prop.get(key, "")).is_empty()).size() != 1: return "placed prop %s names one node, talker, item, ball or goal" % id
 		elif prop.shape == "shadow":
 			if str(prop.get("of", "")) not in ROLES: return "shadow prop %s is of a role" % id
 		elif prop.shape == "actor":
@@ -599,7 +600,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 		props[id].stand = stands.get("at", props[id].start)
 		props[id].stand_yaw = float(stands.get("yaw", props[id].rot.y))
 	var compiled := {"actors": actors, "camera": camera, "props": props, "screen": screen, "events": [], "captions": [], "duration": 0.0,
-		"marks": {}, "holds": [], "talks": [], "talk_ons": [], "fails": [], "stop": -1.0}
+		"marks": {}, "holds": [], "talks": [], "talk_ons": [], "keeps": [], "fails": [], "stop": -1.0}
 	# A rider keeps its offset from the prop it rides on.
 	for id: String in props:
 		if not str(props[id].ride).is_empty(): props[id].ride_offset = props[id].start - props[str(props[id].ride)].start
@@ -763,9 +764,11 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				ends = maxf(ends, cursor + length)
 			"talk":
 				compiled.talks.append({"at": cursor, "id": str(step.id)})
+				if bool(step.get("keeps", false)): compiled.keeps.append(cursor)
 				cursor += TALK_GAP
 			"talk_on":
 				compiled.talk_ons.append(cursor)
+				if bool(data.get("keeps", false)) or bool(step.get("keeps", false)): compiled.keeps.append(cursor)
 				cursor += TALK_GAP
 			"mark":
 				compiled.marks[str(step.id)] = cursor

@@ -140,7 +140,7 @@ const ITEMS := [
 	preload("res://content/cosmetics/straw_hat.gd"),
 	preload("res://content/cosmetics/tide.gd"),
 	preload("res://content/cosmetics/lantern.gd"),
-	preload("res://content/cosmetics/lighthouse_lamp.gd"),
+	preload("res://content/cosmetics/level_next_hat.gd"),
 	preload("res://content/cosmetics/gold_leaf.gd"),
 	preload("res://content/cosmetics/every_hard.gd"),
 	preload("res://content/cosmetics/top_ten_ribbon.gd"),

@@ -31,8 +31,8 @@ const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
 const NOOR := "NNNNNNNNNNNNNNNNNNNNNN"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
-## The Lighthouse's current board (its mirrors went solid, so it opened again by definition).
-var BOARD := Runs.board_key(Registry.LIGHTHOUSE)
+## Long Way Home's current board (its mirrors went solid, so it opened again by definition).
+var BOARD := Runs.board_key("long-way-home@4")
 const SAVE_PATH := "user://duels-test.json"
 const DUEL := "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
 
@@ -208,13 +208,13 @@ func _their_run() -> void:
 	var ghost := Client.valid_view(_wire("decided", {"kind": "ghost", "ghost": {"source": "developer", "ticks": 3000, "rank": null, "names": null}, "sides": [_wire().sides[0].merged({"finished": true}, true), null]}))
 	_check(not ghost.is_empty() and not DuelModel.their_run_ready(ghost), "a ghost race has no other pair's run")
 	# A real whole run of the board's chapter, as the server sends it.
-	var final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
+	var final: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/long-way-home-v4-final-checkpoint.json"))
 	var bytes := JSON.stringify(final).to_utf8_buffer()
 	var answer := {"schema_version": 1, "duel_id": DUEL, "board": BOARD, "digest": BlobCodec.digest(bytes), "byte_length": bytes.size(),
 		"body": Marshalls.raw_to_base64(PackedByteArray([BlobCodec.ENCODING_DEFLATE]) + bytes.compress(FileAccess.COMPRESSION_DEFLATE))}
 	var chapter := Runs.chapter_of(BOARD)
 	_check(not TheirRun.valid(answer, DUEL, BOARD).is_empty() and TheirRun.valid(answer, "e".repeat(32), BOARD).is_empty() and TheirRun.valid(answer.merged({"digest": "x"}, true), DUEL, BOARD).is_empty(), "an answer is read only for its own duel and a real digest")
-	_check(TheirRun.parts(TheirRun.valid(answer, DUEL, BOARD), chapter).size() == 6, "a kept run unwinds into the viewer's parts, a stage each")
+	_check(TheirRun.parts(TheirRun.valid(answer, DUEL, BOARD), chapter).size() == 2, "a kept run unwinds into the viewer's parts, a stage each")
 	_check(TheirRun.parts(TheirRun.valid(answer.merged({"digest": "0".repeat(64)}, true), DUEL, BOARD), chapter).is_empty(), "bytes that do not hash to their digest never play")
 	var root_dir := TheirRun.ROOT.path_join(ME)
 	_clear_runs(root_dir)
@@ -226,7 +226,7 @@ func _their_run() -> void:
 	api.replies["POST " + path + "/ack"] = {"ok": false, "code": "connection_interrupted"}
 	var first: Dictionary = await client.their_run(over, chapter)
 	await process_frame
-	_check(first.ok and first.parts.size() == 6 and api.requests.map(func(item: Array) -> String: return item[0]) == ["GET", "POST"] and api.requests[1][2].digest == answer.digest, "the first tap fetches, keeps, then acknowledges: %s" % [api.requests])
+	_check(first.ok and first.parts.size() == 2 and api.requests.map(func(item: Array) -> String: return item[0]) == ["GET", "POST"] and api.requests[1][2].digest == answer.digest, "the first tap fetches, keeps, then acknowledges: %s" % [api.requests])
 	_check(not TheirRun.kept_run(ME, DUEL).is_empty() and not TheirRun.kept_run(ME, DUEL).acked, "the run is kept here; a lost acknowledgement is remembered as not heard")
 	api.requests.clear()
 	api.replies["POST " + path + "/ack"] = {"ok": true, "data": {"schema_version": 1, "kept": true}}
@@ -536,7 +536,7 @@ func _pages() -> void:
 	# Start a duel: Send waits for both choices.
 	var challenge := ChallengePage.new()
 	challenge.friends = [{"id": FINN, "name": "Finn"}]
-	challenge.chapters = [Registry.FIRST_STEPS, Registry.LIGHTHOUSE]
+	challenge.chapters = [Registry.FIRST_STEPS, "long-way-home@4"]
 	lobby.open_overlay(challenge)
 	await process_frame
 	var send: Button = challenge.find_child("DuelSend", true, false)
@@ -548,14 +548,14 @@ func _pages() -> void:
 	var duel_picker: Control = challenge._picker
 	_check(duel_picker != null and duel_picker.config.mode == "duel" and duel_picker._hard_chip == null and BackLayers.top(challenge) == duel_picker, "A duel picks its chapter in the world picker, with no Hard, and Back stays with the picker")
 	_check(duel_picker.entries.size() == 2, "It offers the chapters open to the player")
-	Driver.button(duel_picker, Registry.LIGHTHOUSE).pressed.emit()
+	Driver.button(duel_picker, "long-way-home@4").pressed.emit()
 	await process_frame
-	_check(challenge._picker == null and (challenge.find_child("ChapterChoice", true, false) as Button).text == challenge._chapter_title(Registry.LIGHTHOUSE), "Picking returns to the page with the chapter named on its button")
+	_check(challenge._picker == null and (challenge.find_child("ChapterChoice", true, false) as Button).text == challenge._chapter_title("long-way-home@4"), "Picking returns to the page with the chapter named on its button")
 	_check(not send.disabled, "then it is ready")
 	var sent: Array = []
 	challenge.send_requested.connect(func(friend: String, chapter: String, _control: Control) -> void: sent.append([friend, chapter]))
 	send.pressed.emit()
-	_check(sent == [[FINN, Registry.LIGHTHOUSE]], "Send names both")
+	_check(sent == [[FINN, "long-way-home@4"]], "Send names both")
 	challenge.close()
 	# Race a recorded run.
 	var ghosts := GhostPage.new()

@@ -2,7 +2,7 @@ extends SceneTree
 ## Pair tags (presentation/kit/pair_tags.gd), worked out from each stage's
 ## control-to-gate wiring, in every stage of every chapter that shows them:
 ## - every control anything in the stage's plan waits on has a letter (_complete), but
-##   for one that stands on the very thing it moves (pair_tags.skip), with one letter per
+##   for one that stands on the very thing it moves, or a pull roped like every other to the one cart (pair_tags.skip), with one letter per
 ##   control, none shared on a stage; it shows at everything it moves: every gate, hoist,
 ##   basket, raft, sluice, hatch and crane, on a floor tile or on a plate on the thing's own
 ##   post, facing the camera; a light receiver shows it on its own lamp post. A control the
@@ -460,12 +460,12 @@ func _stage(world: Node3D, key: String, view: Dictionary) -> int:
 
 ## Every control the stage's plan names anywhere (a gate, a current's leg, a hatch, a crane, whatever comes next) has a letter,
 ## and every crossing, leg, sluice, hatch and crane that waits on one is among what its pair moves. The one way out is
-## a control that stands on the very thing it moves, a swing span's tiller.
+## a control that stands on the very thing it moves, a swing span's tiller, or pulls roped to the one cart.
 func _complete(world: Node3D, where: String, view: Dictionary, wired: Array[Dictionary]) -> void:
 	var groups := {}
 	var known: Dictionary = PairTags._entities(view, groups)
 	for skipped: Array in world.pair_tags.skips():
-		_check(_water_opens(world, skipped) or (world.new_pieces != null and world.new_pieces.is_tiller(str(skipped[0]))), "%s: only a control on the very thing it moves, or a crossing the water opens, goes without a letter: %s" % [where, skipped])
+		_check(_water_opens(world, skipped) or (world.new_pieces != null and (world.new_pieces.is_tiller(str(skipped[0])) or world.new_pieces.roped_alone(str(skipped[0])))), "%s: only a control on the very thing it moves, one of the pulls roped to the one cart, or a crossing the water opens, goes without a letter: %s" % [where, skipped])
 	for section: String in view:
 		if section in PairTags.GROUPS or section in NO_MOVES: continue
 		for entry: Variant in view[section] if view[section] is Array else [view[section]]:

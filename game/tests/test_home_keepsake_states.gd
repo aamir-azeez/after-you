@@ -11,7 +11,7 @@ const HardMode = preload("res://services/hard_mode.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
 ## The level that opens the game, when there is one (a descriptor's opens_game): it leads the list.
 static var OPENS: Array = [] if Registry.opening_key().is_empty() else [Registry.opening_key().get_slice("@", 0)]
-static var ORDER: Array = OPENS + ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide"]
+static var ORDER: Array = OPENS + ["first-steps", "relay-isles", "high-and-low", "the-falls", "the-wishing-well", "fog-marsh", "rolling-home", "a-house-for-two", "conservatory", "long-way-home", "turn-of-the-tide"]
 var checks := 0
 var failures := 0
 
@@ -59,7 +59,7 @@ func _check_entries() -> void:
 	_check(free.map(func(entry: Dictionary) -> String: return entry.id) == ORDER.slice(0, 6 + OPENS.size()), "A build that sells nothing stands the free chapters")
 	var keys := {}
 	for entry: Dictionary in entries: keys[entry.id] = entry.key
-	_check(keys["sleeping-lighthouse"] == "sleeping-lighthouse@3" and keys["turn-of-the-tide"] == "turn-of-the-tide@3" and keys["long-way-home"] == "long-way-home@4", "A keepsake lives on its chapter's offered version: %s" % [keys])
+	_check(keys["turn-of-the-tide"] == "turn-of-the-tide@3" and keys["long-way-home"] == "long-way-home@4", "A keepsake lives on its chapter's offered version: %s" % [keys])
 	for entry: Dictionary in entries:
 		_check(entry.keepsake.has("builder") and ResourceLoader.exists(str(entry.keepsake.builder)), "Keepsake %s names a builder" % entry.id)
 		_check(entry.hard == entry.upgrades and entry.hard != Registry.solo_only(entry.key), "Every chapter but a solo only one has Hard and upgrades: " + entry.id)
@@ -88,7 +88,7 @@ func _check_chapter_rules() -> void:
 	steps = _item(top_only, "high-and-low")
 	_check(steps.base and steps.together and steps.top and not steps.hard, "Together Hard without solo Hard: base, Together and the gold top, no footing")
 	var off := _state({}, {"high-and-low@3": {"solo": false, "together": true}}, false)
-	_check(_item(off, "high-and-low").top and off.upgrades == [1, 24], "An earned gold top still shows with together Hard off, and is not counted: %s" % [off.upgrades])
+	_check(_item(off, "high-and-low").top and off.upgrades == [1, 22], "An earned gold top still shows with together Hard off, and is not counted: %s" % [off.upgrades])
 	var partial := _cleared("conservatory", true, false)
 	partial[_places("conservatory")[0]] = [true, true]
 	var glass := _item(_state(partial), "conservatory")
@@ -100,11 +100,6 @@ func _check_versions() -> void:
 	_check(_item(tide, "turn-of-the-tide").hard and _item(tide, "turn-of-the-tide").top, "Both Tide versions' Hard marks join")
 	var way := _state(_cleared("long-way-home", true, false), {"long-way-home@2": {"solo": true, "together": false}})
 	_check(_item(way, "long-way-home").base and _item(way, "long-way-home").hard, "Long Way Home's places and its @2 Hard mark join")
-	var light_places := _places("sleeping-lighthouse")
-	_check(light_places.size() == 6 and light_places.all(func(id: String) -> bool: return Catalog.by_id(id).chapter_key == "sleeping-lighthouse@3"), "The Lighthouse's six stages are its places")
-	var light := _state(_cleared("sleeping-lighthouse", true, false), {"sleeping-lighthouse@3": {"solo": true, "together": true}})
-	var item := _item(light, "sleeping-lighthouse")
-	_check(item.base and item.hard and item.top and item.together, "The Lighthouse's stages and its Hard marks join")
 	_check(not _state({}, {"nowhere@1": {"solo": true, "together": true}, "earlier@1": {"solo": true, "together": true}}).items.any(func(item: Dictionary) -> bool: return item.base), "Hard marks of unknown chapters, or the earlier islands, show nothing")
 
 func _check_outlines() -> void:
@@ -126,7 +121,7 @@ func _check_counts() -> void:
 	for entry: Dictionary in States.entries():
 		_cleared(entry.id, true, true, everything)
 		if entry.hard: hard[entry.key] = {"solo": true, "together": true}
-	for build: Array in [[false, true, 12, 36, 12], [false, false, 12, 24, 12], [true, true, 6, 18, 6], [true, false, 6, 12, 6]]:
+	for build: Array in [[false, true, 11, 33, 11], [false, false, 11, 22, 11], [true, true, 6, 18, 6], [true, false, 6, 12, 6]]:
 		var result := _state(everything, hard, build[1], build[0])
 		_check(result.keepsakes == [build[2] + OPENS.size(), build[2] + OPENS.size()] and result.upgrades == [build[3], build[3]] and result.hard == [build[4], build[4]] and result.hard_open,
 			"Everything earned, free_only %s, together Hard %s: %s %s %s" % [build[0], build[1], result.keepsakes, result.upgrades, result.hard])
@@ -134,10 +129,10 @@ func _check_counts() -> void:
 		_check(nothing.keepsakes == [0, build[2] + OPENS.size()] and nothing.upgrades == [0, build[3]] and nothing.hard == [0, build[4]] and not nothing.hard_open, "Nothing earned counts nothing: %s" % [nothing.upgrades])
 	# The board's part-way player: 8 keepsakes, 11 upgrades.
 	var part := {}
-	for level: String in ["first-steps", "relay-isles", "the-wishing-well", "sleeping-lighthouse", "a-house-for-two"]: _cleared(level, true, true, part)
+	for level: String in ["first-steps", "relay-isles", "the-wishing-well", "long-way-home", "a-house-for-two"]: _cleared(level, true, true, part)
 	for level: String in ["high-and-low", "turn-of-the-tide", "rolling-home"]: _cleared(level, true, false, part)
 	part[_places("conservatory")[0]] = [true, false]
-	var part_hard := {"first-steps@2": {"solo": true, "together": true}, "high-and-low@3": {"solo": true, "together": false}, "the-wishing-well@2": {"solo": true, "together": false}, "sleeping-lighthouse@3": {"solo": true, "together": true}}
+	var part_hard := {"first-steps@2": {"solo": true, "together": true}, "high-and-low@3": {"solo": true, "together": false}, "the-wishing-well@2": {"solo": true, "together": false}, "long-way-home@4": {"solo": true, "together": true}}
 	var board := _state(part, part_hard)
-	_check(board.keepsakes == [8, 12 + OPENS.size()] and board.upgrades == [11, 36] and board.hard == [4, 12], "The part-way player: %s %s %s" % [board.keepsakes, board.upgrades, board.hard])
+	_check(board.keepsakes == [8, 11 + OPENS.size()] and board.upgrades == [11, 33] and board.hard == [4, 11], "The part-way player: %s %s %s" % [board.keepsakes, board.upgrades, board.hard])
 	_check(_item(board, "conservatory").look == "started" and OPENS.all(func(level: String) -> bool: return _item(board, level).look == "none") and _item(board, "the-falls").look == "next", "with the Glasshouse started, The Falls next, never the tutorial")

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import { creditClear, noteFullJourney } from "../src/pollen/wallet";
+import { REPLACED_LEVELS } from "../src/v2/replaced-levels";
 import { EVERY_HARD, EVERY_HARD_LEVELS } from "../src/pollen/earned";
 import { shopOn, wardrobeMode, wardrobeOn } from "../src/pollen/features";
 import { chapterTier } from "../src/pollen/rates";
@@ -193,7 +194,8 @@ describe("what a friend's phone may draw", () => {
 describe("Every Hard", () => {
   it("lists every chapter the game offers Hard on, each one a chapter the rates pay a first clear for", () => {
     const rows = Object.values(manifest.chapters) as { level_id: string; hard: boolean }[];
-    expect([...new Set(rows.filter(row => row.hard).map(row => row.level_id))].sort()).toEqual([...EVERY_HARD_LEVELS].sort());
+    // A level held back offers no Hard yet; the one in a replaced level's place is listed from the start.
+    expect([...new Set([...rows.filter(row => row.hard).map(row => row.level_id), ...Object.values(REPLACED_LEVELS)])].sort()).toEqual([...EVERY_HARD_LEVELS].sort());
     for (const level of EVERY_HARD_LEVELS) expect(chapterTier(level), level).not.toBeNull();
     expect(CATALOG.items[EVERY_HARD].tier).toBe(EARNED_TIER);
   });
@@ -206,6 +208,11 @@ describe("Every Hard", () => {
     const rows = await runInDurableObject(env.PLAYERS.getByName(player.player_id), async (_, state) => state.storage.sql.exec<{ source: string; items: string }>("SELECT source,items FROM pollen_earned").toArray());
     expect(rows).toEqual([{ source: EVERY_HARD, items: JSON.stringify([EVERY_HARD]) }]);
     expect((await call("/v1/pollen/equip", "POST", player, equipBody({ leaf: EVERY_HARD }))).status).toBe(200);
+  });
+  it("counts a level's Hard clear made before another one took its place", async () => {
+    const player = await create(), gone = Object.keys(REPLACED_LEVELS);
+    await hardClears(player, [...EVERY_HARD_LEVELS.filter(level => !Object.values(REPLACED_LEVELS).includes(level)), ...gone]);
+    expect((await wallet(player)).wardrobe!.items).toEqual([EVERY_HARD]);
   });
   it("is recorded while only earning is on, so the wardrobe shows it once it goes on", async () => {
     const player = await create();

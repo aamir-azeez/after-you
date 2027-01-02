@@ -47,8 +47,8 @@ var rest_yaw := REST_YAW
 ## What the pip wears (services/outfit.gd); set before it enters the tree, or
 ## change it with wear().
 var outfit: Dictionary = {}
-## Above 0: the camera ignores the outfit and looks with this field of view (Stage.frame fixed_fov), so a worn
-## item never shrinks the pip; set before it enters the tree.
+## Above 0: the camera looks with this field of view whatever is worn (Stage.frame fixed_fov), so a worn
+## item never shrinks the pip, except a tall one that would lose its top; set before it enters the tree.
 var fixed_fov := 0.0
 ## A big preview (the Wardrobe's pip, the player overview, the naming dialog): drawn every frame, at the
 ## game's capped rate, whenever it is on screen, so blinks and head turns run smooth. Small previews and
@@ -125,7 +125,7 @@ func wear(worn: Dictionary) -> void:
 
 ## Whether any of the pip or what it wears is drawn inside `area` (global), at the facing it has now.
 func reaches(area: Rect2) -> bool:
-	if _spirit == null or _camera == null or size.x <= 0.0 or size.y <= 0.0: return false
+	if _spirit == null or _camera == null or not _camera.is_inside_tree() or size.x <= 0.0 or size.y <= 0.0: return false
 	# The view is drawn whole and centred in the control (STRETCH_KEEP_ASPECT_CENTERED).
 	var drawn_at := minf(size.x / _view.size.x, size.y / _view.size.y)
 	var corner := (size - Vector2(_view.size) * drawn_at) * 0.5

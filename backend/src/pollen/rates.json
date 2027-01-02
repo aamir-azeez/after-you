@@ -18,7 +18,8 @@
     "a-house-for-two": "paid",
     "conservatory": "paid",
     "long-way-home": "finale",
-    "sleeping-lighthouse": "finale"
+    "sleeping-lighthouse": "finale",
+    "level-next": "finale"
   },
   "solo_chapters": { "pip-school": "short" },
   "guest_paid_tier": "paid",

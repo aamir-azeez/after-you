@@ -1,5 +1,6 @@
 import { hasExactKeys, isObject } from "../protocol";
-import { RATES } from "./rates";
+import { levelPlace } from "../v2/replaced-levels";
+import { RATES, type Rates } from "./rates";
 import raw from "./fruits.json";
 
 /**
@@ -59,5 +60,7 @@ export function ladderAmount(n: number, ladder: Ladder): number {
 }
 /** The Fruits month n of Full Journey pays. */
 export function fruitInstalment(n: number, rules: FruitRules = FRUIT_RULES): number { return ladderAmount(n, rules.grant); }
-/** An achievement's goal, with 0 read as every chapter the rates know. */
-export function goalOf(achievement: Achievement, chapters = Object.keys(RATES.chapters).length): number { return achievement.goal === 0 ? chapters : achievement.goal; }
+/** The chapters the play-together goal counts: a level and the one it replaced are one. */
+export function goalChapters(rates: Rates = RATES): Set<string> { return new Set(Object.keys(rates.chapters).map(levelPlace)); }
+/** An achievement's goal, with 0 read as every one of those. */
+export function goalOf(achievement: Achievement, chapters = goalChapters().size): number { return achievement.goal === 0 ? chapters : achievement.goal; }

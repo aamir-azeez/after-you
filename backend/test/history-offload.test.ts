@@ -5,13 +5,13 @@ import { allowPhotos } from "./photo-consent";
 import { canonicalJson } from "../src/protocol";
 import { fingerprint } from "../src/v2/open-turns";
 import type { HistoryView } from "../src/v2/history-room";
-import { sleepingLighthouseV3, turnOfTheTideV3 } from "../src/v2/protocol-journey";
+import { levelNext, turnOfTheTideV3 } from "../src/v2/protocol-journey";
 import { CHAINS, GUEST, HOST, fork, newRoom, open, owner, play, value, type Chain, type Room } from "./history-chains";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import { acceptTerms } from "./terms";
 
 afterEach(async () => { await reset(); });
-const relay = CHAINS[0], tide = CHAINS[3], lighthouse = CHAINS[4];
+const relay = CHAINS[0], tide = CHAINS[3], long = CHAINS[4];
 async function view(room: Room, player: string, support: 0 | 1 = 1): Promise<HistoryView> { return value(await room.history(player, support)); }
 async function ack(room: Room, player: string, position: number, support: 0 | 1 = 1) {
   const link = (await view(room, player, support)).attempts[position].link;
@@ -113,22 +113,22 @@ describe("offloading finished attempts", () => {
   });
 
   it("counts only attempts held in full against a chapter's branch limit", async () => {
-    expect(turnOfTheTideV3.max_branches).toBe(7); expect(sleepingLighthouseV3.max_branches).toBe(7);
+    expect(turnOfTheTideV3.max_branches).toBe(7); expect(levelNext.max_branches).toBe(7);
     expect((await attempts(tide, 7, false)).error).toBe("7 room_history_full");
-    expect((await attempts(lighthouse, 7, false)).error).toBe("7 room_history_full");
+    expect((await attempts(long, 7, false)).error).toBe("7 room_history_full");
     const tideOffload = await attempts(tide, 31, true);
     expect(tideOffload.error).toBeNull();
     const last = await play(tideOffload.room, tideOffload.state, tide, 0);
     expect([last.branch, last.stage_index]).toEqual([31, 2]);
     expect(await tideOffload.room.fork(HOST, { base_revision: last.revision, branch: last.branch, stage_index: 0, idempotency_key: crypto.randomUUID() })).toMatchObject({ ok: false, code: "room_history_full" });
-    const light = await attempts(lighthouse, 9, true);
+    const light = await attempts(long, 11, true);
     expect(light.error).toBeNull();
-    const tenth = await play(light.room, light.state, lighthouse, 0);
-    expect([tenth.branch, tenth.stage_index]).toEqual([9, 6]);
-    const forked = await fork(light.room, tenth, 0);
-    // Turn rows still count stubs: 128 turn rows end the eleventh attempt part way.
-    await expect(play(light.room, forked, lighthouse, 0)).rejects.toThrow("room_history_full");
+    const twelfth = await play(light.room, light.state, long, 0);
+    expect([twelfth.branch, twelfth.stage_index]).toEqual([11, 5]);
+    const forked = await fork(light.room, twelfth, 0);
+    // Turn rows still count stubs: 128 turn rows end the thirteenth attempt part way.
+    await expect(play(light.room, forked, long, 0)).rejects.toThrow("room_history_full");
     const sizes = await runInDurableObject(light.room, (_, ctx) => ctx.storage.sql.databaseSize);
-    console.log("DATABASE SIZE lighthouse after 10 attempts with 9 offloaded", sizes);
+    console.log("DATABASE SIZE level-next after 12 attempts with 11 offloaded", sizes);
   }, 120_000);
 });

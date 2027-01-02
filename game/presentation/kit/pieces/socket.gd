@@ -3,7 +3,7 @@ extends RefCounted
 ## every world that has them (First Steps, Relay Isles and the island world).
 ## Each builds under the node the world names and places.
 ##   stand(): a spot a pip stands inside to take or place a carried thing
-##       (the Lighthouse's lens rest): a low step-on base the spot's size and
+##       (a lens's rest): a low step-on base the spot's size and
 ##       a slim stem whose small cup holds the thing where it rests. Nothing
 ##       wider than the stem and cup rises where the pip stands, so standing
 ##       in the spot looks natural (prop_rules.gd stands_in()).
@@ -111,14 +111,7 @@ const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
-	"keep_cradle": 0.30, "pad": 0.06, "stump": 0.36, "bench": 0.27}
-## The Lighthouse keep's lens cradle (models/lighthouse_stands.py): its stand and cradle ring part, and how far it
-## reaches from the spot (m). The ring is the node the world lights while a lens rests there ("CradleRing").
-const HOLDER_MODEL := "res://assets/models/lighthouse_stands.glb"
-const HOLDERS := {"keep_cradle": ["cradle_stand", "cradle_ring", 0.32]}
-## The eye on a holder's footing a lamp's cable threads through (its part in HOLDER_MODEL, which opens along +x).
-const HOLDER_EYES := {"keep_cradle": "cradle_eye"}
-const HOLDER_COLORS := {"wood": Parts.TIMBER, "stone": Color("b3b9b0"), "stone_dark": Color("8f968f"), "brass": Parts.BRASS}
+	"pad": 0.06, "stump": 0.36, "bench": 0.27}
 ## A stamp desk's top (kit/props.gd _stamp_desk) and the ring's tube a pip
 ## stands on (m).
 const DESK_TOP := 0.69
@@ -141,7 +134,7 @@ const ROUND_SIDES := 32
 ## boards), cream on the dark ones (a planter's soil, a cradle's slate).
 const OUTLINE_INK := Color("1f2a47")
 const OUTLINE_CREAM := Color("f4ecd8")
-const OUTLINE_LIGHT_STYLES := ["planter", "cradle", "keep_cradle"]
+const OUTLINE_LIGHT_STYLES := ["planter", "cradle"]
 ## It draws after the other see-through things (render priority) with the
 ## depth test on and no depth write: a pip or a prop in front hides it, nothing
 ## behind it ever does.
@@ -251,7 +244,6 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		"winch": winch(root)
 		"cradle": cradle(root, float(spot.get("radius_cm", 30)) / 100.0, Parts.CREAM)
 		"desk": desk(root, spot)
-		"keep_cradle": holder(root, style)
 		"stump": stump(root, radius)
 		"bench": bench(root)
 		_ when Sets.fits("item_spot", style):
@@ -401,7 +393,6 @@ static func drawn_radius(style: String, spot: Dictionary) -> float:
 		"bench": return 0.42
 		"winch": return WINCH_REACH
 		"cradle": return maxf(CRADLE_DRUM, radius + 0.025)
-		"keep_cradle": return float(HOLDERS[style][2])
 		_ when Sets.fits("item_spot", style): return float(Sets.row(style).stand.reach)
 		"desk": return (float(int(Solid.of(spot).get("radius_cm", 0)) + Solid.BODY_CM) / 100.0 + reach(spot)) * 0.5 + RING_TUBE
 	return 0.0
@@ -413,6 +404,10 @@ static func landing_radius(radius: float = LANDING) -> float:
 ## How high an item resting at a spot of `style` sits over its floor (metres).
 static func rest_height(style: String) -> float:
 	return float(REST[style]) if REST.has(style) else float(Sets.row(style).get("stand", {}).get("rest", 0.0))
+
+## How an item resting at a spot of `style` is turned (radians): one with a side that sticks out keeps it off who sets it down.
+static func rest_turn(style: String) -> float:
+	return deg_to_rad(float(Sets.row(style).get("stand", {}).get("turn", 0.0)))
 
 ## The landing mark under `root` (the node the world moves to each landing),
 ## its ring `radius` across (a thrown item's landing spot's own radius).
@@ -436,19 +431,6 @@ static func cradle(root: Node3D, radius: float, ring_color: Color) -> MeshInstan
 		Parts.box(Vector3(0.075, 0.12, 0.065), CRADLE_BRASS, Vector3(sin(angle) * 0.25, CRADLE_TOP + CRADLE_LENS + cos(angle) * 0.25, -0.05), root)
 	return ring
 
-## A lens holder of `style` under `root`: the modelled stand, and its ring (a
-## brass collar the lens stands in) named CradleRing like the cradle's.
-static func holder(root: Node3D, style: String) -> MeshInstance3D:
-	ContactShadows.mark(root)
-	var parts: Array = HOLDERS[style]
-	Models.still(HOLDER_MODEL, parts[0], HOLDER_COLORS, root)
-	var ring_part := Models.still(HOLDER_MODEL, parts[1], HOLDER_COLORS, root)
-	var ring := ring_part.get_child(0) as MeshInstance3D
-	ring.name = "CradleRing"
-	ring.reparent(root, false)
-	ring_part.queue_free()
-	return ring
-
 static func _cyl(root: Node3D, radius: float, height: float, color: Color, at: Vector3, top: float = -1.0) -> MeshInstance3D:
 	return Primitives.mesh_node(Primitives.cached_shape(Primitives.cylinder_mesh(radius, height, top, 14 if top >= 0.0 else 24)), Primitives.shared_material(color), at, root)
 
@@ -460,9 +442,3 @@ static func _ring(root: Node3D, radius: float, tube: float, color: Color, at: Ve
 	shape.ring_segments = 6
 	return Primitives.mesh_node(Primitives.cached_shape(shape), Primitives.shared_material(color), at, root)
 
-## The eye of a holder of `style` under `root` (its spot's node), turned toward `cable_to` (the spot's local direction the
-## lamp's cable leaves in), so the cable meets the footing at a real attach point. Nothing for a style with no eye.
-static func eye(root: Node3D, style: String, cable_to: Vector3) -> void:
-	if not HOLDER_EYES.has(style): return
-	var part := Models.still(HOLDER_MODEL, HOLDER_EYES[style], HOLDER_COLORS, root)
-	part.rotation.y = atan2(-cable_to.z, cable_to.x)

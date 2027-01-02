@@ -48,7 +48,7 @@ func _bar() -> void:
 	var chosen: Array = []
 	deck.stage_chosen.connect(func(stage: int) -> void: chosen.append(stage))
 	_check(not deck.visible, "Nothing shows until a replay is on screen")
-	deck.show_run(Registry.LIGHTHOUSE, range(6))
+	deck.show_run("long-way-home@4", range(6))
 	deck.mark(2)
 	deck.set_on(true)
 	deck.set_process(false)
@@ -94,9 +94,9 @@ func _bar() -> void:
 	deck.offer_older(true)
 	await _frames(2)
 	_check(deck.older_button.is_visible_in_tree() and not deck.older_button.get_global_rect().intersects(controls.pause_button.get_global_rect()), "Older runs sits beside Pause")
-	deck.show_run(Registry.LIGHTHOUSE, [4])
+	deck.show_run("long-way-home@4", [4])
 	_check(not deck.bar.visible, "One stage alone needs no bar")
-	deck.show_run(Registry.LIGHTHOUSE, [0, 1])
+	deck.show_run("long-way-home@4", [0, 1])
 	deck.set_on(false)
 	_check(not deck.visible and controls.hint_label.modulate.a == 1.0, "The bar goes with the replay")
 	# Left-handed: the sides swap.

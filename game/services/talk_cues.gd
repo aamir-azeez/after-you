@@ -5,7 +5,7 @@ extends RefCounted
 ##   {name}) and "replies" (services/talk_run.gd);
 ##   "on": what sets it off, "stage": only in that stage, "turn": only on that turn of the stage, "after": seconds (for
 ##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": "at_goal" (the live
-##   pip stands at the lit goal), a true flag of the snapshot, a pad held ("pad:<id>") or an action on offer ("action:take"),
+##   pip stands at the lit goal), a true flag of the snapshot, a pad held ("pad:<id>"), a control at a value ("control:<id>:<value>") or an action on offer ("action:take"),
 ##   "items": {item: spot}, said only while those carried items lie at those spots,
 ##   "either": a "spot" talk the friend's pip sets off too, as its turn plays beside the live one,
 ##   "hook": what to ask the game for before the line (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
@@ -195,32 +195,32 @@ func step(state: Dictionary) -> void:
 	var floor := str(player.get("surface_id", ""))
 	_stands_on = floor
 	for event: Variant in state.get("events", []):
-		_happened(str(event))
-		if str(event).contains(":"): _happened(str(event).get_slice(":", 0) + ":*")
+		_happened(str(event), state)
+		if str(event).contains(":"): _happened(str(event).get_slice(":", 0) + ":*", state)
 	# "not_theirs": the friend's watcher takes in what the live pip did to the level without making it the friend's.
 	var told := not bool(state.get("not_theirs", false))
 	var balls := _places(state)
-	if told and balls != _balls: _happened("ball:rolled")
+	if told and balls != _balls: _happened("ball:rolled", state)
 	_balls = balls
 	var spot := Vector2i(int(player.get("x", 0)), int(player.get("z", 0)))
-	if not _floor.is_empty() and floor != _floor: _happened("floor:" + floor)
+	if not _floor.is_empty() and floor != _floor: _happened("floor:" + floor, state)
 	_floor = floor
 	var pads: Dictionary = state.get("hold_pads", {})
 	for id: Variant in pads:
-		if told and bool(pads[id]) and not bool(_pads.get(id, false)): _happened("pad:%s" % id)
+		if told and bool(pads[id]) and not bool(_pads.get(id, false)): _happened("pad:%s" % id, state)
 	_pads = pads.duplicate()
 	var items: Dictionary = state.get("mechanisms", {}).get("items", {})
 	for id: Variant in items:
 		var spot_id := str(items[id].get("spot", ""))
-		if told and not spot_id.is_empty() and spot_id != str(_rests.get(id, "")): _happened("rests:" + spot_id)
+		if told and not spot_id.is_empty() and spot_id != str(_rests.get(id, "")): _happened("rests:" + spot_id, state)
 		_rests[id] = spot_id
 	var action: Dictionary = state.get("context_action", {})
 	var offer := str(action.get("id", "")) if bool(action.get("enabled", false)) else ""
-	if offer != _offered and not offer.is_empty(): _happened("action:" + offer)
+	if offer != _offered and not offer.is_empty(): _happened("action:" + offer, state)
 	_offered = offer
 	if _spot != Vector2i.MAX and (spot - _spot).length() >= MOVED:
 		_still = 0
-		_happened("walked")
+		_happened("walked", state)
 	else: _still += 1
 	_spot = spot
 	for index in _cues.size():
@@ -255,12 +255,13 @@ static func _places(state: Dictionary) -> Dictionary:
 
 func _holds(what: String, state: Dictionary) -> bool:
 	if what == "at_goal": return at_goal.is_valid() and bool(at_goal.call())
+	if what.begins_with("control:"): return str(state.get("controls", {}).get(what.get_slice(":", 1), "")) == what.get_slice(":", 2)
 	if what.begins_with("pad:"): return bool(_pads.get(what.trim_prefix("pad:"), false))
 	return "action:" + _offered == what if what.begins_with("action:") else bool(state.get(what, false))
 
-func _happened(event: String) -> void:
+func _happened(event: String, state: Dictionary = {}) -> void:
 	for index in _cues.size():
-		if str(_cues[index].on) == event: _try(index)
+		if str(_cues[index].on) == event: _try(index, state)
 	if _seen.has(event): return
 	_seen[event] = true
 	if _waited(event): waited_for.emit()

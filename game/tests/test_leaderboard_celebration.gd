@@ -24,8 +24,7 @@ const Storage = preload("res://services/local_save.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const OWNER := "OOOOOOOOOOOOOOOOOOOOOO"
 const PARTNER := "GGGGGGGGGGGGGGGGGGGGGG"
-## The Lighthouse's current board (its mirrors went solid, so it opened again by definition).
-static var BOARD := Runs.board_key(Registry.LIGHTHOUSE)
+static var BOARD := Runs.board_key("long-way-home@4")
 const RUNS_PATH := "user://celebration-runs-test.json"
 const PLACINGS_PATH := "user://celebration-placings-test.json"
 const LOOKS_PATH := "user://celebration-looks-test.json"
@@ -125,7 +124,7 @@ func _placings() -> void:
 	_check(Placings.tier(1) == Placings.FIRST and Placings.tier(2) == Placings.SECOND and Placings.tier(3) == Placings.THIRD and Placings.tier(4) == Placings.TOP_TEN and Placings.tier(10) == Placings.TOP_TEN, "places 1, 2, 3 and 4 to 10 are the four tiers")
 	_check(Placings.tier(0).is_empty() and Placings.tier(11).is_empty(), "nothing outside the top 10 is celebrated")
 	_check(Runs.on_board(OWNER, BOARD)[0].get("partner") == "" and Runs.on_board(OWNER, BOARD).any(func(run: Dictionary) -> bool: return run.partner == PARTNER), "a kept run reads back its partner, and an older one without it reads none")
-	_check(Runs.chapter_of(BOARD) == Registry.LIGHTHOUSE and Runs.chapter_of("nowhere@1").is_empty(), "a board names its chapter")
+	_check(Runs.chapter_of(BOARD) == "long-way-home@4" and Runs.chapter_of("nowhere@1").is_empty(), "a board names its chapter")
 	var store: RefCounted = Placings.new(PLACINGS_PATH)
 	_check(not store.learn(OWNER, BOARD, _view(_others(3), [NEWEST])) and store.next(OWNER).is_empty(), "other pairs' runs and a run being checked are never a placing")
 	_check(not store.learn(OWNER, BOARD, _view([_row(1, NEWEST, 6000)], [NEWEST])), "a run both listed and still checked is never celebrated")
@@ -188,7 +187,7 @@ func _tiers() -> void:
 		var made: Control = Celebration.open(_parent, _placing(rank, rank == 1, ["Ada", "Bo"]), false)
 		await process_frame
 		_check(made.tier == want[0] and is_equal_approx(made.seconds(), want[1]), "place %d is the %s celebration, %.1f s" % [rank, want[0], want[1]])
-		_check(_text(made, "CelebrationTitle") == want[2] and _text(made, "CelebrationChapter") == "Sleeping Lighthouse" and _text(made, "CelebrationTime") == Runs.time_text(6300) and _text(made, "CelebrationPair") == PlayerCopy.LEADERBOARD_NAMES % ["Ada", "Bo"], "its card names the place, chapter, pair and time: %s" % _text(made, "CelebrationTitle"))
+		_check(_text(made, "CelebrationTitle") == want[2] and _text(made, "CelebrationChapter") == "Long Way Home" and _text(made, "CelebrationTime") == Runs.time_text(6300) and _text(made, "CelebrationPair") == PlayerCopy.LEADERBOARD_NAMES % ["Ada", "Bo"], "its card names the place, chapter, pair and time: %s" % _text(made, "CelebrationTitle"))
 		_check((made.find_child("CelebrationPlace", true, false) != null) == (rank == 7), "only Top 10 has the place pill")
 		_check(made.find_children("*", "SubViewport", true, false).size() == 1, "one view holds the pair")
 		var start := Celebration.pose(made.tier, 0.0)
@@ -369,8 +368,8 @@ func _open_screen(api: Node, duels: bool = true) -> CanvasLayer:
 	# A fresh client per page: the shared one keeps boards for a minute.
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE or key == Registry.RELAY
-	screen.chapter_key = Registry.LIGHTHOUSE
+	screen.chapter_filter = func(key: String) -> bool: return key == "long-way-home@4" or key == Registry.RELAY
+	screen.chapter_key = "long-way-home@4"
 	screen.reduced_motion = true
 	root.add_child(screen)
 	return screen
@@ -432,7 +431,7 @@ func _home() -> void:
 	app.friends_flow.screen = friends
 	app.saves.data.settings.reduced_motion = true
 	await app._view_leaderboard(BOARD)
-	_check(friends.overlay != null and friends.overlay.chapter_key == Registry.LIGHTHOUSE and friends.overlay._selected == Registry.LIGHTHOUSE, "View board opens the board on its chapter")
+	_check(friends.overlay != null and friends.overlay.chapter_key == "long-way-home@4" and friends.overlay._selected == "long-way-home@4", "View board opens the board on its chapter")
 	_check(friends.overlay != null and friends.overlay.reduced_motion, "the board takes the player's Reduce motion")
 	viewport.queue_free()
 	await _frames(5)

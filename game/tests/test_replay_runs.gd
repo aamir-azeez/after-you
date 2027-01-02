@@ -14,8 +14,8 @@ const RoomRuns = preload("res://services/room_runs.gd")
 const RunCard = preload("res://presentation/run_card.gd")
 const SoloRuns = preload("res://services/solo_runs.gd")
 const Visibility = preload("res://services/solo_replay_visibility.gd")
-const LEVEL := Registry.LIGHTHOUSE
-const STAGES := 6
+const LEVEL := "the-falls@1"
+const STAGES := 4
 ## 22 December, noon UTC, of this year and of the one before.
 var _this_year := 0
 var _last_year := 0
@@ -45,14 +45,14 @@ func _of(stages: Array, ticks: int, facts: Dictionary = {}) -> Dictionary:
 	return ReplayRun.of_stages(LEVEL, stages.map(func(stage: int) -> Dictionary: return {"stage_index": stage, "ticks": ticks}), facts)
 
 func _facts() -> void:
-	var full := _of(range(STAGES), 300, {"at": _this_year})
+	var full := _of(range(STAGES), 450, {"at": _this_year})
 	_check(full.stage_count == STAGES and ReplayRun.whole(full) and full.ticks == 1800, "A run of every stage is whole and its time is theirs together")
-	_check(ReplayRun.stages_text(full) == "All 6 stages" and ReplayRun.day(full) == "22 Dec" and ReplayRun.time_text(full) == "1:00.0", "Its card reads its stages, date and time: %s, %s, %s" % [ReplayRun.stages_text(full), ReplayRun.day(full), ReplayRun.time_text(full)])
+	_check(ReplayRun.stages_text(full) == "All 4 stages" and ReplayRun.day(full) == "22 Dec" and ReplayRun.time_text(full) == "1:00.0", "Its card reads its stages, date and time: %s, %s, %s" % [ReplayRun.stages_text(full), ReplayRun.day(full), ReplayRun.time_text(full)])
 	_check(ReplayRun.day(_of([0], 1, {"at": _last_year})).begins_with("22 Dec 2"), "Another year's date names its year")
 	var part := _of([0, 1, 2], 300)
-	_check(ReplayRun.stages_text(part) == "Got to stage 3 of 6" and ReplayRun.time_text(part).is_empty(), "A run that stopped says how far it got, with no time beside whole ones")
+	_check(ReplayRun.stages_text(part) == "Got to stage 3 of 4" and ReplayRun.time_text(part).is_empty(), "A run that stopped says how far it got, with no time beside whole ones")
 	_check(ReplayRun.day(part).is_empty(), "A run with no date has none")
-	_check(ReplayRun.stages_text(_of([0, 2, 5], 300)) == "Got to stage 6 of 6", "A run with stages removed is not whole")
+	_check(ReplayRun.stages_text(_of([0, 2, 3], 300)) == "Got to stage 4 of 4", "A run with stages removed is not whole")
 	var old := ReplayRun.of_stages(LEVEL, range(STAGES).map(func(stage: int) -> Dictionary: return {"stage_index": stage, "ticks": 0 if stage == 2 else 300}))
 	_check(ReplayRun.whole(old) and old.ticks == 0 and ReplayRun.time_text(old).is_empty(), "One stage without a length leaves the run without a time")
 	_check(ReplayRun.stages_text(ReplayRun.of_stages(LEVEL, [])).is_empty(), "A run whose stages are not known yet says nothing about them")
@@ -120,9 +120,9 @@ func _rooms() -> void:
 
 func _cards() -> void:
 	var font: Font = ThemeDB.fallback_font
-	var best := _of(range(STAGES), 300, {"at": _this_year, "best": true, "attempt": 2})
+	var best := _of(range(STAGES), 450, {"at": _this_year, "best": true, "attempt": 2})
 	var card: Control = RunCard.build(RunCard.sheet_words(best, false, font), RunCard.Look.SHEET, func() -> void: pass).panel
-	_check(_text(card, "RunTitle") == "22 Dec" and _text(card, "RunCaption") == "All 6 stages" and _text(card, "RunTime") == "1:00.0" and _text(card, "RunBest") == PlayerCopy.RUN_BEST, "An older run's card has its date, stages, time and Best")
+	_check(_text(card, "RunTitle") == "22 Dec" and _text(card, "RunCaption") == "All 4 stages" and _text(card, "RunTime") == "1:00.0" and _text(card, "RunBest") == PlayerCopy.RUN_BEST, "An older run's card has its date, stages, time and Best")
 	card.free()
 	card = RunCard.build(RunCard.sheet_words(best, true, font), RunCard.Look.OWN, func() -> void: pass).panel
 	_check(_text(card, "RunTitle") == "This run", "The run just played is named so")
@@ -131,11 +131,11 @@ func _cards() -> void:
 	var old := _of([0], 0, {"attempt": 3})
 	var opened := [0]
 	card = RunCard.build(RunCard.sheet_words(old, false, font), RunCard.Look.SHEET, func() -> void: opened[0] += 1).panel
-	_check(_text(card, "RunTitle") == "Attempt 3" and _text(card, "RunCaption") == "Got to stage 1 of 6" and card.find_child("RunResult", true, false) == null, "An old run without a date or time still has its card")
+	_check(_text(card, "RunTitle") == "Attempt 3" and _text(card, "RunCaption") == "Got to stage 1 of 4" and card.find_child("RunResult", true, false) == null, "An old run without a date or time still has its card")
 	for target: String in ["RunTitle", "RowTapTarget"]: (card.find_child(target, true, false) as Button).pressed.emit()
 	_check(opened[0] == 2, "The whole card opens the run")
 	card.free()
-	_check(RunCard.list_caption(best, "With Maya") == "With Maya · 22 Dec · All 6 stages", "A list's caption runs together what there is: " + RunCard.list_caption(best, "With Maya"))
+	_check(RunCard.list_caption(best, "With Maya") == "With Maya · 22 Dec · All 4 stages", "A list's caption runs together what there is: " + RunCard.list_caption(best, "With Maya"))
 	_check(RunCard.list_caption(ReplayRun.of_stages(LEVEL, []), "With Maya") == "With Maya", "and leaves out what there is not")
 
 ## Runs of a level from one day show their time too; others do not.

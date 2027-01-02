@@ -161,6 +161,29 @@
 			],
 			"unlock_fruits": 0
 		},
+		"level-next@1": {
+			"definition_fixture": "journey/level-next-definition.json",
+			"definition_hash": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+			"family": "journey",
+			"flag": "LEVEL_NEXT_CHAPTER_ENABLED",
+			"full_journey": false,
+			"hard": false,
+			"initial_checkpoint_hash": "bd7151f268d37d044fa00e9ec0d1241065151d807aacc46ce4ba48de605fda70",
+			"initial_fixture": "journey/level-next-initial-checkpoint.json",
+			"key": "level-next@1",
+			"level_id": "level-next",
+			"level_version": 1,
+			"max_branches": 7,
+			"premium": true,
+			"recording_version": 7,
+			"simulation_version": 20,
+			"stage_count": 5,
+			"supported_simulation_versions": [
+				20,
+				25
+			],
+			"unlock_fruits": 0
+		},
 		"long-way-home@3": {
 			"definition_fixture": "journey/long-way-home-v3-definition.json",
 			"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
@@ -250,29 +273,6 @@
 			"supported_simulation_versions": [
 				21,
 				26
-			],
-			"unlock_fruits": 0
-		},
-		"sleeping-lighthouse@3": {
-			"definition_fixture": "journey/sleeping-lighthouse-v3-definition.json",
-			"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
-			"family": "journey",
-			"flag": "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED",
-			"full_journey": false,
-			"hard": true,
-			"initial_checkpoint_hash": "4db8f2d820250a57c61b4fb1a4146686e3dff3be5f878e5f34831488895cf7db",
-			"initial_fixture": "journey/sleeping-lighthouse-v3-initial-checkpoint.json",
-			"key": "sleeping-lighthouse@3",
-			"level_id": "sleeping-lighthouse",
-			"level_version": 3,
-			"max_branches": 7,
-			"premium": true,
-			"recording_version": 7,
-			"simulation_version": 20,
-			"stage_count": 6,
-			"supported_simulation_versions": [
-				20,
-				25
 			],
 			"unlock_fruits": 0
 		},
@@ -378,7 +378,7 @@
 		"conservatory@2",
 		"the-wishing-well@2",
 		"long-way-home@3",
-		"sleeping-lighthouse@3",
+		"level-next@1",
 		"turn-of-the-tide@3",
 		"the-falls@1",
 		"fog-marsh@1",

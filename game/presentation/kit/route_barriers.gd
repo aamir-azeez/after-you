@@ -49,6 +49,10 @@ const LOCK := &"lock"
 ## A step cut at a drop (barrier_refusals.gd drop_off): no barrier wiggles;
 ## the spirit teeters.
 const EDGE := &"edge"
+## A pull that moves nothing (core/journey/simulation.gd _pull_refusal): no barrier, and nobody is bumped.
+const PULL := &"pull"
+## A press of Throw that does not go (barrier_refusals.gd): no barrier wiggles, the spirit bumps.
+const THROW := &"throw"
 ## Layers, as bits of a slot's mask (the shader's UV2.y).
 const POSTS := 1
 const SHUT := 2

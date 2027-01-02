@@ -1,6 +1,6 @@
 import { ApiError, object } from "../protocol";
 import { flagOn, type FlagVar } from "../flags";
-import { longWayHomeV3, longWayHomeV4, conservatoryV2, conservatoryV3, firstStepsV2, fogMarsh, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV3, wishingWellV2, wishingWellV3 } from "./protocol-journey";
+import { longWayHomeV3, longWayHomeV4, conservatoryV2, conservatoryV3, firstStepsV2, fogMarsh, levelNext, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV3, wishingWellV2, wishingWellV3 } from "./protocol-journey";
 import { highAndLowV2, highAndLowV3, rollingHomeV2, houseForTwoV2 } from "./protocol-cooperative";
 import { LEGACY_STAGE_COUNT, type ChapterAdapter, type ChapterKey } from "./chapter-types";
 
@@ -12,8 +12,10 @@ import { LEGACY_STAGE_COUNT, type ChapterAdapter, type ChapterKey } from "./chap
  * 2026-11-29), so a room or record keyed to one answers unsupported_chapter. `full_journey` sells a chapter whose
  * published definition is free as Full Journey (the game's descriptor
  * "full_journey"): its key, pins and advertised `premium` stay the definition's,
- * and every access and Pollen check asks paid(). */
-export const CHAPTERS: readonly { readonly adapter: ChapterAdapter; readonly flag: FlagVar | ""; readonly full_journey?: true }[] = Object.freeze([
+ * and every access and Pollen check asks paid(). `until` marks a level the game has replaced (replaced-levels.ts): no app
+ * from that version on has it, so its row, files, flag and rates go once the lowest version the game lets play is that one
+ * on every store. */
+export const CHAPTERS: readonly { readonly adapter: ChapterAdapter; readonly flag: FlagVar | ""; readonly full_journey?: true; readonly until?: string }[] = Object.freeze([
   { adapter: longWayHomeV3, flag: "LONG_WAY_HOME_V3_CHAPTER_ENABLED" },
   { adapter: turnOfTheTideV3, flag: "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED", full_journey: true },
   { adapter: conservatoryV2, flag: "CONSERVATORY_V2_CHAPTER_ENABLED" },
@@ -25,11 +27,12 @@ export const CHAPTERS: readonly { readonly adapter: ChapterAdapter; readonly fla
   { adapter: theFalls, flag: "THE_FALLS_CHAPTER_ENABLED" },
   { adapter: fogMarsh, flag: "FOG_MARSH_CHAPTER_ENABLED" },
   { adapter: relayIslesV3, flag: "RELAY_ISLES_V3_CHAPTER_ENABLED" },
-  { adapter: sleepingLighthouseV3, flag: "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED" },
+  { adapter: sleepingLighthouseV3, flag: "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED", until: "0.9.1" },
   { adapter: highAndLowV3, flag: "HIGH_AND_LOW_V3_CHAPTER_ENABLED" },
   { adapter: conservatoryV3, flag: "CONSERVATORY_V3_CHAPTER_ENABLED" },
   { adapter: longWayHomeV4, flag: "LONG_WAY_HOME_V4_CHAPTER_ENABLED" },
   { adapter: wishingWellV3, flag: "THE_WISHING_WELL_V3_CHAPTER_ENABLED" },
+  { adapter: levelNext, flag: "LEVEL_NEXT_CHAPTER_ENABLED" },
 ]);
 /** The levels played alone only (the game's descriptor "solo_only"): their stage ids by level id. They have no rooms, boards or
  * flag; the server only pays their solo clears (player-stats.ts, pollen/routes.ts). test/chapter-manifest.test.ts pins them to the game's. */
@@ -65,6 +68,10 @@ export function sameChapter(a: ChapterKey, b: ChapterKey): boolean {
 /** Whether playing the chapter needs Full Journey: its definition's flag or its row's full_journey. */
 export function paid(entry: ChapterAdapter): boolean {
   return entry.premium || CHAPTERS.find(row => row.adapter === entry)?.full_journey === true;
+}
+/** Whether the game has replaced the chapter's level (CHAPTERS `until`): only older apps still play it. */
+export function replaced(entry: ChapterAdapter): boolean {
+  return CHAPTERS.find(row => row.adapter === entry)?.until !== undefined;
 }
 /** The flag gating this chapter: "" if always creatable, undefined if unknown. */
 export function chapterFlag(entry: ChapterAdapter): FlagVar | "" | undefined {

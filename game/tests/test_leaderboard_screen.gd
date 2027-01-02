@@ -24,8 +24,8 @@ const PLACINGS_PATH := "user://leaderboard-placings-test.json"
 const LOOKS_PATH := "user://leaderboard-looks-test.json"
 const PARTNER := "GGGGGGGGGGGGGGGGGGGGGG"
 
-## The Lighthouse's board.
-var lighthouse_board := Runs.board_key(Registry.LIGHTHOUSE)
+## Long Way Home's board.
+var paid_board := Runs.board_key("long-way-home@4")
 var checks := 0
 var failures := 0
 func _initialize() -> void: _run.call_deferred()
@@ -70,7 +70,7 @@ func _clear(path: String) -> void:
 func _ids_and_times() -> void:
 	# backend/test/leaderboards.test.ts pins the same id for the same room and branch.
 	_check(Runs.entry_id(ROOM, 3) == "950c0a948aa0ab431b848fba650fa348", "a run's id is the server's hash of its room and branch")
-	_check(Runs.board_key(Registry.RELAY) == "relay-isles@3" and Runs.board_key(Registry.LIGHTHOUSE) == "sleeping-lighthouse@3", "a board is a chapter version")
+	_check(Runs.board_key(Registry.RELAY) == "relay-isles@3" and Runs.board_key("long-way-home@4") == "long-way-home@4", "a board is a chapter version")
 	# backend/test/leaderboards.test.ts pins the same keys: a chapter changed since its board opened ranks on a fresh one.
 	var relay_hash := str(Registry.descriptor(Registry.RELAY).definition_hash)
 	Runs._opened = {"relay-isles@3": "0".repeat(64)}
@@ -80,9 +80,9 @@ func _ids_and_times() -> void:
 	_check(Runs.run_time(Registry.RELAY, relay) == {"ticks": 1057, "assisted": true}, "a run's time counts each stage once on its shared timeline, and catch assistance marks it")
 	var unassisted := _without_catches(relay)
 	_check(Runs.run_time(Registry.RELAY, unassisted) == {"ticks": 1057, "assisted": false}, "a run played with every turn's catches off is not assisted")
-	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json"))
-	_check(Runs.run_time(Registry.LIGHTHOUSE, chain) == {"ticks": 5279, "assisted": true}, "a Lighthouse run is timed like any other")
-	_check(Runs.run_time(Registry.LIGHTHOUSE, chain.proof.checkpoint).is_empty(), "an unfinished run has no time")
+	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/long-way-home-v4-final-checkpoint.json"))
+	_check(Runs.run_time("long-way-home@4", chain) == {"ticks": 1971, "assisted": true}, "a Long Way Home run is timed like any other")
+	_check(Runs.run_time("long-way-home@4", chain.proof.checkpoint).is_empty(), "an unfinished run has no time")
 	_check(Runs.time_text(0) == "0:00.0" and Runs.time_text(1470) == "0:49.0" and Runs.time_text(1801) == "1:00.0" and Runs.time_text(1803) == "1:00.1", "times read as minutes, seconds and tenths")
 
 func _snapshot(room: String, branch: int, checkpoint: Dictionary, complete: bool = true, guest: Variant = "GGGGGGGGGGGGGGGGGGGGGG") -> Dictionary:
@@ -98,24 +98,24 @@ func _without_catches(checkpoint: Dictionary) -> Dictionary:
 	return played
 
 func _own_runs() -> void:
-	var final := _without_catches(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/sleeping-lighthouse-v3-final-checkpoint.json")))
-	Runs.note(OWNER, _snapshot(ROOM, 1, final, false), Registry.LIGHTHOUSE)
-	Runs.note(OWNER, _snapshot(ROOM, 1, final, true, null), Registry.LIGHTHOUSE)
+	var final := _without_catches(JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/long-way-home-v4-final-checkpoint.json")))
+	Runs.note(OWNER, _snapshot(ROOM, 1, final, false), "long-way-home@4")
+	Runs.note(OWNER, _snapshot(ROOM, 1, final, true, null), "long-way-home@4")
 	_check(Runs.runs_of(OWNER).is_empty(), "a room still in play or without a partner is not a run")
-	Runs.note(OWNER, _snapshot(ROOM, 1, final), Registry.LIGHTHOUSE)
-	Runs.note(OWNER, _snapshot(ROOM, 1, final), Registry.LIGHTHOUSE)
-	Runs.note(OWNER, _snapshot(ROOM, 2, final), Registry.LIGHTHOUSE)
-	var mine := Runs.on_board(OWNER, lighthouse_board)
-	_check(mine.size() == 2 and mine[0].entry_id == Runs.entry_id(ROOM, 1) and mine[0].ticks == 5279, "each finished branch is one run, kept once: %s" % [mine])
+	Runs.note(OWNER, _snapshot(ROOM, 1, final), "long-way-home@4")
+	Runs.note(OWNER, _snapshot(ROOM, 1, final), "long-way-home@4")
+	Runs.note(OWNER, _snapshot(ROOM, 2, final), "long-way-home@4")
+	var mine := Runs.on_board(OWNER, paid_board)
+	_check(mine.size() == 2 and mine[0].entry_id == Runs.entry_id(ROOM, 1) and mine[0].ticks == 1971, "each finished branch is one run, kept once: %s" % [mine])
 	Runs.use_path(RUNS_PATH)
-	_check(Runs.on_board(OWNER, lighthouse_board).size() == 2 and Runs.runs_of("someone-else").is_empty(), "runs survive a restart and stay per player")
+	_check(Runs.on_board(OWNER, paid_board).size() == 2 and Runs.runs_of("someone-else").is_empty(), "runs survive a restart and stay per player")
 	# Account deletion forgets one player's runs, straight after a start too; the other players' runs stay.
-	Runs.note(PARTNER, _snapshot(ROOM, 1, final), Registry.LIGHTHOUSE)
+	Runs.note(PARTNER, _snapshot(ROOM, 1, final), "long-way-home@4")
 	_check(Runs.runs_of(PARTNER).size() == 1, "the partner keeps their own run on a shared phone")
 	Runs.use_path(RUNS_PATH)
 	Runs.clear_owner(PARTNER)
 	Runs.use_path(RUNS_PATH)
-	_check(Runs.runs_of(PARTNER).is_empty() and Runs.on_board(OWNER, lighthouse_board).size() == 2, "forgetting a player (account deletion) drops only their runs")
+	_check(Runs.runs_of(PARTNER).is_empty() and Runs.on_board(OWNER, paid_board).size() == 2, "forgetting a player (account deletion) drops only their runs")
 	var damaged := "user://leaderboard-runs-damaged-test.json"
 	var file := FileAccess.open(damaged, FileAccess.WRITE)
 	file.store_string("{damaged")
@@ -153,16 +153,16 @@ func _screen() -> void:
 	var api := FakeApi.new()
 	root.add_child(api)
 	var mine := Runs.entry_id(ROOM, 1)
-	var view := {"schema_version": 1, "board": lighthouse_board, "checking": [Runs.entry_id(ROOM, 2)], "top": [
+	var view := {"schema_version": 1, "board": paid_board, "checking": [Runs.entry_id(ROOM, 2)], "top": [
 		{"rank": 1, "entry_id": "a".repeat(32), "ticks": 900, "finished_on": "2026-10-19", "names": ["Ada", "Bo"], "gold_leaf": true},
-		{"rank": 2, "entry_id": mine, "ticks": 5279, "finished_on": "2026-10-20", "names": null, "gold_leaf": false, "looks": [{"hat": "daisy"}, {"hat": "seashell"}]},
+		{"rank": 2, "entry_id": mine, "ticks": 1971, "finished_on": "2026-10-20", "names": null, "gold_leaf": false, "looks": [{"hat": "daisy"}, {"hat": "seashell"}]},
 		{"rank": 3, "entry_id": "c".repeat(32), "ticks": 3600, "finished_on": "2026-10-21", "names": null, "gold_leaf": false, "looks": [{"hat": "straw_hat"}, {"hat": "daisy"}]}]}
 	TurnLooks.shared().note_member(PARTNER, {"hat": "straw_hat"})
-	api.replies["GET /v1/leaderboards/" + lighthouse_board] = {"ok": true, "data": view}
+	api.replies["GET /v1/leaderboards/" + paid_board] = {"ok": true, "data": view}
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
+	screen.chapter_filter = func(key: String) -> bool: return key == "long-way-home@4"
 	root.add_child(screen)
 	for frame in range(10): await process_frame
 	var board: Node = screen.find_child("LeaderboardBoard", true, false)
@@ -184,7 +184,7 @@ func _screen() -> void:
 	var unlisted_pips := unlisted.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
 	_check(unlisted_pips.size() == 2 and unlisted_pips[0].own and unlisted_pips[1].outfit == {"hat": "straw_hat"}, "Your best on a run the board does not list dresses the partner in the look this phone last heard for them")
 	unlisted.free()
-	_check(own != null and _texts(own).has("2") and _texts(own).has(Runs.time_text(5279)), "Your best is pinned with its rank")
+	_check(own != null and _texts(own).has("2") and _texts(own).has(Runs.time_text(1971)), "Your best is pinned with its rank")
 	_check(screen.find_child("LeaderboardWaiting", true, false) == null and not screen.find_child("LeaderboardChecking", true, false).visible, "a run listed as checking that is no faster than the pair's ranked run shows no clock and no checking card")
 	var celebration: Node = screen.find_child(Celebration.NODE_NAME, true, false)
 	var pips := screen.find_children("*", "SubViewport", true, false).filter(func(view: Node) -> bool: return celebration == null or not celebration.is_ancestor_of(view))
@@ -192,10 +192,10 @@ func _screen() -> void:
 	_check(screen.find_child(Celebration.NODE_NAME, true, false) != null, "this player's confirmed second place is celebrated")
 	var avatars := screen.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
 	_check(avatars.size() == 8 and avatars.all(func(pip: Node) -> bool: return pip.still), "two still pips a row: %d" % avatars.size())
-	var reads := api.requests.filter(func(item: Array) -> bool: return item[1] == "/v1/leaderboards/" + lighthouse_board).size()
+	var reads := api.requests.filter(func(item: Array) -> bool: return item[1] == "/v1/leaderboards/" + paid_board).size()
 	screen._load(false)
 	for frame in range(4): await process_frame
-	_check(api.requests.filter(func(item: Array) -> bool: return item[1] == "/v1/leaderboards/" + lighthouse_board).size() == reads, "a board read a moment ago is not asked for again")
+	_check(api.requests.filter(func(item: Array) -> bool: return item[1] == "/v1/leaderboards/" + paid_board).size() == reads, "a board read a moment ago is not asked for again")
 	BackLayers.close_top(screen.get_parent())
 	await process_frame
 	_check(is_instance_valid(screen) and not screen.is_queued_for_deletion(), "Back leaves the celebration first")
@@ -216,14 +216,14 @@ func _locked_chapters() -> void:
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.RELAY, Registry.LIGHTHOUSE, CONSERVATORY]
+	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.RELAY, "long-way-home@4", CONSERVATORY]
 	screen.chapter_lock_reason = func(key: String) -> String: return "" if key == Registry.RELAY else "Locked here."
 	var said: Array = []
 	screen.notice.connect(func(text: String, _news: bool) -> void: said.append(text))
 	root.add_child(screen)
 	for frame in range(6): await process_frame
 	var open_card: Button = screen.find_child("Chapter_" + Runs.board_key(Registry.RELAY).replace("@", "_"), true, false)
-	var locked_card: Button = screen.find_child("Chapter_" + Runs.board_key(Registry.LIGHTHOUSE).replace("@", "_"), true, false)
+	var locked_card: Button = screen.find_child("Chapter_" + Runs.board_key("long-way-home@4").replace("@", "_"), true, false)
 	_check(open_card != null and locked_card != null, "a locked chapter stays listed")
 	if open_card == null or locked_card == null:
 		screen.free()
@@ -244,7 +244,7 @@ func _locked_chapters() -> void:
 			_check(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= name_label.size.x + 0.5, "a chapter name's words never split: %s at %d in %.0f" % [word, size, name_label.size.x])
 	locked_card.pressed.emit()
 	_check(screen._selected == Registry.RELAY, "a tap on a locked chapter changes nothing")
-	screen._choose(Registry.LIGHTHOUSE)
+	screen._choose("long-way-home@4")
 	_check(screen._selected == Registry.RELAY, "choosing a locked chapter is refused")
 	screen.free()
 	api.free()
@@ -255,7 +255,7 @@ func _waiting_first() -> void:
 	var relay := Runs.entry_id("RRRRRRRRRRRRRRRRRRRRRR", 1)
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"schema_version": 1, "players": {OWNER: [
-		{"board": lighthouse_board, "entry_id": waiting, "ticks": 1470, "assisted": false, "finished_at": Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) - 30) + "Z", "partner": PARTNER},
+		{"board": paid_board, "entry_id": waiting, "ticks": 1470, "assisted": false, "finished_at": Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) - 30) + "Z", "partner": PARTNER},
 		{"board": "relay-isles@3", "entry_id": relay, "ticks": 5000, "assisted": false, "finished_at": "2026-10-20T10:00:00Z", "partner": PARTNER}]}}))
 	file.close()
 	Runs.use_path(path)
@@ -263,13 +263,13 @@ func _waiting_first() -> void:
 	root.add_child(api)
 	var top := [{"rank": 1, "entry_id": "f".repeat(32), "ticks": 2000, "finished_on": "2026-10-19", "names": ["Cy", "Di"], "gold_leaf": true},
 		{"rank": 2, "entry_id": "e".repeat(32), "ticks": 2100, "finished_on": "2026-10-19", "names": null, "gold_leaf": false}]
-	api.replies["GET /v1/leaderboards/" + lighthouse_board] = {"ok": true, "data": {"schema_version": 1, "board": lighthouse_board, "top": top, "checking": [waiting]}}
+	api.replies["GET /v1/leaderboards/" + paid_board] = {"ok": true, "data": {"schema_version": 1, "board": paid_board, "top": top, "checking": [waiting]}}
 	var screen := Screen.new()
 	screen.client = Client.new(api, OWNER)
 	screen.client._views["relay-isles@3"] = {"at": Time.get_ticks_msec(), "view": {"schema_version": 1, "board": "relay-isles@3", "checking": [],
 		"top": [{"rank": 3, "entry_id": relay, "ticks": 5000, "finished_on": "2026-10-20", "names": ["Ada", "Bo"], "gold_leaf": false}]}}
 	screen.player_id = OWNER
-	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
+	screen.chapter_filter = func(key: String) -> bool: return key == "long-way-home@4"
 	root.add_child(screen)
 	for frame in range(10): await process_frame
 	var board: Node = screen.find_child("LeaderboardBoard", true, false)
@@ -283,7 +283,7 @@ func _waiting_first() -> void:
 	var card: Control = screen.find_child("LeaderboardChecking", true, false)
 	_check(card != null and card.visible and _texts(card).has(Runs.time_text(1470)), "the checking card shows the waiting run's time")
 	# The check fails: the board lists it nowhere.
-	api.replies["GET /v1/leaderboards/" + lighthouse_board] = {"ok": true, "data": {"schema_version": 1, "board": lighthouse_board, "top": top, "checking": []}}
+	api.replies["GET /v1/leaderboards/" + paid_board] = {"ok": true, "data": {"schema_version": 1, "board": paid_board, "top": top, "checking": []}}
 	screen._load(true)
 	for frame in range(6): await process_frame
 	first = board.find_child("LeaderboardRow1", true, false)

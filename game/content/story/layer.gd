@@ -29,11 +29,12 @@ extends RefCounted
 ##              "lit": [what stays bright in it: "pips", "goal", somebody's id, a place of the talk file's "spots", or {"at": [x, z] or
 ##              [x, z, floor], "up": cm over that floor, "wide": cm its light goes, "clear": 0..1}]
 ##   "walks":   {trigger: {speaker: [x, z] cm}}: where they walk to as that talk begins, to be out of the way of what it is about.
-##   "calls":   {trigger: {"whistle", "from", "looks": [{"look", "variant", "from"}, ...], "to", "small"}}: that talk is with somebody who is far
+##   "calls":   {trigger: {"whistle", "from", "looks": [{"look", "variant", "from"}, ...], "to", "small", "shows"}}: that talk is with somebody who is far
 ##              away. A round window (as in "pictures") shows them from the first look's "from" to the line "to", also while the pips
 ##              answer; without them it is the whole talk. Each look goes in at its "from"; both count as in "airs", or go by a mark.
 ##              The call's own "from": the whistle waits for that line, when whoever is in view needs no window.
-##              "small": the smallest window, for a long one. A picture of the script in between is shown in that same window.
+##              "small": the smallest window, for a long one. "shows": [the names of pieces of the level it is about]: the view has them
+##              whole beside whoever is here, where they fit, and the window is over none of them. A picture of the script in between is shown in that same window.
 ##              "whistle": "blown", the pip who says the first line blows it, and the window springs out of it before the first word;
 ##              "hangs", it toots by the side of a pip who is busy (at a goal), at the first line even when the first look comes later; "off", held up on the first line and gone with a pop, with
 ##              no looks; left out, the window opens by itself. It stays out by the pip's side until the talk is over

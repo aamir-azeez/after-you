@@ -26,7 +26,7 @@ const FILL_TO_AMBIENT := 0.25
 const PRESETS := {
 	# The meadow day of Home, First Steps and the Relay Isles.
 	"day": {"sky": Color("123a3d"), "ambient": Color("c4e0d1"), "ambient_energy": 0.26, "sun": Color("fff0cb"), "sun_energy": 0.65, "bounce": Color("8ebbb2"), "bounce_energy": 0.24, "stars": Color("c1ddbd"), "accent": "petals", "accent_color": Color("f3c6cf")},
-	# The Sleeping Lighthouse night, which every physical chapter inherited.
+	# The night every physical chapter inherited.
 	"night": {"sky": Color("111e32"), "ambient": Color("b0c9df"), "ambient_energy": 0.42, "sun": Color("c4d9ef"), "sun_energy": 0.72, "bounce": Color("859cba"), "bounce_energy": 0.28, "stars": Color("8aabc0"), "accent": "fireflies", "accent_color": Color("ffe9a8"), "glints": 1.0},
 	# The Wishing Well dusk.
 	"dusk": {"sky": Color("2b2945"), "ambient": Color("aeb3cf"), "ambient_energy": 0.42, "sun": Color("f4d9bf"), "sun_energy": 0.72, "bounce": Color("8e95c6"), "bounce_energy": 0.3, "stars": Color("e7c48e"), "accent": "fireflies", "accent_color": Color("ffe9a8"), "glints": 1.0},
@@ -47,6 +47,8 @@ const PRESETS := {
 	# fog's own pale blue-grey, so no dark shows past the marsh. Lamp light on
 	# the ground draws under the cover ("glow_order", kit/soft_mist.gd).
 	"fog": {"cover": {"color": Color("f2f6f4"), "deep": Color("c4d4d1"), "density": 0.95, "edge": 0.6}, "glow_order": -2, "sky": Color("c3d4d2"), "ambient": Color("dfe7e3"), "ambient_energy": 0.46, "sun": Color("f2eedc"), "sun_energy": 0.54, "bounce": Color("b0c6c2"), "bounce_energy": 0.30, "stars": Color("eef4ec"), "accent": "dust", "accent_color": Color("eef4ec")},
+	# A plain day by the sea: the meadow's own light under a pale sky (content/dressing/skies.gd).
+	"sea_day": {"vista": "sea_day", "sky": Color("bcdde8"), "ambient": Color("e3e2c8"), "ambient_energy": 0.34, "sun": Color("fff0cb"), "sun_energy": 0.72, "bounce": Color("a6c4b0"), "bounce_energy": 0.24, "stars": Color("ffffff")},
 	# The space levels. "vista" names their sky (content/dressing/skies.gd): its own shader and far things stand in for the
 	# space backdrop's islands; "sky" is only what stands behind before it is drawn.
 	"moon_dawn": {"vista": "moon_dawn", "sky": Color("d9a5bd"), "ambient": Color("f0d9e2"), "ambient_energy": 0.38, "sun": Color("fff0d6"), "sun_energy": 0.68, "bounce": Color("c9a4cf"), "bounce_energy": 0.26, "stars": Color("fff6e4")},

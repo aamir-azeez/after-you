@@ -8,7 +8,7 @@ const DuelsClient = preload("res://services/duels_client.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
-const BOARD := "sleeping-lighthouse@3"
+const BOARD := "long-way-home@4"
 ## The window shapes: the owner's test window, the base 16:9, a narrow phone and a tablet.
 const SIZES := [Vector2i(1311, 697), Vector2i(1280, 720), Vector2i(960, 540), Vector2i(1024, 768)]
 ## Controls outside the right panel's own area, by name; each must hold its rect across a tab switch.

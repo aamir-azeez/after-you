@@ -259,7 +259,7 @@ func _solo_worker(holder: Array) -> Thread:
 func _start_journal_loader(holder: Array) -> Thread:
 	var loader := JournalLoader.new()
 	holder.append(loader)
-	_check(loader.start(RelayJourney.new("user://thread-safety-journal.json", null, Registry.LIGHTHOUSE)) == OK, "Journal loader starts")
+	_check(loader.start(RelayJourney.new("user://thread-safety-journal.json", null, "long-way-home@4")) == OK, "Journal loader starts")
 	return loader._thread
 
 ## Releases the owner the way the app does: a screen leaves the tree and is

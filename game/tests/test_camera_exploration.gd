@@ -206,7 +206,7 @@ func _test_worlds() -> void:
 		[World, HomeLayout.LEVEL],
 		[Registry.world_script(Registry.FIRST_STEPS), Registry.definition(Registry.FIRST_STEPS)],
 		[Registry.world_script(Registry.RELAY), Registry.definition(Registry.RELAY)],
-		[Registry.world_script(Registry.LIGHTHOUSE), Registry.definition(Registry.LIGHTHOUSE)]
+		[Registry.world_script("long-way-home@4"), Registry.definition("long-way-home@4")]
 	]
 	for entry: Array in cases:
 		var viewport := SubViewport.new()

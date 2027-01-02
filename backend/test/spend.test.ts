@@ -15,7 +15,7 @@ const FIXTURE: Catalog = checkedCatalog({
     daisy_pin: item("hat", "uncommon", { set: "meadow" }),
     petal_trail: item("body", "rare", { set: "meadow" }),
     meadow_draft: item("leaf", "epic", { set: "meadow", released: false }),
-    lamp: item("hat", "special", { unlock: "sleeping-lighthouse", set: "shore" }),
+    lamp: item("hat", "special", { unlock: "level-next", set: "shore" }),
     shell: item("hat", "common", { set: "shore" }),
     ribbon: item("hat", "earned"),
     hidden: item("hat", "common", { released: false })
@@ -98,8 +98,8 @@ describe("spend maths", () => {
   it("sells a Special only after its chapter is cleared, alone or in its set", () => {
     expect(quote({ kind: "item", id: "lamp" }, holding(), FIXTURE)).toMatchObject({ ok: false, status: 403, code: "pollen_locked" });
     expect(quote({ kind: "set", id: "shore" }, holding(), FIXTURE)).toMatchObject({ ok: false, code: "pollen_locked" });
-    expect(quote({ kind: "item", id: "lamp" }, holding([], ["sleeping-lighthouse"]), FIXTURE)).toMatchObject({ ok: true, value: { cost: 100000 } });
-    expect(quote({ kind: "set", id: "shore" }, holding([], ["sleeping-lighthouse"]), FIXTURE)).toMatchObject({ ok: true, value: { full: 101000, cost: 85800 } });
+    expect(quote({ kind: "item", id: "lamp" }, holding([], ["level-next"]), FIXTURE)).toMatchObject({ ok: true, value: { cost: 100000 } });
+    expect(quote({ kind: "set", id: "shore" }, holding([], ["level-next"]), FIXTURE)).toMatchObject({ ok: true, value: { full: 101000, cost: 85800 } });
     // Owning the locked piece already leaves only the open one to buy.
     expect(quote({ kind: "set", id: "shore" }, holding(["lamp"]), FIXTURE)).toMatchObject({ ok: true, value: { pieces: ["shell"], cost: 1000 } });
     expect(quote({ kind: "item", id: "lighthouse_lamp" }, holding())).toMatchObject({ ok: false, code: "pollen_locked" });

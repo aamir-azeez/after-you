@@ -22,6 +22,8 @@ var reduced := false
 ## (1 right, -1 left): it starts there, so it never covers what makes the noise.
 var follow: Callable
 var side := 1.0
+## How many times as big as a word is: for something huge.
+var grow := 1.0
 ## The part of the parent it stays in.
 var room: Callable
 var _word := Label.new()
@@ -54,7 +56,7 @@ func place() -> void:
 	_word.size = _word.get_combined_minimum_size()
 	size = _word.size
 	pivot_offset = size * 0.5
-	var grown := clampf(minf((get_parent() as Control).size.x / 1600.0, (get_parent() as Control).size.y / 720.0), 0.7, 1.4)
+	var grown := clampf(minf((get_parent() as Control).size.x / 1600.0, (get_parent() as Control).size.y / 720.0), 0.7, 1.4) * grow
 	var pop := 1.0 if reduced else Motion.ease("back", clampf(_age / POP, 0.0, 1.0))
 	var shake := 0.0 if reduced else maxf(0.0, 1.0 - _age / RATTLE)
 	scale = Vector2.ONE * grown * lerpf(0.3, 1.0, pop)

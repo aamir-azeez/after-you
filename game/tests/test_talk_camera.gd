@@ -61,6 +61,7 @@ func _run() -> void:
 	_absent()
 	_aside()
 	_beside()
+	_with_a_thing()
 	_after_black()
 	_big()
 	_far()
@@ -315,6 +316,24 @@ func _beside() -> void:
 		shot.clear_side(0.0)
 		shot.speak("p1", false, "", Vector3.INF, CALM)
 		_same(shot._view, shot._wide, "and is the shared view again after")
+		_close(shot)
+
+## What a call is about is in the picture with everybody while its window is up, clear of the window and the panel; one too big for that changes nothing.
+func _with_a_thing() -> void:
+	var box := AABB(Vector3(1.0, -1.5, 2.5), Vector3(1.6, 1.4, 1.2))
+	for thing: AABB in [box, AABB(Vector3(-60, 0, 0), Vector3(120, 1, 1))]:
+		var shot := _open()
+		shot.speak("p0", false, "", Vector3.INF, CALM)
+		shot.clear_side(0.5)
+		var without: Dictionary = shot._view
+		shot.clear_side(0.5, [], [thing])
+		if thing != box:
+			_same(shot._view, without, "A thing that fits in no view is left out")
+			_close(shot)
+			continue
+		var seen := range(8).map(func(index: int) -> Rect2: return TalkShot._on_screen(shot._view, thing.get_endpoint(index), 0.0, shot._aspect(), 0.0))
+		_check(seen.all(func(at: Rect2) -> bool: return Rect2(-1.0 + 2.0 * 0.5 / shot._aspect(), -1.0 + 2.0 * TalkShot.UNDER_PANEL, 2.0 - 2.0 * 0.5 / shot._aspect(), 2.0 - 2.0 * TalkShot.UNDER_PANEL).has_point(at.position)), "All of it is beside the window and over the panel: %s" % [seen])
+		_check(_all_whole(shot, shot._view) and STANDS.keys().all(func(id: String) -> bool: return TalkShot._on_screen(shot._view, STANDS[id], 1.0, shot._aspect()).position.x >= -1.0 + 2.0 * 0.5 / shot._aspect() - 0.01), "and so is everybody")
 		_close(shot)
 
 ## A line marked as a big moment has the camera go in on whoever says it, to one side of the screen; unmarked it does not.

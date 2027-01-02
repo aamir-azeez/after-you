@@ -201,6 +201,7 @@ func _run() -> void:
 	_timed(_test_playback_stepper)
 	_timed(_test_carried_arrival)
 	_timed(_test_doze_only_live)
+	_timed(_test_ride_doze)
 	if not to_ring.is_empty():
 		for way: String in ["play", "fast_forward", "skip", "pause"]: _timed(_test_watch_screen.bind(way))
 	for reduced: bool in [false, true]:
@@ -668,10 +669,85 @@ func _test_doze_only_live() -> void:
 	wait.show(state.call(5, "p0", true), true)
 	_check(world.dozing.keys() == ["p0"], "Only the live pip dozes, at the goal waiting for the replay (%s)" % str(world.dozing.keys()))
 
+## A pip that only rides a cart's deck along dozes until the deck is somewhere it can step off, where a skip and a
+## fast-forward stop too; a touch of the stick wakes it at once, and the end of the friend's replay does.
+func _test_ride_doze() -> void:
+	var world := KeyedDozeWorld.new()
+	var wait := MemoryWait.new()
+	wait.world = world
+	wait.skip_budget_usec = 1 << 40
+	# The deck rolls from tick 10 to 60, stands 5 ticks by a floor, rolls to 100 and stands.
+	var state := func(tick: int) -> Dictionary:
+		return {"tick": tick, "role": "b", "active_slot": "p0", "objective_done": false, "complete": false, "finished": false, "riding": tick >= 10 and tick < 60 or tick >= 65 and tick < 100, "players": {"p0": {}, "p1": {"ghost": true}}}
+	var play := func(from: int, to: int, input: Dictionary = {}) -> void:
+		for tick in range(from, to + 1):
+			wait.note_input(input)
+			wait.step(state.call(tick), {}, true)
+	wait.begin("b", 300, true)
+	play.call(1, 9, {"move_x": 1.0})
+	play.call(10, 10 + MemoryWait.RIDE_IDLE - 2)
+	_check(not wait.waiting(), "A rider just let go of the stick is awake")
+	play.call(10 + MemoryWait.RIDE_IDLE - 1, 40)
+	_check(wait.waiting() and wait.riding() and world.dozing.keys() == ["p0"] and world.follows == "", "Then it dozes, and the camera stays with it (%s)" % [world.dozing])
+	_check(wait.remaining_ratio() > 0.9 and not wait.sleeping(), "The bar runs to the end of the friend's replay (%s)" % wait.remaining_ratio())
+	play.call(41, 90)
+	_check(wait.riding(), "A stop too short to step off at leaves it asleep")
+	play.call(91, 100 + MemoryWait.RIDE_LANDED)
+	_check(not wait.waiting() and world.dozing.is_empty(), "It wakes where it can step off, its turn still going")
+	# The stick, or the button, wakes it at once.
+	for touch: Dictionary in [{"move_z": -1.0}, {"interact": true}]:
+		wait.begin("b", 300, true)
+		play.call(1, 40)
+		_check(wait.riding(), "It dozes again")
+		wait.note_input(touch)
+		_check(not wait.waiting() and world.dozing.is_empty(), "A touch wakes it: %s" % [touch])
+	# Skip and Fast-forward stop there too.
+	wait.begin("b", 300, true)
+	play.call(1, 40)
+	var sim := RideSteps.new()
+	sim.tick = 40
+	sim.at = state
+	wait.skipping = true
+	wait.skip_tick(sim, func(_s: Dictionary) -> Dictionary: return {}, func(_input: Dictionary) -> void: _check(false, "A skipped ride plays no arrival"))
+	_check(sim.tick == 60 and not wait.waiting() and not wait.skipping and world.shown == sim.tick, "Skip stops the first tick it can step off, however short the stop (tick %d, shown %d)" % [sim.tick, world.shown])
+	wait.begin("b", 300, true)
+	play.call(1, 58)
+	var forward := [58]
+	wait.fast_forward_tick(func(input: Dictionary) -> void:
+		forward[0] += 1
+		play.call(forward[0], forward[0], input), func() -> bool: return true)
+	_check(forward[0] == 60 and not wait.waiting(), "Fast-forward stops there as well (tick %d)" % forward[0])
+	# Sleep takes over from a ride's doze.
+	wait.begin("b", 300, true)
+	play.call(1, 40)
+	wait.sleep(state.call(40))
+	_check(wait.sleeping() and not wait.riding(), "Sleep pressed on a ride is Sleep's own doze")
+	# The friend's replay is over on the way: nothing left to wait for.
+	wait.begin("b", 50, true)
+	play.call(1, 50)
+	_check(not wait.waiting() and world.dozing.is_empty(), "The end of the friend's replay wakes it")
+	# Nobody dozes in a first turn or once the replay is over.
+	wait.begin("a", 0, true)
+	play.call(1, 50)
+	_check(not wait.waiting(), "With no replay beside it a rider never dozes")
+
+class RideSteps extends RefCounted:
+	var tick := 0
+	var finished := false
+	var error := ""
+	var at: Callable
+	func step(_input: Dictionary) -> Dictionary:
+		tick += 1
+		return at.call(tick)
+
 class KeyedDozeWorld extends Node:
+	var follows := ""
+	var shown := -1
 	var dozing: Dictionary = {}
-	func present(_state: Dictionary, _immediate: bool = false) -> void: pass
-	func show_memory_wait(live: String, _memory: String, _immediate: bool = false) -> void: dozing[live] = true
+	func present(state: Dictionary, _immediate: bool = false) -> void: shown = int(state.get("tick", -1))
+	func show_memory_wait(live: String, memory: String, _immediate: bool = false) -> void:
+		dozing[live] = true
+		follows = memory
 	func end_memory_wait(live: String) -> void: dozing.erase(live)
 	func wake_from_memory_wait(live: String, _reduced: bool) -> void: dozing.erase(live)
 
@@ -798,7 +874,7 @@ var skip_cost: Dictionary = {}
 ## The chapters whose recorded turns wait. The others read objective_done
 ## straight from their snapshot (see objective_done()), and replaying all of
 ## them here would take too long for one suite.
-const SWEEP := [Registry.FIRST_STEPS, Registry.RELAY, "long-way-home@3", "the-wishing-well@2", Registry.LIGHTHOUSE]
+const SWEEP := [Registry.FIRST_STEPS, Registry.RELAY, "long-way-home@3", "the-wishing-well@2", "long-way-home@4"]
 func _test_every_chapter() -> void:
 	for key: String in SWEEP:
 		var level := Registry.definition(key)

@@ -10,9 +10,9 @@ const ISLET := [
 ## A prop on a bench.
 const LEAVES := {"kind": "story_bit", "model": "story_bits", "part": "two_leaves", "at": [-404, 904], "surface": "partner-bank", "y": 38, "rot": 90, "as_put": true}
 
-## Far off past the left end of the house, in open sky, hidden until a line is about its place.
+## Far off past the left end of the house, in open sky, hidden until a line is about its place (one model, content/space/set_40.gd).
 const FAR_SHORE := [
-	{"kind": "lighthouse", "at": [1547, -838], "y": -78, "size": 0.2, "far": true, "tall": 1.35, "until": "lighthouse"},
+	{"kind": "40_far_view", "at": [1587, -838], "y": -64, "size": 0.2, "rot": 128, "as_put": true, "until": "far_shore"},
 ]
 ## What stays bright in the dark air.
 const LIT := ["goal", "pips", {"at": [1360, -64], "up": 82, "wide": 120}, {"at": [1547, -838], "up": 0, "wide": 150, "clear": 0.6}]

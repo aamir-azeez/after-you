@@ -30,7 +30,7 @@ const WRITE_ENV := "AFTER_YOU_WRITE_GOLDEN"
 const MAX_DIFFERENCES := 300
 
 ## Chapters whose registry outputs, replays, worlds and sounds are pinned.
-const PINNED: Array[String] = ["first-steps@2", "relay-isles@3", "high-and-low@2", "rolling-home@2", "a-house-for-two@2", "conservatory@2", "the-wishing-well@2", "long-way-home@3", "sleeping-lighthouse@3", "turn-of-the-tide@3", "the-falls@1", "fog-marsh@1", "high-and-low@3", "conservatory@3", "long-way-home@4", "pip-school@1", "the-wishing-well@3"]
+const PINNED: Array[String] = ["first-steps@2", "relay-isles@3", "high-and-low@2", "rolling-home@2", "a-house-for-two@2", "conservatory@2", "the-wishing-well@2", "long-way-home@3", "turn-of-the-tide@3", "the-falls@1", "fog-marsh@1", "high-and-low@3", "conservatory@3", "long-way-home@4", "pip-school@1", "the-wishing-well@3"]
 ## PINNED without the story's own levels while the story is off, when they are held back.
 static var GOLDEN_KEYS: Array[String] = pinned(PINNED)
 ## Registered chapters not pinned yet: the unreleased ones (released: false in

@@ -12,7 +12,7 @@ import { meterRows } from "./meter";
 const shared = env as unknown as Record<string, unknown>;
 const ON = configJson({});
 const PAUSED = configJson({ features: ["REPLAY_EXPIRY_PAUSED"] });
-const relay = CHAINS[0], lighthouse = CHAINS[4];
+const relay = CHAINS[0], long = CHAINS[4];
 const DAY = 86_400_000;
 beforeEach(() => { delete shared.CONFIG; });
 afterEach(async () => { delete shared.CONFIG; await reset(); });
@@ -64,19 +64,19 @@ describe("the replay time limit", () => {
 
   it("at the end, with both phones on attempt history, keeps only hashes, the listing and the times, and costs one alarm", async () => {
     shared.CONFIG = ON;
-    const room = await finished(lighthouse);
+    const room = await finished(long);
     for (const who of [HOST, GUEST]) await history(room, who);
     const listed = value(await room.lobbySnapshot(HOST));
     await runOut(room);
     const { rows } = await meterRows({ room }, () => fire(room));
-    // Measured 2026-10-29 on the six stage Lighthouse: one Durable Object request (the alarm), 413 rows read and 44 written.
+    // Measured 2026-10-29 on the six stage level it had then: one Durable Object request (the alarm), 413 rows read and 44 written.
     expect(rows.room.written).toBeLessThan(80);
     expect(rows.room.read).toBeLessThan(600);
     const after = await facts(room);
     // An open turns room keeps each turn as its fingerprint (no runs); only the last closing turn, kept in full until the partner acknowledges it, still carries them.
     expect(after).toMatchObject({ alarm: null, due: null, owned: true });
     expect(after.runs).toBeLessThanOrEqual(1);
-    expect(after.stubs + after.held).toBe(12);
+    expect(after.stubs + after.held).toBe(long.stages.length * 2);
     // Listing, times and hashes stay; the room now reads as finished with its replays gone.
     const relisted = value(await room.lobbySnapshot(HOST)) as { room_id: string; created_at: string; updated_at: string };
     expect([relisted.room_id, relisted.created_at, relisted.updated_at]).toEqual([listed.room_id, listed.created_at, listed.updated_at]);

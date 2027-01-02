@@ -68,7 +68,7 @@ func _check_skies() -> void:
 		sky.dress(name, {}, "one", true)
 		sky.advance(20.0, camera)
 		var meshes := sky.find_children("*", "MeshInstance3D", true, false)
-		_check(not meshes.is_empty() and meshes.all(func(mesh: Node) -> bool: return (mesh as MeshInstance3D).mesh != null), "Every far thing of %s is built" % name)
+		_check(meshes.is_empty() == (Skies.sky(name).far as Array).is_empty() and meshes.all(func(mesh: Node) -> bool: return (mesh as MeshInstance3D).mesh != null), "Every far thing of %s is built" % name)
 		_check(_triangles(sky) <= SKY_TRIANGLES, "The far things of %s take %d triangles, at most %d" % [name, _triangles(sky), SKY_TRIANGLES])
 		sky.free()
 	camera.free()

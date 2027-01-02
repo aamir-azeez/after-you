@@ -15,7 +15,7 @@ class RoutesLobby extends RelayLobbyFlow:
 		return false
 
 func _run() -> void:
-	var expected := ["rolling-home","a-house-for-two","conservatory","long-way-home","sleeping-lighthouse","turn-of-the-tide"]
+	var expected := ["rolling-home","a-house-for-two","conservatory","long-way-home","turn-of-the-tide"]
 	_check(PaidCatalog.keys()==expected,"The Full Journey chapters, in the list's order")
 	var total := 0
 	for key: String in PaidCatalog.keys():
@@ -25,7 +25,7 @@ func _run() -> void:
 		if ResourceLoader.exists(entry.texture):
 			var texture: Texture2D = load(entry.texture)
 			_check(texture.get_width()<=1280 and texture.get_width()*9==texture.get_height()*16,"Each menu asset has a bounded16:9 size: "+key)
-	_check(total==16 and PaidCatalog.entry("legacy-rising-together").is_empty(),"Paid catalog has 16 stages and no earlier islands")
+	_check(total==10 and PaidCatalog.entry("legacy-rising-together").is_empty(),"Paid catalog has 10 stages and no earlier islands")
 	var path := "user://paid-thumbnails-"+Crypto.new().generate_random_bytes(8).hex_encode()+".json"
 	var storage := Storage.new(path)
 	storage.data.settings.haptics=false
@@ -102,7 +102,7 @@ func _gallery(app: Node, viewport: SubViewport, large: bool) -> void:
 		for label: Label in gallery.find_children("*","Label",true,false):
 			label.add_theme_font_size_override("font_size",roundi(float(label.get_theme_font_size("font_size"))*1.5))
 	await _settle()
-	_check(_cards(gallery).size()==6,"Read-only paywall gallery contains every paid entry")
+	_check(_cards(gallery).size()==PaidCatalog.keys().size(),"Read-only paywall gallery contains every paid entry")
 	_check(_rows(gallery).is_empty(),"Pictures do not provide an ungated gameplay or hidden preview action")
 	var screen := Rect2(Vector2.ZERO,Vector2(viewport.size))
 	_check(screen.encloses(gallery.get_global_rect()),"Gallery is bounded at both sizes and text scales")

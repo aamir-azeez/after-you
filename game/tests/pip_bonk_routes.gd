@@ -1,7 +1,7 @@
 extends SceneTree
-## Every level on offer played through where pips bonk, by its routes in tests/routes/bonk/
-## (each names its rules): a first one a stage and its other designed ways. The levels are
-## dealt over the test_pip_bonk_routes_* suites.
+## Every level on offer, and every one still to come that has routes here, played through where
+## pips bonk, by its routes in tests/routes/bonk/ (each names its rules): a first one a stage
+## and its other designed ways. The levels are dealt over the test_pip_bonk_routes_* suites.
 const Registry = preload("res://services/chapter_registry.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const SUITES := 4
@@ -18,6 +18,7 @@ static func of(key: String) -> Dictionary:
 func _initialize() -> void:
 	# Bonk routes are two players' turns: a solo only level has its own suite.
 	var keys := Registry.shared_keys()
+	keys.append_array(Registry.UNRELEASED.filter(func(key: String) -> bool: return not Registry.solo_only(key) and FileAccess.file_exists("res://tests/routes/bonk/%s.json" % key)))
 	for index in range(keys.size()):
 		if index % SUITES == _part(): _level(keys[index])
 	print("PIP BONK ROUTES %d: %d checks, %d failures" % [_part() + 1, checks, failures])

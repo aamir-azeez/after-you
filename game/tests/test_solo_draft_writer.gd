@@ -30,9 +30,9 @@ func _run() -> void:
 	directory = "user://solo-draft-writer-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
 	var families := 0
-	for chapter: String in [CONSERVATORY, WISHING_WELL, Registry.FIRST_STEPS, Registry.RELAY, Registry.LIGHTHOUSE]:
+	for chapter: String in [CONSERVATORY, WISHING_WELL, Registry.FIRST_STEPS, Registry.RELAY, "long-way-home@4"]:
 		if _frozen_exports(chapter, "a"): families += 1
-	_check(families == 5, "Conservatory, the Wishing Well, First Steps, Relay and the Lighthouse are covered (%d)" % families)
+	_check(families == 5, "Conservatory, the Wishing Well, First Steps, Relay and Long Way Home are covered (%d)" % families)
 	var seconds := 0
 	# The Tide covers the journey engine's second turn.
 	for chapter: String in [TURN_OF_THE_TIDE, WISHING_WELL, Registry.FIRST_STEPS]:
@@ -40,7 +40,7 @@ func _run() -> void:
 	_check(seconds == 3, "Second turns, which replay the partner's turn beside them, are covered (%d)" % seconds)
 	_periodic_matches_synchronous(CONSERVATORY)
 	_periodic_matches_synchronous(Registry.FIRST_STEPS)
-	_periodic_matches_synchronous(Registry.LIGHTHOUSE)
+	_periodic_matches_synchronous("long-way-home@4")
 	_in_flight_ordering(WISHING_WELL)
 	await _screen_uses_writer(CONSERVATORY)
 	print("SOLO DRAFT WRITER: %d checks, %d failures" % [checks, failures])

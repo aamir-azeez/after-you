@@ -138,8 +138,8 @@ const SLOTS := {
 	# each built by its kit under presentation/kit/pieces/. A piece behaves the
 	# same in every style; only its look changes.
 	"lever": {"plain": {}, "brass": {}, "winch": {}, "bolt": {}, "lantern": {}},
-	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}, "lens_crank": {}, "ribbon_reel": {}},
-	"pad": {"board": {}, "crank_board": {}, "crank": {}, "plate_crank": {}, "pan": {}, "bellows": {}},
+	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}, "ribbon_reel": {}},
+	"pad": {"board": {}, "crank_board": {}, "crank": {}, "plate_crank": {}, "pan": {}},
 	# A ball pad (kit/pieces/pad.gd BALL_STYLES, assets/models/ball_pads.glb): the floor
 	# piece the shared ball rolls onto. The woven mat is the fallback.
 	"ball_pad": {"woven_mat": {}, "stone_ring": {}, "tile_dish": {}},
@@ -173,15 +173,13 @@ const SLOTS := {
 	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "pipsport_wet": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}, "basket": {"material": "wood"}},
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
-	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
-	# the Lighthouse keep's lens cradle (kit/pieces/socket.gd holder()), or a pad
+	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on), or a pad
 	# a pan holds the item on (the pad is drawn already: only the outline), a tree
 	# stump or a garden bench's seat.
-	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}, "pad": {}, "stump": {}, "bench": {}},
-	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
-	# default) or the keep's timber stand. The mirror turns on its holder in
-	# every style.
-	"mirror": {"post": {}, "keep_stand": {}, "glass_fork": {}},
+	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "pad": {}, "stump": {}, "bench": {}},
+	# What holds a mirror up (kit/pieces/mirror.gd): its post (the default) or a
+	# glass house's fork. The mirror turns on its holder in every style.
+	"mirror": {"post": {}, "glass_fork": {}},
 	# A current's legs: marks on the water, or a hoist's bucket on a rope line
 	# that winds an item up to another floor.
 	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}},

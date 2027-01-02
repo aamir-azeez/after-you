@@ -406,7 +406,7 @@ func _social(size: String) -> void:
 	hub.queue_free()
 	var fake := FakeApi.new()
 	root.add_child(fake)
-	var board := Runs.board_key(Registry.LIGHTHOUSE)
+	var board := Runs.board_key("long-way-home@4")
 	var top: Array = []
 	for index in range(10):
 		top.append({"rank": index + 1, "entry_id": ("%02d" % (index + 1)).repeat(16), "ticks": (198 + index * 3) * 30, "finished_on": "2026-10-20", "names": ["Finn", "Noor"], "gold_leaf": index == 0, "replay_hash": LB_HASH, "looks": [{"hat": "straw_hat"}, {"hat": "daisy"}]})
@@ -415,7 +415,7 @@ func _social(size: String) -> void:
 	var boards := LbScreen.new()
 	boards.client = LbClient.new(fake, PLAYER)
 	boards.player_id = PLAYER
-	boards.chapter_key = Registry.LIGHTHOUSE
+	boards.chapter_key = "long-way-home@4"
 	boards.reduced_motion = true
 	root.add_child(boards)
 	await _settle(12)

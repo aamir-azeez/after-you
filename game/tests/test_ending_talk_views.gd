@@ -1,5 +1,5 @@
 extends "res://tests/test_film_clipping.gd"
-## A picture a film draws for a talk and keeps ("keeps" and "talk_on"): the rest of the talk is told over that view of the
+## A view a film keeps for a talk ("keeps" on a "talk" or a "talk_on"), in a level's opening and in its ending: the rest of the talk is told over that view of the
 ## film's own, so it shows both pips, whole on a phone's screen, their faces turned enough to be seen, above the panel and
 ## neither face, out to its eyes, behind the other pip. Where the pips stand is where the level was finished (tests/test_film_clipping.gd stands them). The film is only
 ## compiled, never played. Every other view of a talk is the talk camera's (presentation/talk/talk_shot.gd).
@@ -24,36 +24,37 @@ func _run() -> void:
 	var only := OS.get_environment("AY_FILM_KEYS")
 	var views := 0
 	for key: String in Registry.keys():
-		var ending := str(Index.data(key).get("ending", ""))
-		if ending.is_empty() or (not only.is_empty() and key not in only.split(",")): continue
-		var data: Dictionary = load(ENDINGS + ending + ".gd").DATA
-		if not data.get("keeps", false) or not EndingScene.whole(data).steps.any(func(step: Dictionary) -> bool: return step.get("do") == "talk_on"): continue
-		views += await _ending(key, ending, data)
+		if not only.is_empty() and key not in only.split(","): continue
+		for film: String in [str(Dressing.STORIES.get(key, {}).get("opening", "")), str(Index.data(key).get("ending", ""))]:
+			if film.is_empty(): continue
+			var data: Dictionary = load(ENDINGS + film + ".gd").DATA
+			if not EndingScene.whole(data).steps.any(func(step: Dictionary) -> bool: return step.get("keeps", false) or step.get("do") == "talk_on" and data.get("keeps", false)): continue
+			views += await _film(key, film, data, film == str(Index.data(key).get("ending", "")))
 	_check(views > 0 or not Index.story_on(), "no kept view of a talk was looked at")
 	print("ENDING TALK VIEWS: %d views, %d checks, %d failures" % [views, checks, failures])
 	quit(1 if failures else 0)
 
-func _ending(key: String, ending: String, data: Dictionary) -> int:
+func _film(key: String, film: String, data: Dictionary, ends: bool) -> int:
 	var level := Registry.definition(key)
-	var index: int = level.stages.size() - 1
+	var index: int = level.stages.size() - 1 if ends else 0
 	var world := await _world(key, index)
 	var snapshot: Dictionary = _started(key, index).snapshot()
-	var finished: Dictionary = ChapterChain.read(key).checkpoints[index + 1]
-	snapshot.mechanisms.merge(finished.mechanisms, true)
+	var finished: Dictionary = ChapterChain.read(key).checkpoints[index + 1] if ends else {"players": {}}
+	if ends: snapshot.mechanisms.merge(finished.mechanisms, true)
 	world.present(snapshot, true)
 	var views := 0
 	# Players finish where they like: also with each on the other's spot.
-	for swapped: bool in [false, true]:
+	for swapped: bool in [false, true] if ends else [false]:
 		var where: Dictionary = finished.players if not swapped else {"p0": finished.players.p1, "p1": finished.players.p0}
 		_stand(world, {}, where)
 		var player := EndingPlayer.new()
 		world.add_child(player)
 		player.set_process(false)
-		_check(player.start(world, data, snapshot), "%s: %s starts" % [key, ending])
+		_check(player.start(world, data, snapshot), "%s: %s starts" % [key, film])
 		var compiled: Dictionary = player.compiled
-		for at: float in compiled.talk_ons.map(func(on: float) -> float: return on + EndingScene.TALK_GAP):
+		for at: float in compiled.keeps:
 			var found := faults(EndingScene.state(compiled, at), Kit.camera_from(Dressing.STORIES.get(key, {}).merged(world.get("dressing") if world.get("dressing") is Dictionary else {})))
-			_check(found.is_empty(), "%s, %s at %.1f s%s: %s" % [key, ending, at, " (spots swapped)" if swapped else "", ", ".join(found)])
+			_check(found.is_empty(), "%s, %s at %.1f s%s: %s" % [key, film, at, " (spots swapped)" if swapped else "", ", ".join(found)])
 			views += 1
 		player.stop()
 		player.free()

@@ -1,5 +1,5 @@
 extends RefCounted
-## Each space level's own models: set_<slot>.gd beside its level file, data only, drawn by presentation/kit/space_set.gd from
+## Each space level's own models, and from 40 up those of levels on the ground (a dressing names them): set_<slot>.gd beside its level file, data only, drawn by presentation/kit/space_set.gd from
 ## assets/models/space/<slot>/. A kind's name starts with its slot ("02_jar"), so a level loads its own set and no other, and a
 ## deleted level takes its set and folder with it.
 ##
@@ -18,8 +18,9 @@ extends RefCounted
 ##            with "works" (kit/pieces/set_works.gd) turn while a pip stands on the board, its link to what it moves.
 ##            {"wide" (m its head is across), "top" (m its head stands), "line" [x, y, z] (where a lift's line ties on)}:
 ##            the whole model is the pad and sinks under a pip
-##   "stand"  {"rest" (how high an item set there lies, m), "reach" (how far it is drawn, m)}: its name is an item spot style
-##   "lever"  {"beside" [x, z] m}: the same beside a plain lever, turned while it is pulled
+##   "stand"  {"rest" (how high an item set there lies, m), "reach" (how far it is drawn, m), "turn"? (degrees an item set there is turned)}: its name is an item spot style
+##   "lever"  {"beside" [x, z] m, "bare"?}: the same beside a plain lever, turned while it is pulled; as a selector's style, while it
+##            shows its first value. "bare" draws no lever of its own: a part of the model is the handle
 ##   "wet"    m: whoever walks that near it leaves footprints in its "color" for a few steps
 ##   "rim"    its name is a big wheel's style (presentation/kit/pieces/rim_wheel.gd ROW says its fields)
 ##   "pan"    {"spring" (its still part), "seat" (m up), "handle" (radians its handle points round from +x)}: its name is a current style, a
@@ -55,7 +56,7 @@ static func row(kind: String) -> Dictionary:
 	return held.KINDS.get(kind, {}) if held != null else {}
 
 ## The field that makes a kind a style of each slot (content/dressing/prop_styles.gd).
-const FIELDS := {"goal": "goal", "carried_item": "item", "lift": "lift", "raft": "raft", "item_spot": "stand", "pad": "pad", "lever": "lever", "rim": "rim", "current": "pan", "deck": "fold"}
+const FIELDS := {"goal": "goal", "carried_item": "item", "lift": "lift", "raft": "raft", "item_spot": "stand", "pad": "pad", "lever": "lever", "selector": "lever", "rim": "rim", "current": "pan", "deck": "fold"}
 
 ## Whether `kind` can be the style of `slot`: a car on wheels ("lift") also serves the "raft" slot.
 static func fits(slot: String, kind: String) -> bool:

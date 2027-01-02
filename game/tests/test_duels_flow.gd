@@ -415,8 +415,8 @@ func _run() -> void:
 	flow.open()
 	await _frames(2)
 	var locked := Client.valid_view(_view({}))
-	locked.chapter = Registry.LIGHTHOUSE
-	locked.board = Registry.LIGHTHOUSE
+	locked.chapter = "long-way-home@4"
+	locked.board = "long-way-home@4"
 	await flow._play(locked)
 	_check(main.relay_lobby_flow.calls.is_empty() and PlayerCopy.DUELS_CHAPTER_CLOSED in main.toasts and flow.is_open(), "a chapter you have not reached is never played")
 	# Accept goes once per tap and the lobby is read again.

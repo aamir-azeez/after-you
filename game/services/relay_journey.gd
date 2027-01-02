@@ -10,6 +10,8 @@ const Typed = preload("res://services/typed_values.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const Archive = preload("res://services/attempt_archive.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Index = preload("res://content/chapters/index.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
 const SoloTally = preload("res://services/solo_tally.gd")
@@ -173,6 +175,7 @@ func load_data() -> void:
 		_hold(str(_storage.last_error))
 		return
 	if not any_existing:
+		if _note.is_empty() and _gone_run_waits(): _note = PlayerCopy.SAVE_BEFORE_UPDATE
 		return
 	var selected: Variant = _storage.data.get("relay")
 	var checked: Dictionary = verified_generations.get(Canonical.digest(selected), {})
@@ -1082,6 +1085,18 @@ func _preserve_unreadable(candidate: String) -> bool:
 ## they were saved (two_pair_proof.gd "outdated") aside the same way.
 func _retired(value: Variant) -> bool:
 	return value is Dictionary and Typed.equal(value.get("level_id"), _level.id) and Typed.equal(value.get("level_version"), _level.version) and Registry.retired(value)
+
+
+## Whether a run of the level this one replaced (a descriptor's "replaces") was under way, in the same mode as this
+## journal: nothing of it plays on here, and its file is never touched.
+func _gone_run_waits() -> bool:
+	var own := Registry.local_path(_chapter_key).get_basename()
+	if own.is_empty() or not _path.begins_with(own): return false
+	for gone: Dictionary in Index.replaced().values():
+		if Index.newest(gone.by) != _chapter_key: continue
+		var journal := str(gone.journal).get_basename() + _path.trim_prefix(own)
+		if LazyScripts.fetch("res://services/solo_run_waiting.gd").under_way(journal, gone.stages.size()): return true
+	return false
 
 
 ## Renames each retired generation, and every archived attempt of a retired

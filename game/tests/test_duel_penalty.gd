@@ -21,7 +21,7 @@ const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
 const NOOR := "NNNNNNNNNNNNNNNNNNNNNN"
-const BOARD := "sleeping-lighthouse@3"
+const BOARD := "long-way-home@4"
 
 var checks := 0
 var failures := 0
