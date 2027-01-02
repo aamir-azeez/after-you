@@ -1870,7 +1870,7 @@ func _owed_stage() -> String:
 ## and the talk follows.
 func _fetch_stage_talk() -> bool:
 	if _owed_stage().is_empty(): return false
-	var now: Dictionary = journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
+	var now: Dictionary = _proven_checkpoint()
 	var pair := CheckpointPairs.pair(chapter_key, now, int(now.get("stage_index", 0)) - 1, 0)
 	var job := Journey.final_scene_job_for(chapter_key, _simulation, definition, now, pair)
 	if job.is_empty(): return false
@@ -2030,7 +2030,7 @@ func _closing_watched() -> void:
 ## checkpoint before it. {} when it cannot be shown.
 func _closing_playback() -> Dictionary:
 	var pairs: Array = _pairs()
-	var final: Dictionary = journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
+	var final: Dictionary = _proven_checkpoint()
 	if pairs.is_empty() or not pairs[-1] is Dictionary: return {}
 	var shown := OpenTurnStore.playback([], OpenTurns.pair_turns(pairs[-1]))
 	var start := Registry.previous_checkpoint(chapter_key, final)
@@ -3953,7 +3953,7 @@ func _start_final_scene() -> bool:
 		# A room's coordinator holds the same verified chain: its final checkpoint
 		# proves the last pair, so the scene is set up from the checkpoint before it.
 		var pairs: Array = _pairs()
-		if not pairs.is_empty(): job = Journey.final_scene_job_for(chapter_key, _simulation, definition, journey.checkpoint(), pairs[-1])
+		if not pairs.is_empty(): job = Journey.final_scene_job_for(chapter_key, _simulation, definition, _proven_checkpoint(), pairs[-1])
 	# A room is checked again from the top (it may have moved on meanwhile).
 	if job.is_empty() or not _start_scene_job(job, _show_completed if online_session == null else _show_ready): return false
 	# The world shows its first state only once the worker is done; its letters still fold with the scenery, as in play.
@@ -3986,9 +3986,16 @@ func _poll_final_scene() -> void:
 ## solo journey whose checkpoints hold no proof cannot change under its own
 ## screen, and keeps reusing its turn.
 func _started_final_turn(last: Dictionary) -> bool:
-	var proof: Variant = journey.checkpoint().get("proof")
+	var proof: Variant = _proven_checkpoint().get("proof")
 	if not proof is Dictionary: return online_session == null
-	return Canonical.same(prior, OpenTurns.closing_memory(last).prior) and Canonical.same(checkpoint, proof.get("checkpoint", {}))
+	# By hash: a room's turn starts from the server's flat copy, and the proof holds it nested.
+	var start := str(proof.get("checkpoint", {}).get("checkpoint_hash", ""))
+	return not start.is_empty() and str(checkpoint.get("checkpoint_hash", "")) == start and Canonical.same(prior, OpenTurns.closing_memory(last).prior)
+
+## The journey's checkpoint with its proof: an open turns room keeps checkpoint() flat (its turns by hash) and nests
+## it again when asked.
+func _proven_checkpoint() -> Dictionary:
+	return journey.full_checkpoint() if journey.has_method("full_checkpoint") else journey.checkpoint()
 
 func _holds_final_turn(last: Dictionary, simulation: RefCounted) -> bool:
 	return simulation != null and str(simulation.get("error")).is_empty() and simulation.get("role") == "b" and Canonical.same(simulation.export_recording(), last.get("b", {})) and str(journey.checkpoint().get("next_stage_id", "x")).is_empty()
