@@ -15,6 +15,7 @@ const DATA := {
 		# The sea, behind everything and up to the track where no floor stands in it.
 		{"kind": "sea", "at": [5600, -2520], "width": 16000, "depth": 3900, "y": -106},
 		{"kind": "sea", "at": [10135, -330], "width": 710, "depth": 480, "y": -104},
+		{"kind": "sea", "at": [12740, -265], "width": 1720, "depth": 610, "y": -104},
 		# The first beach.
 		{"kind": "land", "rect": [-700, -640, 1440, -475], "y": -3, "down": 190, "top": "c9af84", "side": "9c8260", "rough": 14},
 		{"kind": "land", "rect": [-700, -540, 0, -78], "y": -3, "down": 190, "top": "c9af84", "side": "9c8260"},

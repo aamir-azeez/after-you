@@ -93,6 +93,7 @@ func _run() -> void:
 			_lint(key, stage_id, _stage_view(key, stage_id), data)
 		if not StoryRun.again():
 			_check_water_dressing(key, data)
+			_check_shore_end(key, data)
 	_check_built_worlds()
 	_check_coplanar_worlds()
 	# What no story adds to is checked once, in the suite's own run (tests/test_story_lint.gd runs it again).
@@ -133,6 +134,20 @@ func _check_water_dressing(key: String, data: Dictionary) -> void:
 	var path := str(ChapterIndex.data(key).get("water", ""))
 	var bodies: Array = [] if path.is_empty() else load(path).DATA.bodies.map(func(body: Dictionary) -> String: return str(body.id))
 	for boat: Dictionary in data.get("moored_boats", []): _check(str(boat.get("water", "")) in bodies and boat.get("at", []).size() == 2, "A moored boat of %s rides a body of the chapter's water: %s" % [key, boat])
+
+## A shore with the sea behind it ends in the sea too: just past the last land of the level's far end there is water, never
+## the empty backdrop, which the finish card's view shows.
+func _check_shore_end(key: String, data: Dictionary) -> void:
+	var props: Array = data.get("props", {}).get("*", []).filter(func(spec: Variant) -> bool: return spec is Dictionary)
+	var seas: Array = props.filter(func(spec: Dictionary) -> bool: return spec.get("kind") == "sea")
+	var lands: Array = props.filter(func(spec: Dictionary) -> bool: return spec.get("kind") == "land")
+	if seas.is_empty() or lands.is_empty(): return
+	var end: float = lands.map(func(spec: Dictionary) -> float: return float(spec.rect[2])).max()
+	for land: Dictionary in lands.filter(func(spec: Dictionary) -> bool: return float(spec.rect[2]) == end):
+		for step in 5:
+			var past := Vector2(end + 20.0, lerpf(float(land.rect[1]), float(land.rect[3]), step / 4.0))
+			_check(seas.any(func(sea: Dictionary) -> bool:
+				return absf(past.x - float(sea.at[0])) <= float(sea.width) / 2.0 and absf(past.y - float(sea.at[1])) <= float(sea.depth) / 2.0), "The sea goes on past the end of %s's shore at %s" % [key, past])
 
 func _stage_ids(key: String) -> Array:
 	return Placement.stage_ids(key)
