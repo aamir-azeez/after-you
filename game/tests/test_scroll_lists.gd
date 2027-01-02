@@ -216,10 +216,10 @@ func _journey_rows(app: Node, viewport: SubViewport, can_drag: bool) -> void:
 	_check(lists.size() == 1, "Journey chapters use one bounded list at small landscape size")
 	if lists.size() != 1: return
 	var scroll := lists[0] as ScrollContainer
-	# Each chapter is one picture of the grid; a tap on it is its Play.
+	# Each chapter is one picture of the grid, but a solo only one, which is a button beside it; a tap on it is its Play.
 	var families := {}
 	for key: String in Chapters.offered_keys():
-		if not Chapters.solo_scene(key).is_empty(): families[key.get_slice("@", 0)] = true
+		if not Chapters.solo_scene(key).is_empty() and not Chapters.solo_only(key): families[key.get_slice("@", 0)] = true
 	var tiles: Array[Control] = []
 	for tile: Control in picker.tiles: tiles.append(tile)
 	_check(tiles.size() == families.size(), "Journey includes every chapter, one tile each")

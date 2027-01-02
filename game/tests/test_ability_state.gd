@@ -119,10 +119,10 @@ func _reads() -> void:
 	_check(state.level(SERVER, ME, "sleep") == 2, "A late read never takes a level back")
 	var again := AbilityState.new(state.path)
 	_check(again.on(SERVER, ME) and again.level(SERVER, ME, "sleep") == 2 and again.rules(SERVER, ME) == state.rules(SERVER, ME), "A restart keeps the rules and levels")
-	_check(not again.on(SERVER, OTHER) and again.level(SERVER, OTHER, "sleep") == 0, "Another player has their own")
+	_check(not again.on(SERVER, OTHER) and again.level(SERVER, OTHER, "sleep") == AbilityState.free_level("sleep"), "Another player has their own")
 	state.note_view(SERVER, ME, {"balance": 1.0})
 	_check(not state.on(SERVER, ME) and state.level(SERVER, ME, "sleep") == 2, "A read without the part hides abilities and keeps what was bought")
-	_check(state.clear_owner(ME) and AbilityState.new(state.path).level(SERVER, ME, "sleep") == 0, "Deleting the player clears theirs")
+	_check(state.clear_owner(ME) and AbilityState.new(state.path).level(SERVER, ME, "sleep") == AbilityState.free_level("sleep"), "Deleting the player clears theirs")
 
 # --- Wearing -------------------------------------------------------------------------
 
@@ -138,7 +138,8 @@ func _wearing() -> void:
 	var again := AbilityState.new(state.path)
 	_check(again.equipped() == {"id": "sleep", "level": 2}, "A restart keeps what is worn")
 	_check(state.wear(SERVER, ME, "") and state.equipped().is_empty(), "Taking it off leaves none")
-	state.wear(SERVER, ME, "sleep")
+	state.note_spend(SERVER, ME, {"kind": "ability", "id": "swap:1"})
+	state.wear(SERVER, ME, "swap")
 	state.note_view(SERVER, ME, {"balance": 1.0})
 	_check(state.equipped().is_empty(), "While the server does not sell abilities, none is equipped")
 
@@ -283,34 +284,37 @@ func _client(server: Server, abilities: RefCounted) -> RefCounted:
 func _spend() -> void:
 	var server := Server.new()
 	var state := _state("spend")
-	state.note_view(SERVER, ME, part())
+	# One that is never free, at the common prices.
+	var sold := part()
+	sold.abilities.rules.abilities.throw = "common"
+	state.note_view(SERVER, ME, sold)
 	var client := _client(server, state)
-	server.replies = [{"ok": false, "status": 0, "code": "connection_interrupted"}, _ok({"kind": "ability", "id": "sleep:1", "pieces": [], "cost": 5000.0, "currency": "pollen", "balance": 85000.0})]
-	var answer: Dictionary = await client.buy_ability("sleep", 1, 5000)
+	server.replies = [{"ok": false, "status": 0, "code": "connection_interrupted"}, _ok({"kind": "ability", "id": "throw:1", "pieces": [], "cost": 5000.0, "currency": "pollen", "balance": 85000.0})]
+	var answer: Dictionary = await client.buy_ability("throw", 1, 5000)
 	var body: Dictionary = server.sent[0].body if not server.sent.is_empty() else {}
 	_check(answer.ok and server.sent.size() == 2 and server.sent[0].body == server.sent[1].body, "A tap with no answer goes again with the same key and body")
-	_check(body.get("kind") == "ability" and body.get("id") == "sleep:1" and body.get("expected_cost") == 5000 and not body.has("xp") and server.sent[0].path == WardrobeClient.SPEND_PATH, "A first buy sends kind ability, id sleep:1 and the price, no XP: %s" % [body])
-	_check(state.level(SERVER, ME, "sleep") == 1, "The receipt keeps the level")
+	_check(body.get("kind") == "ability" and body.get("id") == "throw:1" and body.get("expected_cost") == 5000 and not body.has("xp") and server.sent[0].path == WardrobeClient.SPEND_PATH, "A first buy sends kind ability, id throw:1 and the price, no XP: %s" % [body])
+	_check(state.level(SERVER, ME, "throw") == 1, "The receipt keeps the level")
 	server.sent.clear()
 	for stage in 20: state.note_stage_finished("")
-	state.wear(SERVER, ME, "sleep")
-	for stage in 20: state.note_stage_finished("sleep")
-	server.replies = [_ok({"kind": "ability", "id": "sleep:2", "pieces": [], "cost": 10000.0, "currency": "pollen", "balance": 75000.0})]
-	var up: Dictionary = await client.buy_ability("sleep", 2, 10000)
-	_check(up.ok and server.sent[0].body.id == "sleep:2" and server.sent[0].body.xp == 20 and server.sent[0].body.expected_cost == 10000, "An upgrade sends the next id, its price and the phone's XP: %s" % [server.sent[0].body])
-	_check(state.level(SERVER, ME, "sleep") == 2 and state.equipped().level == 2, "and the level shows")
+	state.wear(SERVER, ME, "throw")
+	for stage in 20: state.note_stage_finished("throw")
+	server.replies = [_ok({"kind": "ability", "id": "throw:2", "pieces": [], "cost": 10000.0, "currency": "pollen", "balance": 75000.0})]
+	var up: Dictionary = await client.buy_ability("throw", 2, 10000)
+	_check(up.ok and server.sent[0].body.id == "throw:2" and server.sent[0].body.xp == 20 and server.sent[0].body.expected_cost == 10000, "An upgrade sends the next id, its price and the phone's XP: %s" % [server.sent[0].body])
+	_check(state.level(SERVER, ME, "throw") == 2 and state.equipped().level == 2, "and the level shows")
 	server.sent.clear()
-	var wrong: Dictionary = await client.buy_ability("sleep", 3, 49)
+	var wrong: Dictionary = await client.buy_ability("throw", 3, 49)
 	_check(not wrong.ok and wrong.code == "invalid_pollen_spend" and server.sent.is_empty(), "A price that is not the card's is refused here, nothing sent")
 	var skip: Dictionary = await client.buy_ability("swap", 2, 25000)
 	_check(not skip.ok and skip.code == "invalid_pollen_spend" and server.sent.is_empty(), "A step that is not the next one is refused here, nothing sent")
 	server.replies = [{"ok": false, "status": 409, "code": "ability_xp_short"}, {"ok": true, "status": 200, "data": {"schema_version": 1.0, "balance": 75000.0, "earned": 90000.0, "bank": 12.0,
 		"wardrobe": {"items": [], "packs": [], "look": {}, "look_revision": 1.0, "offered": [], "offered_packs": [], "sets": {}, "unlocked": [], "prices": {}},
-		"abilities": {"rules": rules(), "levels": {"sleep": 2.0}}}}]
-	var short: Dictionary = await client.buy_ability("sleep", 3, 50)
+		"abilities": {"rules": rules(), "levels": {"throw": 2.0}}}}]
+	var short: Dictionary = await client.buy_ability("throw", 3, 50)
 	_check(not short.ok and short.code == "ability_xp_short" and server.sent.size() == 2 and server.sent[1].path == WardrobeClient.WALLET_PATH, "xp_short reads the wallet again")
 	_check(short.code in WardrobeClient.STALE, "and is a stale refusal")
 	server.sent.clear()
 	var off_state := _state("spend-off")
-	var off: Dictionary = await _client(server, off_state).buy_ability("sleep", 1, 5000)
+	var off: Dictionary = await _client(server, off_state).buy_ability("throw", 1, 5000)
 	_check(not off.ok and off.code == "abilities_disabled" and server.sent.is_empty(), "Abilities off: refused here, nothing sent")

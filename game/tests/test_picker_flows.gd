@@ -199,7 +199,7 @@ func _reset_beside_offer(app: Node, viewport: SubViewport, safe: Rect2) -> void:
 static func _expected_keys() -> Array[String]:
 	var items: Array[Dictionary] = []
 	for key: String in Chapters.offered_keys():
-		if not Chapters.solo_scene(key).is_empty(): items.append(ChapterArt.entry(key))
+		if not Chapters.solo_scene(key).is_empty() and not Chapters.solo_only(key): items.append(ChapterArt.entry(key))
 	var result: Array[String] = []
 	for item: Dictionary in WorldPicker.one_per_chapter(items): result.append(str(item.key))
 	return result

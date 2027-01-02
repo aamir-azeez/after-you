@@ -77,8 +77,9 @@ func _navigate(key: String) -> void:
 	_check(_button(solo.get_parent(),"Together") == null,"Play Solo offers no Together button: " + key)
 	# Playing together starts from Play with your friend; hosting there checks
 	# the chapter online through relay_lobby_flow.open_lobby. Practice lives in Play Solo.
-	app.relay_lobby_flow.open_lobby(key)
-	_check(app.room_hub_flow.selected_chapter == key,"Hosting selects this chapter before checking connection: " + key)
+	if not Registry.solo_only(key):
+		app.relay_lobby_flow.open_lobby(key)
+		_check(app.room_hub_flow.selected_chapter == key,"Hosting selects this chapter before checking connection: " + key)
 	var label := solo_label
 	solo.pressed.emit()
 	if _paid(key):
@@ -117,10 +118,13 @@ func _navigate(key: String) -> void:
 func _chapter_solo(app: Node, key: String) -> Button:
 	## The world picker shows each chapter as one tile whose picture opens it solo
 	## and whose screen reader label says its title and Free to play or Full Journey.
-	## Return that tap.
+	## Return that tap. A solo only chapter is a button beside the tiles.
 	var item := Registry.descriptor(key)
 	var picker: Control = app.journey_flow.picker
 	if picker == null: return null
+	if Registry.solo_only(key):
+		Driver.contents(picker)
+		return picker.opener_for(key)
 	var play := Driver.button(picker,key)
 	var row: Node = picker.tile_for(key)
 	if play == null or row == null: return null

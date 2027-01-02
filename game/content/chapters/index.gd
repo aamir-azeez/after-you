@@ -213,7 +213,7 @@ const CHAPTERS := [
 
 ## The story of the levels, all of it on or off: what is said, who stands where, the small things about, the openings and the
 ## endings made for it. Off, every level is as if it had none.
-const STORY := false
+const STORY := true
 ## "1" turns it on for a run from source (a suite, a level tool), and "shipped" starts one as a player's build with the story:
 ## that has it only with all its words (services/word_files.gd). A player's build never reads it.
 const STORY_ENV := "AFTER_YOU_STORY"

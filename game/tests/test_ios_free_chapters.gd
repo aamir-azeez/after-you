@@ -133,7 +133,7 @@ func _run() -> void:
 		var free_places: Array = Catalog.all().filter(func(item: Dictionary) -> bool: return "free_chapter_" + str(item.family).replace("-", "_") in free.free_card_names)
 		var free_total: int = free_places.reduce(func(total: int, item: Dictionary) -> int: return total + 2, 0)
 		var free_hard: int = HardMode.eligible_keys().filter(func(key: String) -> bool: return "free_chapter_" + key.get_slice("@", 0).replace("-", "_") in free.free_card_names).size()
-		_check(free_total == 24 + 8 * opens and free_hard == 6, "The free chapters hold their keepsake places and 6 hard chapters" + label)
+		_check(free_total == 24 and free_hard == 6, "The free chapters hold their keepsake places and 6 hard chapters" + label)
 		var free_upgrades: int = States.states(States.entries(true), [], {}, app.hard_together()).upgrades[1]
 		_check(free.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 6 + opens], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, free_upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, free_hard]]), "Home counts only the free keepsakes and their upgrades, leaving out a paid place earned with a friend: " + free.keepsakes + label)
 		_check(free.keepsake_places == _sorted(States.entries(true).map(func(entry: Dictionary) -> String: return entry.id)), "Only the free chapters stand on Home, so no paid outline is browsed" + label)
