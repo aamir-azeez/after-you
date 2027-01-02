@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://m1kao2fam41r"
+path="res://.godot/imported/level_next_keepsake.glb-95f3580bac81c9ce3e50b1166b65cd1f.scn"
 
 [deps]
 
 source_file="res://assets/models/level_next_keepsake.glb"
+dest_files=["res://.godot/imported/level_next_keepsake.glb-95f3580bac81c9ce3e50b1166b65cd1f.scn"]
 
 [params]
 

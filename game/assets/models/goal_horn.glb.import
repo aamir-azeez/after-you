@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://clxrp10qat2l"
+path="res://.godot/imported/goal_horn.glb-24de58bad9dc56761e51e9493cb67682.scn"
 
 [deps]
 
 source_file="res://assets/models/goal_horn.glb"
+dest_files=["res://.godot/imported/goal_horn.glb-24de58bad9dc56761e51e9493cb67682.scn"]
 
 [params]
 

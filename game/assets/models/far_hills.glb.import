@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dboipbfr7bctj"
+path="res://.godot/imported/far_hills.glb-431823d92adce165aa6477d834cb1c9d.scn"
 
 [deps]
 
 source_file="res://assets/models/far_hills.glb"
+dest_files=["res://.godot/imported/far_hills.glb-431823d92adce165aa6477d834cb1c9d.scn"]
 
 [params]
 

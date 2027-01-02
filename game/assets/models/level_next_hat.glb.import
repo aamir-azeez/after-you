@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bxwqe8cgbeo8v"
+path="res://.godot/imported/level_next_hat.glb-de63958da7809bbca4c0330d65aa5d4a.scn"
 
 [deps]
 
 source_file="res://assets/models/level_next_hat.glb"
+dest_files=["res://.godot/imported/level_next_hat.glb-de63958da7809bbca4c0330d65aa5d4a.scn"]
 
 [params]
 

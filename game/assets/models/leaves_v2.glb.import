@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://3000ghvc6nh8"
+path="res://.godot/imported/leaves_v2.glb-cdd46d06aee2faacfcbe18fe546916de.scn"
 
 [deps]
 
 source_file="res://assets/models/leaves_v2.glb"
+dest_files=["res://.godot/imported/leaves_v2.glb-cdd46d06aee2faacfcbe18fe546916de.scn"]
 
 [params]
 

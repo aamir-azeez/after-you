@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://c3hhwxs5vc4xa"
+path="res://.godot/imported/goal_loo.glb-9d1171fb6360f13a31217d677982693b.scn"
 
 [deps]
 
 source_file="res://assets/models/goal_loo.glb"
+dest_files=["res://.godot/imported/goal_loo.glb-9d1171fb6360f13a31217d677982693b.scn"]
 
 [params]
 

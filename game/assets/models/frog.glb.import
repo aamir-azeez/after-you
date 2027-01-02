@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ni0u8sdcnfka"
+path="res://.godot/imported/frog.glb-15914362d3b6c5731657788900a6ef82.scn"
 
 [deps]
 
 source_file="res://assets/models/frog.glb"
+dest_files=["res://.godot/imported/frog.glb-15914362d3b6c5731657788900a6ef82.scn"]
 
 [params]
 

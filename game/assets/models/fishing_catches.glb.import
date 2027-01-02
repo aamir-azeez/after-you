@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://4e26620epkfo"
+path="res://.godot/imported/fishing_catches.glb-67ded0562e8b1bf4cdb8e2d91aa840b0.scn"
 
 [deps]
 
 source_file="res://assets/models/fishing_catches.glb"
+dest_files=["res://.godot/imported/fishing_catches.glb-67ded0562e8b1bf4cdb8e2d91aa840b0.scn"]
 
 [params]
 

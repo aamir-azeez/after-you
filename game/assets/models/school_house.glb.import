@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dgxhcy00gb0qn"
+path="res://.godot/imported/school_house.glb-6068df6e7737cf196252f5f8f40b8a6f.scn"
 
 [deps]
 
 source_file="res://assets/models/school_house.glb"
+dest_files=["res://.godot/imported/school_house.glb-6068df6e7737cf196252f5f8f40b8a6f.scn"]
 
 [params]
 

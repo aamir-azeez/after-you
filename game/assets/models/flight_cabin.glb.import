@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bxgixo0x1cevo"
+path="res://.godot/imported/flight_cabin.glb-50d4b9a0c93a9a536d427d970caae415.scn"
 
 [deps]
 
 source_file="res://assets/models/flight_cabin.glb"
+dest_files=["res://.godot/imported/flight_cabin.glb-50d4b9a0c93a9a536d427d970caae415.scn"]
 
 [params]
 

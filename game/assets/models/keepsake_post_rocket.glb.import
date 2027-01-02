@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ykte08i7hhse"
+path="res://.godot/imported/keepsake_post_rocket.glb-294205d99c022a7f9b2ef507d362d796.scn"
 
 [deps]
 
 source_file="res://assets/models/keepsake_post_rocket.glb"
+dest_files=["res://.godot/imported/keepsake_post_rocket.glb-294205d99c022a7f9b2ef507d362d796.scn"]
 
 [params]
 

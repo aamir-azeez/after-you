@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ei2gqn2moers"
+path="res://.godot/imported/goal_hooter.glb-1528203a7a3f7db67c04bef8eeabcbc6.scn"
 
 [deps]
 
 source_file="res://assets/models/goal_hooter.glb"
+dest_files=["res://.godot/imported/goal_hooter.glb-1528203a7a3f7db67c04bef8eeabcbc6.scn"]
 
 [params]
 

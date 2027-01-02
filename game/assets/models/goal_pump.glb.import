@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cyns1qrtnoxl3"
+path="res://.godot/imported/goal_pump.glb-29d6dada1631046ec5fe462917500868.scn"
 
 [deps]
 
 source_file="res://assets/models/goal_pump.glb"
+dest_files=["res://.godot/imported/goal_pump.glb-29d6dada1631046ec5fe462917500868.scn"]
 
 [params]
 

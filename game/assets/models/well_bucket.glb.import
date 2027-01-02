@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://btt3wccacx7dq"
+path="res://.godot/imported/well_bucket.glb-efc25fbf3f8739af59a199de9a5d77b9.scn"
 
 [deps]
 
 source_file="res://assets/models/well_bucket.glb"
+dest_files=["res://.godot/imported/well_bucket.glb-efc25fbf3f8739af59a199de9a5d77b9.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://btuhwyxspenki"
+path="res://.godot/imported/well_shaft.glb-084d2a9fdb259e282b2c12b9e986872c.scn"
 
 [deps]
 
 source_file="res://assets/models/well_shaft.glb"
+dest_files=["res://.godot/imported/well_shaft.glb-084d2a9fdb259e282b2c12b9e986872c.scn"]
 
 [params]
 

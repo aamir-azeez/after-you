@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://clj6jj2xm0xxr"
+path="res://.godot/imported/hats_v2.glb-de738711a4bfa53127db84206b5d86f5.scn"
 
 [deps]
 
 source_file="res://assets/models/hats_v2.glb"
+dest_files=["res://.godot/imported/hats_v2.glb-de738711a4bfa53127db84206b5d86f5.scn"]
 
 [params]
 

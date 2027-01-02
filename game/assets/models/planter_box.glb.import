@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://c4ddngkga0bmn"
+path="res://.godot/imported/planter_box.glb-202a4c25b260dc791bdb6f7c30bb81fe.scn"
 
 [deps]
 
 source_file="res://assets/models/planter_box.glb"
+dest_files=["res://.godot/imported/planter_box.glb-202a4c25b260dc791bdb6f7c30bb81fe.scn"]
 
 [params]
 

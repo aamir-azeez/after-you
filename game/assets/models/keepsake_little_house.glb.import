@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://4dfdi2ubyeh4"
+path="res://.godot/imported/keepsake_little_house.glb-3039be58cfa4809b707cc9f5a3d001f5.scn"
 
 [deps]
 
 source_file="res://assets/models/keepsake_little_house.glb"
+dest_files=["res://.godot/imported/keepsake_little_house.glb-3039be58cfa4809b707cc9f5a3d001f5.scn"]
 
 [params]
 

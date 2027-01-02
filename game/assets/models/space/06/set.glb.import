@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bo0hg4e8nyyxo"
+path="res://.godot/imported/set.glb-226f88290e45c0256dcd82cd7fb7307f.scn"
 
 [deps]
 
 source_file="res://assets/models/space/06/set.glb"
+dest_files=["res://.godot/imported/set.glb-226f88290e45c0256dcd82cd7fb7307f.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ciinm4lyfmvue"
+path="res://.godot/imported/story_bits.glb-6c09795ea890b7ed7a6d3a2c65c2057d.scn"
 
 [deps]
 
 source_file="res://assets/models/story_bits.glb"
+dest_files=["res://.godot/imported/story_bits.glb-6c09795ea890b7ed7a6d3a2c65c2057d.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dwbuqt0vu1xco"
+path="res://.godot/imported/theme_lamps.glb-7a0f8cdabe411ed0068ab68a9f027704.scn"
 
 [deps]
 
 source_file="res://assets/models/theme_lamps.glb"
+dest_files=["res://.godot/imported/theme_lamps.glb-7a0f8cdabe411ed0068ab68a9f027704.scn"]
 
 [params]
 

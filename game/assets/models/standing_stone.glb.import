@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ctakgo8vancgy"
+path="res://.godot/imported/standing_stone.glb-cc96126802aae18555095675427e04d3.scn"
 
 [deps]
 
 source_file="res://assets/models/standing_stone.glb"
+dest_files=["res://.godot/imported/standing_stone.glb-cc96126802aae18555095675427e04d3.scn"]
 
 [params]
 

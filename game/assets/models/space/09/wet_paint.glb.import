@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://qodpy4oyoecs"
+path="res://.godot/imported/wet_paint.glb-4a8fc519dc5af772543b3e0c77c2effa.scn"
 
 [deps]
 
 source_file="res://assets/models/space/09/wet_paint.glb"
+dest_files=["res://.godot/imported/wet_paint.glb-4a8fc519dc5af772543b3e0c77c2effa.scn"]
 
 [params]
 

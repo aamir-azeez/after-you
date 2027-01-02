@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ci3odoq1o7hub"
+path="res://.godot/imported/keepsake_falls_up.glb-1e1f2095490e9aeb2cbfaa44f569478e.scn"
 
 [deps]
 
 source_file="res://assets/models/keepsake_falls_up.glb"
+dest_files=["res://.godot/imported/keepsake_falls_up.glb-1e1f2095490e9aeb2cbfaa44f569478e.scn"]
 
 [params]
 

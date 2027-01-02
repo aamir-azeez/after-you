@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cqeudj72kh7l4"
+path="res://.godot/imported/ball_cloth.glb-5691d332a80af550132230e98159be5f.scn"
 
 [deps]
 
 source_file="res://assets/models/ball_cloth.glb"
+dest_files=["res://.godot/imported/ball_cloth.glb-5691d332a80af550132230e98159be5f.scn"]
 
 [params]
 

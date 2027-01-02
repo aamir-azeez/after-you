@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b1ksustt4iq36"
+path="res://.godot/imported/pedestal.glb-ddf1f715b3c817190e49d26e03304e57.scn"
 
 [deps]
 
 source_file="res://assets/models/pedestal.glb"
+dest_files=["res://.godot/imported/pedestal.glb-ddf1f715b3c817190e49d26e03304e57.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dxbi1b6hylhth"
+path="res://.godot/imported/clerk_desk.glb-70452ca37589999d4dc84e71d776a876.scn"
 
 [deps]
 
 source_file="res://assets/models/clerk_desk.glb"
+dest_files=["res://.godot/imported/clerk_desk.glb-70452ca37589999d4dc84e71d776a876.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://07qhmihskwmk"
+path="res://.godot/imported/office_bits.glb-e3ed57f9ccc4d838f17229d63194d3db.scn"
 
 [deps]
 
 source_file="res://assets/models/office_bits.glb"
+dest_files=["res://.godot/imported/office_bits.glb-e3ed57f9ccc4d838f17229d63194d3db.scn"]
 
 [params]
 

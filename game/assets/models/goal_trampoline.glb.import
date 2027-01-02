@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dywvaah2fr0v"
+path="res://.godot/imported/goal_trampoline.glb-a8621c65c4fd2aa68e4fbabe92fea062.scn"
 
 [deps]
 
 source_file="res://assets/models/goal_trampoline.glb"
+dest_files=["res://.godot/imported/goal_trampoline.glb-a8621c65c4fd2aa68e4fbabe92fea062.scn"]
 
 [params]
 

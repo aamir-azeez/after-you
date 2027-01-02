@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://deu0udq423akk"
+path="res://.godot/imported/keepsake_rail.glb-0732fc14d766816e589da57e20e1bdaa.scn"
 
 [deps]
 
 source_file="res://assets/models/keepsake_rail.glb"
+dest_files=["res://.godot/imported/keepsake_rail.glb-0732fc14d766816e589da57e20e1bdaa.scn"]
 
 [params]
 

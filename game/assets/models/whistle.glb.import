@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dlm5yfm16fe5d"
+path="res://.godot/imported/whistle.glb-df7468c512f072e0d24ae72b2e7eb8d0.scn"
 
 [deps]
 
 source_file="res://assets/models/whistle.glb"
+dest_files=["res://.godot/imported/whistle.glb-df7468c512f072e0d24ae72b2e7eb8d0.scn"]
 
 [params]
 

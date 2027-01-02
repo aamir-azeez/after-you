@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dghcppocre66t"
+path="res://.godot/imported/keepsake_in_your_eye.glb-e160ba340e822af68625026874c33111.scn"
 
 [deps]
 
 source_file="res://assets/models/keepsake_in_your_eye.glb"
+dest_files=["res://.godot/imported/keepsake_in_your_eye.glb-e160ba340e822af68625026874c33111.scn"]
 
 [params]
 

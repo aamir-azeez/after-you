@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b3hfxvpxexo75"
+path="res://.godot/imported/goal_barrow.glb-c1943a2c18a559731c01e6d7d86d5486.scn"
 
 [deps]
 
 source_file="res://assets/models/goal_barrow.glb"
+dest_files=["res://.godot/imported/goal_barrow.glb-c1943a2c18a559731c01e6d7d86d5486.scn"]
 
 [params]
 
