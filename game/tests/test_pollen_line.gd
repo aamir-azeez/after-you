@@ -136,6 +136,10 @@ func _open(api: Online.FakeApi, store: Online.MemoryStore, owner: String) -> Pre
 	preview.online_session = session
 	preview.settings = {"haptics": false, "reduced_motion": true, "assistance": true, "photo_prompts": false}
 	viewport.add_child(preview)
+	# A finished room's last turn is set up on a worker behind the wait card.
+	for _frame in range(3000):
+		if preview._scene_thread == null and preview.mode != "turn_wait": break
+		await process_frame
 	preview.set_process(false)
 	preview.set_physics_process(false)
 	await _settle()

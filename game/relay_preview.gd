@@ -350,6 +350,8 @@ var _check_job: Dictionary = {}
 ## (_start_final_scene), and what it built.
 var _scene_thread: Thread
 var _scene_built: Dictionary = {}
+## The final scene this screen took from it (_take_final_scene).
+var _final_scene: RefCounted
 var _prefetch_job: Dictionary = {}
 var _prefetch_built: Dictionary = {}
 var _leaving := false
@@ -3729,10 +3731,7 @@ func _show_completed() -> void:
 		_scene_built = {}
 		_present_stage_history(definition.stages[-1],journey.checkpoint())
 		world.present(sim.snapshot(), true)
-	elif not pairs.is_empty() and _scene_built.get("ok", false) and (online_session == null or _holds_final_turn(pairs[-1], _scene_built.simulation)):
-		# The final turn its worker replayed from the proven checkpoint before it.
-		sim = _scene_built.simulation
-		_scene_built = {}
+	elif not pairs.is_empty() and _take_final_scene(pairs[-1]):
 		_present_stage_history(definition.stages[-1],journey.checkpoint())
 		world.present(sim.snapshot(), true)
 	elif not pairs.is_empty() and _start_final_scene():
@@ -3971,6 +3970,15 @@ func _start_scene_job(job: Dictionary, then: Callable) -> bool:
 	_scene_thread = thread
 	_wait_behind_card(then)
 	return true
+
+## Stands this screen on the final turn its worker replayed from the proven checkpoint before it; a card drawn again keeps it.
+func _take_final_scene(last: Dictionary) -> bool:
+	if _scene_built.get("ok", false) and (online_session == null or _holds_final_turn(last, _scene_built.simulation)):
+		_final_scene = _scene_built.simulation
+		_scene_built = {}
+		sim = _final_scene
+		return true
+	return sim != null and sim == _final_scene and _holds_final_turn(last, sim)
 
 ## Takes the final scene once its worker ends. Never blocks.
 func _poll_final_scene() -> void:

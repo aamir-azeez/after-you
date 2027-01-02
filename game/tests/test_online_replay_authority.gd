@@ -127,6 +127,8 @@ func _finished_scene() -> void:
 		await process_frame
 	var last: Dictionary = preview._pairs()[-1]
 	_check(preview.mode == "complete" and preview._holds_final_turn(last, preview.sim),"The card follows on that turn: %s" % preview.mode)
+	preview._show_ready()
+	_check(preview._scene_thread == null and preview.mode == "complete","Drawn again, the card shows that scene at once: %s" % preview.mode)
 	preview.prior = OpenTurns.closing_memory(last).prior.duplicate(true)
 	preview.checkpoint = started.duplicate(true)
 	_check(preview._started_final_turn(last),"The phone that played the last turn shows it at once")
