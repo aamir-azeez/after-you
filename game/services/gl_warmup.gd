@@ -132,7 +132,7 @@ const CHAPTERS := {
 	"the-falls@1": {"l": [0,2], "m": [0,1,2,5,6,12,14,15,17], "s": [0,1,5,10,14,15,16,18,19,20,21,27]},
 	"fog-marsh@1": {"l": [0,2], "m": [0,1,5,6,12,16,17], "s": [0,1,5,10,14,15,17,18,19,20,21,22,23,24,27]},
 	"pip-school@1": {"l": [0,2], "m": [0,1,5,6,12,17,22], "s": [0,1,4,5,10,15,18,19,20,21,27]},
-	"level-next@1": {"l": [0,2], "m": [0,1,2,4,5,6,8,9,12,13,14,17], "s": [0,1,4,5,10,14,15,18,19,20]},
+	"level-next@1": {"l": [0,2], "m": [0,1,2,4,5,6,8,9,12,13,14,17], "s": [0,1,4,5,10,14,15,18,19,20,27]},
 }
 ## The same with the story on (content/chapters/index.gd story_on): the keys only its scenes draw, listed after MATERIALS, and
 ## the rows of the chapters that then draw something else.
