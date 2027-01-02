@@ -167,7 +167,7 @@
 			"family": "journey",
 			"flag": "LEVEL_NEXT_CHAPTER_ENABLED",
 			"full_journey": false,
-			"hard": false,
+			"hard": true,
 			"initial_checkpoint_hash": "bd7151f268d37d044fa00e9ec0d1241065151d807aacc46ce4ba48de605fda70",
 			"initial_fixture": "journey/level-next-initial-checkpoint.json",
 			"key": "level-next@1",

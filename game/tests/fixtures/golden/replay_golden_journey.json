@@ -739,6 +739,817 @@
 				"stage_complete"
 			]
 		},
+		"level-next@1": {
+			"chains": {
+				"rules20": {
+					"final_checkpoint_hash": "f4aa593fab4d81782e2ac6c069c28a07c2fc935e4a1854699e9ecc32f025884e",
+					"final_typed_digest": "6e1d20f0c68f5102fd1bbb92dbf203cee1a7f8b152ac4c49adb315dab5b520c2",
+					"initial_checkpoint_hash": "bd7151f268d37d044fa00e9ec0d1241065151d807aacc46ce4ba48de605fda70",
+					"stages": [
+						{
+							"checkpoint_hash": "d9a89505a8a998f60955d1b0d7b9ad1a9f94d0082e96ff4fe8dbaa87484eb64e",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 1,
+							"next_first_slot": "p0",
+							"next_stage_id": "next-two",
+							"stage_id": "next-one",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 304,
+									"event_counts": {
+										"bridge_opened:cart-one-down-1": 1,
+										"lever": 1,
+										"selector:one-low-1-on": 1
+									},
+									"events_digest": "dc1b95b8fb5a0fef8115fc7df9a4cd249db2cac064b07a255264219b8d187c9f",
+									"exact_reexport": true,
+									"final_snapshot_digest": "9fcb0ad51deaf1207f93751a5fb5dc3a969266b52c4cf7b42cb0cbb6d265eff5",
+									"final_snapshot_typed_digest": "e783c66b388a6a67e488f5cbe56d6d3f1af64c73fe933870af62fc558c26732a",
+									"final_state_hash": "e0a7791bad52a2f172d5ab1523fea0cec76529aaae258c6947fe9e85eccddc0a",
+									"finished": false,
+									"fixture_recording_hash": "73416500f1b4b12f344937462ee59d973ef46a411feb71082585be8b24cc8da0",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "73416500f1b4b12f344937462ee59d973ef46a411feb71082585be8b24cc8da0",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 391,
+									"event_counts": {
+										"bridge_opened:cart-one-down-1": 1,
+										"bridge_opened:cart-one-up-2": 1,
+										"lever": 1,
+										"rode:cart-one": 1,
+										"selector:one-low-1-on": 2
+									},
+									"events_digest": "0aa20ecfa3130d919c2a6f4d127a6094c70cf795cd59ed707a9d6eaa1a5dec41",
+									"exact_reexport": true,
+									"final_snapshot_digest": "968adc065e6a7370a70a5c667e3c7a0a9c7a64d841c92ffe89238c8a1b06be9b",
+									"final_snapshot_typed_digest": "b9dbe73d678adca7961fbc4ab9b5e038bcf0bf277dca5443ca7ed478d0732f8e",
+									"final_state_hash": "82d12e912301bc41a451c80786e155533bf3d084e72ffff7fa009db6ad96ce5d",
+									"finished": false,
+									"fixture_recording_hash": "457d23573f9a29edf519117dcb0f55ece1cb65141cbb8189d9734f951a41b226",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "457d23573f9a29edf519117dcb0f55ece1cb65141cbb8189d9734f951a41b226",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 277,
+									"event_counts": {
+										"bridge_opened:cart-one-down-1": 1,
+										"bridge_opened:cart-one-up-2": 1,
+										"rode:cart-one": 1,
+										"selector:one-high-1-back": 1,
+										"selector:one-low-1-on": 1
+									},
+									"events_digest": "1eec17b61620c89f71cd818abdd1b7748a99c119df48403beb25abd5caa29b63",
+									"exact_reexport": true,
+									"final_snapshot_digest": "f38c62ef682ecfb77aa42d451bd8d0e0846654e27b60958b1bffdeb2137b5e5b",
+									"final_snapshot_typed_digest": "a3e56f2b4e1ac1c1856268a1c0ee38b704c286867912a5a8382351211765422c",
+									"final_state_hash": "408836442cbb440054b98e835fa098f769c9d6efecbf0a296cedbbcb54881177",
+									"finished": false,
+									"fixture_recording_hash": "9711ea0d09aab567ce2ee3259893b8534752730d07bd39bc854949d47a83321a",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "9711ea0d09aab567ce2ee3259893b8534752730d07bd39bc854949d47a83321a",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 278,
+									"event_counts": {
+										"bridge_opened:cart-one-down-1": 1,
+										"selector:one-high-1-back": 1
+									},
+									"events_digest": "53780b476d7ab224f40683853fce99025fd6cc73a00e7ea9a0dc47e6b94ce254",
+									"exact_reexport": true,
+									"final_snapshot_digest": "94655abfacc247b0ce8bd6e858eab4c4a69ba025892d07b77023af562fbd76c3",
+									"final_snapshot_typed_digest": "e50d750d95d78137e8b6d251fac51c04a976c898ed3875a3477f231934641dff",
+									"final_state_hash": "13c0ed2d308cadceed41b65acf3b2680a1dd091b9c0c572c956f9db55d426b5b",
+									"finished": false,
+									"fixture_recording_hash": "32bae0f6b80278812a1a56e64e2cafa716451f44682d68976af486fbea57c1ad",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "32bae0f6b80278812a1a56e64e2cafa716451f44682d68976af486fbea57c1ad",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"e": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 313,
+									"event_counts": {
+										"bridge_opened:cart-one-up-2": 1,
+										"rode:cart-one": 1,
+										"selector:one-high-1-on": 1
+									},
+									"events_digest": "c442d98ba35bc8b6310818ae3c83f87178dff0af6e699a0f726f9dd164f06dde",
+									"exact_reexport": true,
+									"final_snapshot_digest": "00dd9f743c7859b6c8d978dd72577301886d62d8bf54e2111a1349078faf05da",
+									"final_snapshot_typed_digest": "ff239dcaeb0e692e612c10e5e41da69134399e2e748342aa66262e401a58f420",
+									"final_state_hash": "2183aa8e8a2e6b977f7a17203de3fb8c68bd636bc9632cf458eb444964b8b5c2",
+									"finished": false,
+									"fixture_recording_hash": "1e9fb2ae578e83bae746ca315759065ed0c39aba9b1e93594c4db8ae01641d76",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "1e9fb2ae578e83bae746ca315759065ed0c39aba9b1e93594c4db8ae01641d76",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"f": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 295,
+									"event_counts": {
+										"bridge_opened:cart-one-up-2": 1,
+										"rode:cart-one": 1,
+										"selector:one-high-1-on": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "4579d1305fd60758dbf8a1c666ca9aeb65897b881708ac199396db799484f06b",
+									"exact_reexport": true,
+									"final_snapshot_digest": "912040cd580ef0ee750ec31504e7f75fcd883ae07c9d02e296d057aac8f2a8ab",
+									"final_snapshot_typed_digest": "c9203a98d60e15c67734bc48685bb57a14a3184c1d0eae604136c81728e4a8b7",
+									"final_state_hash": "82a420bc973e227faff71eb7f8387d487b724aa3f08258f1f649cda5d81047db",
+									"finished": true,
+									"fixture_recording_hash": "e4418f7dd67165f5b07e6d14b50a4cc9e463b1461b40f21dd38d425a40946127",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "e4418f7dd67165f5b07e6d14b50a4cc9e463b1461b40f21dd38d425a40946127",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "dc15e646d608c39480b883b6959b128d6c852d987b337dfc5ec633854cfd2277",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 2,
+							"next_first_slot": "p0",
+							"next_stage_id": "next-three",
+							"stage_id": "next-two",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 531,
+									"event_counts": {
+										"bridge_opened:cart-two-down-0": 1,
+										"bridge_opened:cart-two-up-1": 1,
+										"selector:sluice-2": 1,
+										"selector:two-low-2-back": 1,
+										"selector:two-low-2-on": 1
+									},
+									"events_digest": "d2b7fd5499cd19f015553477cc9f1395b5081297050b7d6142f16ee8979aecd1",
+									"exact_reexport": true,
+									"final_snapshot_digest": "10c01bec2ad000933fbb485ee7dff03a0a15619f1d7370d1d0cb7de8c4b7f0ff",
+									"final_snapshot_typed_digest": "63206903f13bf3915095237fab83507715cb4e179c6ec1e8b54ed8022eb09e9e",
+									"final_state_hash": "096f88f4ad2cdb6103f193bc55c5e18c8953e855cf78b6c93efd52468e692350",
+									"finished": false,
+									"fixture_recording_hash": "380669b61f4d81ad1065c5375395e3df064d3c772999a1561c1888b1830f0248",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "380669b61f4d81ad1065c5375395e3df064d3c772999a1561c1888b1830f0248",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 627,
+									"event_counts": {
+										"bridge_opened:cart-two-down-0": 1,
+										"bridge_opened:cart-two-up-1": 2,
+										"rode:cart-two": 1,
+										"selector:sluice-2": 1,
+										"selector:two-low-2-back": 1,
+										"selector:two-low-2-on": 2
+									},
+									"events_digest": "8a4f32068e6eaee2d87efbce81ee5a16dc60113a4154d4e28552740fe8588e54",
+									"exact_reexport": true,
+									"final_snapshot_digest": "8fa6a1f1eac47df1af8601c1d8c444857f7e678677bfb769f64d463b4b323208",
+									"final_snapshot_typed_digest": "1b8fdcc562d33df37bc08168449581052bc8e0b0b52d5e702cd7d3383a31f798",
+									"final_state_hash": "6ba0fe6637480bb62361152a04d01d02369a44ee7e2ba5f0a1102261be94813e",
+									"finished": false,
+									"fixture_recording_hash": "08811b2d7d574a266a351fefcaaee2d76849b711ea1dfe059bf4fe6309908a3f",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "08811b2d7d574a266a351fefcaaee2d76849b711ea1dfe059bf4fe6309908a3f",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 160,
+									"event_counts": {
+										"bridge_opened:cart-two-up-1": 1,
+										"bridge_opened:ladder-2": 1,
+										"lever": 1,
+										"rode:cart-two": 1,
+										"selector:two-low-2-on": 1
+									},
+									"events_digest": "7f88b97d28e5d42ce594083ac8905d490ee6410c53b4c40c7758a0531c7d41c2",
+									"exact_reexport": true,
+									"final_snapshot_digest": "e02c4bcdc60001be4b2028c627e28741ac94b43fd3f5d09a5d5aa92a96be7296",
+									"final_snapshot_typed_digest": "d272405118cd428010a4961285d5a82734f3bbb90604d3c8254c8b4f4bfa8bbc",
+									"final_state_hash": "882476c1394c50f47ac4c762ec3233b3d5ee05374417be90803094b7b62c7a95",
+									"finished": false,
+									"fixture_recording_hash": "dc2dbfa50456035ff2ed88a7849313d6b1540f8cbe618b6239308624d0f14f65",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "dc2dbfa50456035ff2ed88a7849313d6b1540f8cbe618b6239308624d0f14f65",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 203,
+									"event_counts": {
+										"bridge_opened:ladder-2": 1,
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "f92769329fc995ff0df637e14c63868485ef4a00a76589cb0df37ab967981846",
+									"exact_reexport": true,
+									"final_snapshot_digest": "9dfdc5cb0b1e8ba09c3b621ecb7b8397a31dd2bfd1e7e7cb9c1de23c3852398e",
+									"final_snapshot_typed_digest": "5eaed0a1f8917ad5181b75b1b9dc6d4258011a12a815f9f5bc0eed3095cc0bf6",
+									"final_state_hash": "f1bcd4c0929c43691611b9d95cb25ecdf5d97135b8cb7385e9bea48aff2c20c2",
+									"finished": true,
+									"fixture_recording_hash": "3d8dd6a60977b0d5cb7608cb79a096cee5e93d186cbf22475fa572a84808fc9e",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "3d8dd6a60977b0d5cb7608cb79a096cee5e93d186cbf22475fa572a84808fc9e",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "e8093c893c0e3e44f8b9a2aa10ce9536d60d8a9aeaa30c0e0d90abca806e7b89",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 3,
+							"next_first_slot": "p0",
+							"next_stage_id": "next-four",
+							"stage_id": "next-three",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 243,
+									"event_counts": {},
+									"events_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+									"exact_reexport": true,
+									"final_snapshot_digest": "2761f695e10a6d2e954a7046a2373fceab9003c847a45fc8592450db683f9a38",
+									"final_snapshot_typed_digest": "33692cc3bc887cf30f55d6011f15a1c598095493e631cbf40cefbd522736d4d8",
+									"final_state_hash": "0c90d8f87b932f9bfcc5a35da1fc2257e5bf5008b6c862053501b81c7d398e9b",
+									"finished": false,
+									"fixture_recording_hash": "0c12cda2dd0ab0d7d8b3cd2b0a9af25d4594e82ade91a5e38a78bd9bf70dcbe4",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "0c12cda2dd0ab0d7d8b3cd2b0a9af25d4594e82ade91a5e38a78bd9bf70dcbe4",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 368,
+									"event_counts": {
+										"bridge_opened:cart-three-down-1": 1,
+										"rode:cart-three": 1,
+										"selector:sluice-3": 1,
+										"selector:three-low-3-on": 1
+									},
+									"events_digest": "17f619eb9f9ce1ac67a8a677b283d447d953eecc9076aeeac3e4d0a84347aab8",
+									"exact_reexport": true,
+									"final_snapshot_digest": "b5faa4e99e4e895b3d190a2d4c41aff178e059f4bb129f49e0cc8d150f36f41f",
+									"final_snapshot_typed_digest": "337c5a18177a055696a24ab32bd8094c0d3ac5a7fc14d39c5c27295c20233a5a",
+									"final_state_hash": "04dc3be831d0ff4c2f1ee6e07fef1c9c57315cb08e054516c6478f21890abcf4",
+									"finished": false,
+									"fixture_recording_hash": "e7357d33cf8fa0546db7d802f7e12ae9ea8b7f0633406f4ceb2c3a570fca2f95",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "e7357d33cf8fa0546db7d802f7e12ae9ea8b7f0633406f4ceb2c3a570fca2f95",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 257,
+									"event_counts": {
+										"bridge_opened:cart-three-down-1": 1,
+										"item_taken:parcel": 1,
+										"rode:cart-three": 1,
+										"selector:three-low-3-on": 1
+									},
+									"events_digest": "3e64d0f6dbd4cb4453f6df5eec2cefaea21a267364a8cbf06ae31e3e1e26338f",
+									"exact_reexport": true,
+									"final_snapshot_digest": "56196226934563e9226b9cfd7cc2eede9b2c2dc6dac4ae11512961c49cc05bb0",
+									"final_snapshot_typed_digest": "fafee066bc542a59aad2361859027f65e4d029a5b6d924ce8c215d4efbd59840",
+									"final_state_hash": "30b386095b821c7bf038fdd0bd3a921462499d17361656a81d1f9afecae7b21b",
+									"finished": false,
+									"fixture_recording_hash": "0bc7b20bb83e3a14e5dd470412cd86a929ce755357500b145ba5a95d49bc7631",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "0bc7b20bb83e3a14e5dd470412cd86a929ce755357500b145ba5a95d49bc7631",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 401,
+									"event_counts": {
+										"bridge_opened:cart-three-down-0": 1,
+										"bridge_opened:cart-three-up-1": 1,
+										"item_taken:parcel": 1,
+										"rode:cart-three": 2,
+										"selector:sluice-3": 1,
+										"selector:three-low-3-back": 1,
+										"selector:three-low-3-on": 1
+									},
+									"events_digest": "bd10b7cf9bf2d987e30d6b6c9f5fb7675bb332b513bdcd3efe225315597aa5d6",
+									"exact_reexport": true,
+									"final_snapshot_digest": "2d6e1d6179819460830c83721ae0b1037d5881de5b94af25a94d80b5539f4ab9",
+									"final_snapshot_typed_digest": "6c25cbbae697e8edb6470a6f3e36eba812d00872e345c4fb8c9ff3b628d51ea9",
+									"final_state_hash": "9e2857438db2eb8bad0e2a6eb51e91edfb3b9bbd68701877ec69c368cc72bd8f",
+									"finished": false,
+									"fixture_recording_hash": "98ccbe394fb38229f6642229e88baef6b162f7301de7f8aa4a51cf9b1dbc2ada",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "98ccbe394fb38229f6642229e88baef6b162f7301de7f8aa4a51cf9b1dbc2ada",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"e": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 375,
+									"event_counts": {
+										"bridge_opened:cart-three-down-0": 1,
+										"bridge_opened:cart-three-up-1": 1,
+										"bridge_opened:ladder-3": 1,
+										"item_put:parcel": 1,
+										"lever": 1,
+										"rode:cart-three": 2,
+										"selector:sluice-3": 1,
+										"selector:three-low-3-back": 1,
+										"selector:three-low-3-on": 1
+									},
+									"events_digest": "2a9c83adba8b02c90fe6a8233f2b329d6a0c81b0fff28c50809ef3a092b224d3",
+									"exact_reexport": true,
+									"final_snapshot_digest": "bff9396c9ffadb20e5cb428ac5833f0d0f2a219227d8dddbb9b22ae9de5b8938",
+									"final_snapshot_typed_digest": "2d6dc6b850c0cfa576bed230178abc94c4f0a360def70a824a987d1db5538bfe",
+									"final_state_hash": "e8f9880cafd917dae60dbd6c11aacdb7c1f395f7f9d4c00bf01fe2df53ca7236",
+									"finished": false,
+									"fixture_recording_hash": "3cbae861709327fb31b66a34288cda1ea0390ac20797ad4a4e60ab3969adcdae",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "3cbae861709327fb31b66a34288cda1ea0390ac20797ad4a4e60ab3969adcdae",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"f": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 252,
+									"event_counts": {
+										"bridge_opened:ladder-3": 1,
+										"item_put:parcel": 1,
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "57b2f512b739f253c9602f76e06b07f46b41cfc867ba6df425b8ff2a874c06ef",
+									"exact_reexport": true,
+									"final_snapshot_digest": "470822554d4ba82db5839d8482d091e98d42e2b42bac2ed19b42da7513ad23b2",
+									"final_snapshot_typed_digest": "d5de9731e5badbc0f9d7e44d4ebc45058c18d2adefdca4b9dcab10495e7f60d2",
+									"final_state_hash": "6f8bfaf9a32873cdbe2244afd1c47b9928a553559f4c7f36356601be445d0aac",
+									"finished": true,
+									"fixture_recording_hash": "3d705c555eae143924e950840ead4edb1a0e229c40b348617d15c49b16da0eeb",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "3d705c555eae143924e950840ead4edb1a0e229c40b348617d15c49b16da0eeb",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "1877b895d6c5692e1de6aab6adbb6b9299992df6d58240b727a7b21c78d6157d",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 4,
+							"next_first_slot": "p0",
+							"next_stage_id": "next-five",
+							"stage_id": "next-four",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 250,
+									"event_counts": {},
+									"events_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+									"exact_reexport": true,
+									"final_snapshot_digest": "867d97cbcff1a18e81215b566e78ddd49504ccdcbcf4c6295a9915490770cb4f",
+									"final_snapshot_typed_digest": "89273e62dd4be2d45864c3babb80d97010f69b616a42afde0198e8471f17b0b2",
+									"final_state_hash": "29f746595e6b094487abeeaa1e151252da524360be8b54c3caf561060f0156b2",
+									"finished": false,
+									"fixture_recording_hash": "f87188e04bf449e1f883c4337ef8b772429f26ea879757c7eb9ff3a473bdcf1a",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "f87188e04bf449e1f883c4337ef8b772429f26ea879757c7eb9ff3a473bdcf1a",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 907,
+									"event_counts": {
+										"bridge_opened:cart-four-down-1": 1,
+										"bridge_opened:cart-four-up-0": 1,
+										"bridge_opened:cart-four-up-2": 1,
+										"item_caught:parcel": 1,
+										"item_taken:parcel": 1,
+										"item_thrown:parcel": 1,
+										"rode:cart-four": 3,
+										"selector:four-high-3-back": 1,
+										"selector:four-high-3-on": 2
+									},
+									"events_digest": "82f06c7e05b5401861ab2853e0927270dfd82f65a48e7c718657b8fb1f25da71",
+									"exact_reexport": true,
+									"final_snapshot_digest": "db320409f553ceec0d1e44654b6cc2623db9f2309715851c2abd31561042bd8f",
+									"final_snapshot_typed_digest": "b10acdc4468005e28746be4ee351c5d9276f23bb6cd4c5a5a529ab876109830e",
+									"final_state_hash": "18acbae158ec4f2dfd75dd5c54c55ea0a412c3092d5dbd0d7c6fe1600a53bf56",
+									"finished": false,
+									"fixture_recording_hash": "754f4a5d764bdfb5dcd4f91648a1ad5367b286e76c58a6243cd3b6de08ccf537",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "754f4a5d764bdfb5dcd4f91648a1ad5367b286e76c58a6243cd3b6de08ccf537",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 763,
+									"event_counts": {
+										"bridge_opened:cart-four-down-1": 1,
+										"bridge_opened:cart-four-up-0": 1,
+										"bridge_opened:cart-four-up-2": 1,
+										"bridge_opened:ladder-4": 1,
+										"item_caught:parcel": 1,
+										"item_put:parcel": 1,
+										"item_taken:parcel": 1,
+										"item_thrown:parcel": 1,
+										"lever": 1,
+										"rode:cart-four": 3,
+										"selector:four-high-3-back": 1,
+										"selector:four-high-3-on": 2
+									},
+									"events_digest": "40fb8419f3f7d8728c7c07ae4d4d29c50ac45820d109bed0cf13a1d48962e018",
+									"exact_reexport": true,
+									"final_snapshot_digest": "31ce90917c3970320f1c1e1dac260d6485f1ddfc56a0cdced4edcb02c60d0171",
+									"final_snapshot_typed_digest": "bacce846ecbb64ce50b73a484ff0f2290a7015af33ce3dec8713ae8847077863",
+									"final_state_hash": "60e974c4012a5f65b5c028696b45e48c1b70697ebac27c6454f8c251fa024b63",
+									"finished": false,
+									"fixture_recording_hash": "a91551ed8b343d27d4c50b4251829ba8dc70a8b36b6426d8bd2433be882f9c2e",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "a91551ed8b343d27d4c50b4251829ba8dc70a8b36b6426d8bd2433be882f9c2e",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 370,
+									"event_counts": {
+										"bridge_opened:ladder-4": 1,
+										"item_put:parcel": 1,
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "cfed3930d67db9c7d19047ce77bcbaa908b153f516aacdf41500e13dc1328ca5",
+									"exact_reexport": true,
+									"final_snapshot_digest": "0295a4faa91b0259153c083aedd942787f07c10b7daa35c27fa9acb57171dc7c",
+									"final_snapshot_typed_digest": "bdf91efb511eb11d4136837ebe64f5ba7295dc0a33a35bf970d01678fcf94b2b",
+									"final_state_hash": "493c0927de553dc8f27af748092b221bd543312a50504de36260d24708af0c8d",
+									"finished": true,
+									"fixture_recording_hash": "daa2ac644e878528d86952bf5bde59e758851b6ff2362cb6e371fd65076e579f",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "daa2ac644e878528d86952bf5bde59e758851b6ff2362cb6e371fd65076e579f",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "f4aa593fab4d81782e2ac6c069c28a07c2fc935e4a1854699e9ecc32f025884e",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 5,
+							"next_first_slot": "p0",
+							"next_stage_id": "",
+							"stage_id": "next-five",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 695,
+									"event_counts": {
+										"bridge_opened:cart-five-down-1": 1,
+										"bridge_opened:cart-five-down-2": 1,
+										"selector:five-low-5-back": 1,
+										"selector:five-low-5-on": 1,
+										"selector:sluice-5": 1
+									},
+									"events_digest": "9ce17f527b9eb9c38bdb6761f1cf99d9afd480fbb198d07d34cb86c8c268f483",
+									"exact_reexport": true,
+									"final_snapshot_digest": "58a44eff8890dd8cf872c836692e9edb992f45cfdcd78fc4d7c7f068cb2a73eb",
+									"final_snapshot_typed_digest": "096c6f8c6d88915cf46c032f00e84c3c3a936efa6dd42d8f7068d417438a7c80",
+									"final_state_hash": "0b3271b63d3c377c12b0d732aee3ccfdc3697dbd4a77f52af28618195bd20004",
+									"finished": false,
+									"fixture_recording_hash": "c4382f97af6acd9e0307019b126c5c70c3fbfd3763f7317b5d1f38ee8ebbe633",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "c4382f97af6acd9e0307019b126c5c70c3fbfd3763f7317b5d1f38ee8ebbe633",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 1367,
+									"event_counts": {
+										"bridge_opened:cart-five-down-1": 2,
+										"bridge_opened:cart-five-down-2": 2,
+										"bridge_opened:cart-five-up-0": 1,
+										"item_caught:parcel": 1,
+										"item_taken:parcel": 1,
+										"item_thrown:parcel": 1,
+										"rode:cart-five": 3,
+										"selector:five-high-4-back": 1,
+										"selector:five-high-4-on": 2,
+										"selector:five-low-5-back": 1,
+										"selector:five-low-5-on": 1,
+										"selector:sluice-5": 1
+									},
+									"events_digest": "5784804db6d6e53ffbf067d63dde7e7126ce6385830b526faeb059506da41718",
+									"exact_reexport": true,
+									"final_snapshot_digest": "b5c156864ef702ea6426affa4e2f793c9e749a6aa705ef71c814db231f50bae0",
+									"final_snapshot_typed_digest": "15114c2af254d036e522acdcd940cd766c64f415fc892e51a5323c743e1f48d6",
+									"final_state_hash": "caf0f6a71c4bb20cac270a6dc55f8777b746dbfa7e6f4cf30744496179703d81",
+									"finished": false,
+									"fixture_recording_hash": "48224f32e0c3309cc3d98b658085ddee4f16b37bcba298b554563d16acc3bbcb",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "48224f32e0c3309cc3d98b658085ddee4f16b37bcba298b554563d16acc3bbcb",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 948,
+									"event_counts": {
+										"bridge_opened:cart-five-down-1": 2,
+										"bridge_opened:cart-five-down-2": 1,
+										"bridge_opened:cart-five-up-0": 1,
+										"item_caught:parcel": 1,
+										"item_put:parcel": 1,
+										"item_taken:parcel": 1,
+										"item_thrown:parcel": 1,
+										"rode:cart-five": 3,
+										"selector:five-high-4-back": 1,
+										"selector:five-high-4-on": 2,
+										"selector:five-shore-back": 1
+									},
+									"events_digest": "6de259f581c5d1bd40a9fba4eb7a6ca2292ddcf6edfd6820a12ab8e44ea401e1",
+									"exact_reexport": true,
+									"final_snapshot_digest": "d1c4001f7a243c08af65cf20fcdd607af2a6e480f80a86dacec1c17d93c94079",
+									"final_snapshot_typed_digest": "df95415c4ee22fc07f1194d1e9697591d9d31897ec8a3b92c601e9a24959adcd",
+									"final_state_hash": "5532727892dff7b9e4707b214f80af6c87a874660b8f66fe09141498528e56ca",
+									"finished": false,
+									"fixture_recording_hash": "0457216a77afdf0b0292f2a4aa4ed87a67508ebf90cc5c9a79168e246133ae68",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "0457216a77afdf0b0292f2a4aa4ed87a67508ebf90cc5c9a79168e246133ae68",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 463,
+									"event_counts": {
+										"bridge_opened:cart-five-down-1": 1,
+										"item_put:parcel": 1,
+										"selector:five-shore-back": 1
+									},
+									"events_digest": "1b240125fb50ed305f5456482e718b718c03a5d7c484975c3cdb4fec8a7665ff",
+									"exact_reexport": true,
+									"final_snapshot_digest": "8d07391f6fff3f8104ed548e2de626eaf6429b4850dd31735aa0fda25f1e91e6",
+									"final_snapshot_typed_digest": "2ecbeadf85b31623197c10ebb7eb87e4b1bf0c9b23e77a6bbb7c2c5e195cb041",
+									"final_state_hash": "6ef76c404522934a3c0d82fb5fe47838253ad0a5da61f9c65443c26717eb0816",
+									"finished": false,
+									"fixture_recording_hash": "d29ec924f4870ec9d502db38f0c498726aedfbb81c652477dbaba53e985b0636",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "d29ec924f4870ec9d502db38f0c498726aedfbb81c652477dbaba53e985b0636",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"e": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 458,
+									"event_counts": {
+										"bridge_opened:cart-five-down-2": 1,
+										"rode:cart-five": 1,
+										"selector:five-shore-on": 1
+									},
+									"events_digest": "4c64d98cd7ec505285f1afefb272e100e5a343e86a5ce8e6287885955d9f3648",
+									"exact_reexport": true,
+									"final_snapshot_digest": "8f1d65d1f7359bbb4939beab294b5c57329a4c8109197c24814178a7b0f36754",
+									"final_snapshot_typed_digest": "b50da7d1e4f6be4cfba6478e7dba50a3fc326893fb372d064e94f733d427b513",
+									"final_state_hash": "91e342b75342d8a97c31536d50fd2571c76caaf0d4ccd5ccad2fc3787ee0cb2b",
+									"finished": false,
+									"fixture_recording_hash": "9d12b6081180b181a2a2e4c991478d6d691b1b9946718b9a9450b0b5122ff439",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "9d12b6081180b181a2a2e4c991478d6d691b1b9946718b9a9450b0b5122ff439",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"f": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 344,
+									"event_counts": {
+										"bridge_opened:cart-five-down-2": 1,
+										"rode:cart-five": 1,
+										"selector:five-shore-on": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "df38a1d8561745e6f8542ca38cc86c355123049e6aeab05c350eecbae5ea314a",
+									"exact_reexport": true,
+									"final_snapshot_digest": "770c516ba0209c43c6693e2b9101083c8629829210427e13d449898acffa1ada",
+									"final_snapshot_typed_digest": "dd9609761a6fdc111effcef30b291fe3d64c4447488b65969192eec0f8af5a6a",
+									"final_state_hash": "c1ca2a45a4b5cc1e984654cfab797c2ffb4ad2e87c71d13b406cda7f417b5fa7",
+									"finished": true,
+									"fixture_recording_hash": "545bb2285b924243dc89726f751d15ed6a4c07162350a924bdc9d3fbfd82d742",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "545bb2285b924243dc89726f751d15ed6a4c07162350a924bdc9d3fbfd82d742",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						}
+					]
+				}
+			},
+			"engine": "res://core/journey/simulation.gd",
+			"events": [
+				"bridge_opened:cart-five-down-1",
+				"bridge_opened:cart-five-down-2",
+				"bridge_opened:cart-five-up-0",
+				"bridge_opened:cart-four-down-1",
+				"bridge_opened:cart-four-up-0",
+				"bridge_opened:cart-four-up-2",
+				"bridge_opened:cart-one-down-1",
+				"bridge_opened:cart-one-up-2",
+				"bridge_opened:cart-three-down-0",
+				"bridge_opened:cart-three-down-1",
+				"bridge_opened:cart-three-up-1",
+				"bridge_opened:cart-two-down-0",
+				"bridge_opened:cart-two-up-1",
+				"bridge_opened:ladder-2",
+				"bridge_opened:ladder-3",
+				"bridge_opened:ladder-4",
+				"item_caught:parcel",
+				"item_put:parcel",
+				"item_taken:parcel",
+				"item_thrown:parcel",
+				"lever",
+				"rode:cart-five",
+				"rode:cart-four",
+				"rode:cart-one",
+				"rode:cart-three",
+				"rode:cart-two",
+				"selector:five-high-4-back",
+				"selector:five-high-4-on",
+				"selector:five-low-5-back",
+				"selector:five-low-5-on",
+				"selector:five-shore-back",
+				"selector:five-shore-on",
+				"selector:four-high-3-back",
+				"selector:four-high-3-on",
+				"selector:one-high-1-back",
+				"selector:one-high-1-on",
+				"selector:one-low-1-on",
+				"selector:sluice-2",
+				"selector:sluice-3",
+				"selector:sluice-5",
+				"selector:three-low-3-back",
+				"selector:three-low-3-on",
+				"selector:two-low-2-back",
+				"selector:two-low-2-on",
+				"stage_complete"
+			]
+		},
 		"long-way-home@3": {
 			"chains": {
 				"rules20": {

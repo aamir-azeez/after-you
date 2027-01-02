@@ -123,6 +123,120 @@
 				"stage_id": "carry-it-home"
 			}
 		],
+		"level-next@1": [
+			{
+				"a": [
+					"44 lever_pulled lever:wedge|lever:wedge",
+					"90 bridge_opened bridge_opened:cart-one-down-1|bridge_opened:cart-one-down-1",
+					"90 switch_set selector:cart-one|selector:cart-one",
+					"90 bridge_closed bridge_opened:cart-one-up-0|bridge_closed"
+				],
+				"b": [
+					"44 lever_pulled lever:wedge|lever:wedge",
+					"90 bridge_opened bridge_opened:cart-one-down-1|bridge_opened:cart-one-down-1",
+					"90 switch_set selector:cart-one|selector:cart-one",
+					"90 bridge_closed bridge_opened:cart-one-up-0|bridge_closed",
+					"305 platform_rode b|rode:cart-one",
+					"305 bridge_opened bridge_opened:cart-one-up-2|bridge_opened:cart-one-up-2",
+					"305 switch_set selector:cart-one|selector:cart-one",
+					"305 bridge_closed bridge_opened:cart-one-down-1|bridge_closed"
+				],
+				"stage_id": "next-one"
+			},
+			{
+				"a": [
+					"191 bridge_opened bridge_opened:cart-two-up-1|bridge_opened:cart-two-up-1",
+					"191 switch_set selector:cart-two|selector:cart-two",
+					"191 bridge_closed bridge_opened:cart-two-up-0|bridge_closed",
+					"316 switch_set selector:sluice-2|selector:sluice-2",
+					"357 bridge_opened bridge_opened:cart-two-down-0|bridge_opened:cart-two-down-0",
+					"357 switch_set selector:cart-two|selector:cart-two",
+					"357 bridge_closed bridge_opened:cart-two-up-1|bridge_closed"
+				],
+				"b": [
+					"191 bridge_opened bridge_opened:cart-two-up-1|bridge_opened:cart-two-up-1",
+					"191 switch_set selector:cart-two|selector:cart-two",
+					"191 bridge_closed bridge_opened:cart-two-up-0|bridge_closed",
+					"316 switch_set selector:sluice-2|selector:sluice-2",
+					"357 bridge_opened bridge_opened:cart-two-down-0|bridge_opened:cart-two-down-0",
+					"357 switch_set selector:cart-two|selector:cart-two",
+					"357 bridge_closed bridge_opened:cart-two-up-1|bridge_closed",
+					"541 platform_rode b|rode:cart-two",
+					"541 bridge_opened bridge_opened:cart-two-up-1|bridge_opened:cart-two-up-1",
+					"541 switch_set selector:cart-two|selector:cart-two",
+					"541 bridge_closed bridge_opened:cart-two-down-0|bridge_closed"
+				],
+				"stage_id": "next-two"
+			},
+			{
+				"a": [],
+				"b": [
+					"201 switch_set selector:sluice-3|selector:sluice-3",
+					"269 platform_rode b|rode:cart-three",
+					"269 bridge_opened bridge_opened:cart-three-down-1|bridge_opened:cart-three-down-1",
+					"269 switch_set selector:cart-three|selector:cart-three",
+					"269 bridge_closed bridge_opened:cart-three-down-0|bridge_closed"
+				],
+				"stage_id": "next-three"
+			},
+			{
+				"a": [],
+				"b": [
+					"301 platform_rode b|rode:cart-four",
+					"301 bridge_opened bridge_opened:cart-four-up-0|bridge_opened:cart-four-up-0",
+					"301 switch_set selector:cart-four|selector:cart-four",
+					"301 bridge_closed bridge_opened:cart-four-down-1|bridge_closed",
+					"469 item_up_puff_1 b|item_taken:parcel",
+					"575 seed_thrown b|seed_thrown",
+					"589 seed_caught b|seed_caught",
+					"693 platform_rode b|rode:cart-four",
+					"693 bridge_opened bridge_opened:cart-four-down-1|bridge_opened:cart-four-down-1",
+					"693 switch_set selector:cart-four|selector:cart-four",
+					"693 bridge_closed bridge_opened:cart-four-up-0|bridge_closed",
+					"821 platform_rode b|rode:cart-four",
+					"821 bridge_opened bridge_opened:cart-four-up-2|bridge_opened:cart-four-up-2",
+					"821 switch_set selector:cart-four|selector:cart-four",
+					"821 bridge_closed bridge_opened:cart-four-down-1|bridge_closed"
+				],
+				"stage_id": "next-four"
+			},
+			{
+				"a": [
+					"187 bridge_opened bridge_opened:cart-five-down-2|bridge_opened:cart-five-down-2",
+					"187 switch_set selector:cart-five|selector:cart-five",
+					"187 bridge_closed bridge_opened:cart-five-up-1|bridge_closed",
+					"417 switch_set selector:sluice-5|selector:sluice-5",
+					"472 bridge_opened bridge_opened:cart-five-down-1|bridge_opened:cart-five-down-1",
+					"472 switch_set selector:cart-five|selector:cart-five",
+					"472 bridge_closed bridge_opened:cart-five-down-2|bridge_closed"
+				],
+				"b": [
+					"187 bridge_opened bridge_opened:cart-five-down-2|bridge_opened:cart-five-down-2",
+					"187 switch_set selector:cart-five|selector:cart-five",
+					"187 bridge_closed bridge_opened:cart-five-up-1|bridge_closed",
+					"417 switch_set selector:sluice-5|selector:sluice-5",
+					"472 bridge_opened bridge_opened:cart-five-down-1|bridge_opened:cart-five-down-1",
+					"472 switch_set selector:cart-five|selector:cart-five",
+					"472 bridge_closed bridge_opened:cart-five-down-2|bridge_closed",
+					"738 platform_rode b|rode:cart-five",
+					"738 bridge_opened bridge_opened:cart-five-up-0|bridge_opened:cart-five-up-0",
+					"738 switch_set selector:cart-five|selector:cart-five",
+					"738 bridge_closed bridge_opened:cart-five-down-1|bridge_closed",
+					"906 item_up_puff_1 b|item_taken:parcel",
+					"984 seed_thrown b|seed_thrown",
+					"998 seed_caught b|seed_caught",
+					"1074 platform_rode b|rode:cart-five",
+					"1074 bridge_opened bridge_opened:cart-five-down-1|bridge_opened:cart-five-down-1",
+					"1074 switch_set selector:cart-five|selector:cart-five",
+					"1074 bridge_closed bridge_opened:cart-five-up-0|bridge_closed",
+					"1202 platform_rode b|rode:cart-five",
+					"1202 bridge_opened bridge_opened:cart-five-down-2|bridge_opened:cart-five-down-2",
+					"1202 switch_set selector:cart-five|selector:cart-five",
+					"1202 bridge_closed bridge_opened:cart-five-down-1|bridge_closed"
+				],
+				"stage_id": "next-five"
+			}
+		],
 		"long-way-home@3": [
 			{
 				"a": [

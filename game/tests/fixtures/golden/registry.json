@@ -1027,6 +1027,182 @@
 			},
 			"world_script": "res://presentation/cooperative_world.gd"
 		},
+		"level-next@1": {
+			"definition_digest": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+			"definition_typed_digest": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "TODO copy: Level Next completion",
+				"definition_hash": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+				"ending": "",
+				"key": "level-next@1",
+				"level_id": "level-next",
+				"level_version": 1,
+				"local_path": "user://level-next-journey-v1.json",
+				"opening": "",
+				"premium": true,
+				"recording_version": 7,
+				"simulation_version": 20,
+				"stage_count": 5,
+				"summary": "TODO copy: Level Next summary",
+				"title": "Level Next"
+			},
+			"initial_checkpoint_hash": "bd7151f268d37d044fa00e9ec0d1241065151d807aacc46ce4ba48de605fda70",
+			"initial_checkpoint_typed_digest": "65ca2719290bc0946b436dd6f35f55d7f4faf174a4f44a0a658a308e19ced810",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://level-next-journey-v1.json",
+			"keepsake_places": [
+				"level-next/next-one",
+				"level-next/next-two",
+				"level-next/next-three",
+				"level-next/next-four",
+				"level-next/next-five"
+			],
+			"paid_entry": {
+				"key": "level-next",
+				"stages": 5,
+				"texture": "res://assets/chapter_thumbnails/level-next.png",
+				"title": "Level Next",
+				"together": true
+			},
+			"preferred_rules": [
+				20,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "65ca2719290bc0946b436dd6f35f55d7f4faf174a4f44a0a658a308e19ced810",
+				"final": {
+					"fixture": "journey/level-next-final-checkpoint.json",
+					"fixture_hash": "f4aa593fab4d81782e2ac6c069c28a07c2fc935e4a1854699e9ecc32f025884e",
+					"previous_hash": "1877b895d6c5692e1de6aab6adbb6b9299992df6d58240b727a7b21c78d6157d",
+					"previous_stage_index": "f:4.000000",
+					"previous_typed_digest": "1d0fe967540e1ce3a9844984d5877845b98ca94dcdba9a0df779898661a7405d"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/next-one-checkpoint.json",
+					"fixture_hash": "d9a89505a8a998f60955d1b0d7b9ad1a9f94d0082e96ff4fe8dbaa87484eb64e",
+					"previous_hash": "bd7151f268d37d044fa00e9ec0d1241065151d807aacc46ce4ba48de605fda70",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "ff27cbca33f6e5a99a1639ce3912d97bbb89b256f19e9952d30ab14a6c5c6ded"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "3598226b18e65a44004057e6f27463f8abd6e5cfdfc5f2fd14f2e9ea1383c84d"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_20": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "3598226b18e65a44004057e6f27463f8abd6e5cfdfc5f2fd14f2e9ea1383c84d"
+				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "afbe012e2e9a615b5c09281ebf583ee7ac562cdf2a3ef1e42ead3065de0d52b6"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "level-next@1",
+				"float_version": "level-next@1",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "level-next@1"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "level-next@1",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "LevelNext",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20, 25]",
+			"solo_scene": "res://level_next.tscn",
+			"stage_ids": [
+				"next-one",
+				"next-two",
+				"next-three",
+				"next-four",
+				"next-five"
+			],
+			"stage_presentation": {
+				"next-five": {
+					"hint_a": "TODO copy: Level Next, stage 5, first turn",
+					"hint_b": "TODO copy: Level Next, stage 5, second turn",
+					"is_authored_stage": false,
+					"title": "TODO copy: Level Next, stage 5",
+					"typed_digest": "5641a4f06d2c25e3223b7ea2eb817c25e61d944ae38ccad6c79234541e80f1ce"
+				},
+				"next-four": {
+					"hint_a": "TODO copy: Level Next, stage 4, first turn",
+					"hint_b": "TODO copy: Level Next, stage 4, second turn",
+					"is_authored_stage": false,
+					"title": "TODO copy: Level Next, stage 4",
+					"typed_digest": "a6455bfd2ad285ffc1342d32bed7404ba4ee8d5c51da82b2c623223e180c60db"
+				},
+				"next-one": {
+					"hint_a": "TODO copy: Level Next, stage 1, first turn",
+					"hint_b": "TODO copy: Level Next, stage 1, second turn",
+					"is_authored_stage": false,
+					"title": "TODO copy: Level Next, stage 1",
+					"typed_digest": "79f428437d1a8ac8463194b0db30fe7bc7b84749108448f0c27474d8b5207db9"
+				},
+				"next-three": {
+					"hint_a": "TODO copy: Level Next, stage 3, first turn",
+					"hint_b": "TODO copy: Level Next, stage 3, second turn",
+					"is_authored_stage": false,
+					"title": "TODO copy: Level Next, stage 3",
+					"typed_digest": "6faaf506be8c8809af77a0f91803b7fe84406be452b270de63ef31ed43c8000c"
+				},
+				"next-two": {
+					"hint_a": "TODO copy: Level Next, stage 2, first turn",
+					"hint_b": "TODO copy: Level Next, stage 2, second turn",
+					"is_authored_stage": false,
+					"title": "TODO copy: Level Next, stage 2",
+					"typed_digest": "0e44eba0a6ef2c0e375d478b9d6f448d9c83b42380e805580431408bf8249b61"
+				}
+			},
+			"supported_rules": [
+				[
+					20,
+					"int"
+				],
+				[
+					25,
+					"int"
+				]
+			],
+			"supported_rules_text": "[20, 25]",
+			"thumbnail": {
+				"key": "level-next@1",
+				"texture": "res://assets/chapter_thumbnails/level-next.png"
+			},
+			"world_script": "res://presentation/level_next_world.gd"
+		},
 		"long-way-home@3": {
 			"definition_digest": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 			"definition_typed_digest": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
@@ -2368,6 +2544,24 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
+						"completion_text": "TODO copy: Level Next completion",
+						"definition_hash": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+						"ending": "",
+						"key": "level-next@1",
+						"level_id": "level-next",
+						"level_version": 1,
+						"local_path": "user://level-next-journey-v1.json",
+						"opening": "",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 5,
+						"summary": "TODO copy: Level Next summary",
+						"title": "Level Next"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
 						"definition_hash": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
 						"ending": "",
@@ -2551,6 +2745,11 @@
 				"valid": false
 			},
 			"flipped_premium_high-and-low@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"flipped_premium_level-next@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2793,6 +2992,24 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "TODO copy: Level Next completion",
+						"definition_hash": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+						"ending": "",
+						"key": "level-next@1",
+						"level_id": "level-next",
+						"level_version": 1,
+						"local_path": "user://level-next-journey-v1.json",
+						"opening": "",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 25,
+						"stage_count": 5,
+						"summary": "TODO copy: Level Next summary",
+						"title": "Level Next"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
@@ -3074,6 +3291,24 @@
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "TODO copy: Level Next completion",
+						"definition_hash": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+						"ending": "",
+						"key": "level-next@1",
+						"level_id": "level-next",
+						"level_version": 1,
+						"local_path": "user://level-next-journey-v1.json",
+						"opening": "",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 5,
+						"summary": "TODO copy: Level Next summary",
+						"title": "Level Next"
 					},
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
@@ -3384,6 +3619,24 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
+						"completion_text": "TODO copy: Level Next completion",
+						"definition_hash": "b596801035a4be538e00f6e2d675078c156536e3c6e5eacc87cf8619efd9c8c5",
+						"ending": "",
+						"key": "level-next@1",
+						"level_id": "level-next",
+						"level_version": 1,
+						"local_path": "user://level-next-journey-v1.json",
+						"opening": "",
+						"premium": true,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 5,
+						"summary": "TODO copy: Level Next summary",
+						"title": "Level Next"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
 						"completion_text": "The harbour lantern is alight.",
 						"definition_hash": "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e",
 						"ending": "",
@@ -3590,6 +3843,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"unsupported_version_level-next@1": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"unsupported_version_long-way-home@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -3665,6 +3923,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"wrong_recording_version_level-next@1": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"wrong_recording_version_long-way-home@3": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -3718,6 +3981,7 @@
 				"the-wishing-well@3",
 				"fog-marsh@1",
 				"long-way-home@4",
+				"level-next@1",
 				"turn-of-the-tide@3"
 			],
 			"rows": [
@@ -3862,6 +4126,41 @@
 					"title": "A Place Beside You"
 				},
 				{
+					"chapter_key": "level-next@1",
+					"family": "level-next",
+					"id": "level-next/next-one",
+					"stage_id": "next-one",
+					"title": "TODO copy: Level Next, stage 1"
+				},
+				{
+					"chapter_key": "level-next@1",
+					"family": "level-next",
+					"id": "level-next/next-two",
+					"stage_id": "next-two",
+					"title": "TODO copy: Level Next, stage 2"
+				},
+				{
+					"chapter_key": "level-next@1",
+					"family": "level-next",
+					"id": "level-next/next-three",
+					"stage_id": "next-three",
+					"title": "TODO copy: Level Next, stage 3"
+				},
+				{
+					"chapter_key": "level-next@1",
+					"family": "level-next",
+					"id": "level-next/next-four",
+					"stage_id": "next-four",
+					"title": "TODO copy: Level Next, stage 4"
+				},
+				{
+					"chapter_key": "level-next@1",
+					"family": "level-next",
+					"id": "level-next/next-five",
+					"stage_id": "next-five",
+					"title": "TODO copy: Level Next, stage 5"
+				},
+				{
 					"chapter_key": "turn-of-the-tide@3",
 					"family": "turn-of-the-tide",
 					"id": "turn-of-the-tide/set-the-tide",
@@ -3886,6 +4185,7 @@
 			"conservatory@2",
 			"the-wishing-well@2",
 			"long-way-home@3",
+			"level-next@1",
 			"turn-of-the-tide@3",
 			"the-falls@1",
 			"fog-marsh@1",
@@ -3905,6 +4205,7 @@
 			"the-wishing-well@3",
 			"fog-marsh@1",
 			"long-way-home@4",
+			"level-next@1",
 			"turn-of-the-tide@3"
 		],
 		"paid_levels": [
@@ -3912,6 +4213,7 @@
 			"a-house-for-two",
 			"conservatory",
 			"long-way-home",
+			"level-next",
 			"turn-of-the-tide"
 		],
 		"solo_replay": {
@@ -3948,6 +4250,10 @@
 				"high-and-low@3": {
 					"key": "high-and-low@3",
 					"texture": "res://assets/chapter_thumbnails/high-and-low.png"
+				},
+				"level-next@1": {
+					"key": "level-next@1",
+					"texture": "res://assets/chapter_thumbnails/level-next.png"
 				},
 				"long-way-home@3": {
 					"key": "long-way-home@3",
@@ -3991,6 +4297,7 @@
 				"conservatory@2",
 				"the-wishing-well@2",
 				"long-way-home@3",
+				"level-next@1",
 				"turn-of-the-tide@3",
 				"the-falls@1",
 				"fog-marsh@1",
