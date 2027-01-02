@@ -612,6 +612,9 @@ func _beads(world: Node3D, kit: RefCounted, where: String) -> void:
 		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and (str(laid.gate) in tile.gates or str(laid.gate).replace("current:", "stop:") in tile.gates))
 		_check(marked, "%s: %s to %s draws no line, so its letter at what it moves is its only tie" % [where, laid.control, laid.gate])
 	_pipes(kit, where)
+	# A piece made and never hung in the world outlives it, two more each time the level is opened.
+	var loose := Array(Node.get_orphan_node_ids()).map(func(id: int) -> Node: return instance_from_id(id)).filter(func(node: Node) -> bool: return str(node.name).begins_with("Link") and node.get_parent() == null and not node.is_queued_for_deletion())
+	_check(loose.is_empty(), "%s: every link piece made stands in the world (%s)" % [where, loose])
 
 ## Sets the control of `link` in `state` the way `index` 1 (on, used) or 0 (off) says; a pad is used going down.
 func _flip(link: Dictionary, state: Dictionary, index: int) -> void:

@@ -2225,7 +2225,7 @@ func _follow_build(look: Dictionary) -> void:
 				var unit := {"rope": _Mesh.new(), "pipe": _Mesh.new()}
 				for name: String in SURFACES: if not unit.has(name): unit[name] = _Mesh.new()
 				_tube(unit["rope" if rope else "pipe"], PackedVector3Array([Vector3.ZERO, Vector3.UP]), radius)
-				legs[key] = _mesh_node(unit, look, "LinkLeg").mesh
+				legs[key] = _mesh_of(unit, look)
 			var leg := MeshInstance3D.new()
 			leg.name = "LinkLeg"
 			leg.mesh = legs[key]
