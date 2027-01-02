@@ -82,8 +82,8 @@ func _stages(key: String) -> Array:
 		stages.append({"a": turns[0], "b": turns[1], "checkpoint": chain.checkpoints[index]})
 	return stages
 
-## Plays one turn: {trace: ["tick cue source"], cues: [[tick, source, cue, step, gain]], ticks, pressed: the ticks its own
-## pip pressed on}.
+## Plays one turn: {trace: ["tick cue source"], cues: [[tick, source, cue, step, gain]], ticks, worked: {tick: cause} of
+## the switches its own pip worked}.
 func _turn(key: String, level: Dictionary, stage: Dictionary, role: String) -> Dictionary:
 	var record: Dictionary = stage[role]
 	var prior: Dictionary = stage.a if role == "b" else {}
@@ -92,18 +92,23 @@ func _turn(key: String, level: Dictionary, stage: Dictionary, role: String) -> D
 	sim.catch_assistance = bool(record.get("catch_assistance", true))
 	var label := "%s %s %s" % [key, record.get("stage_id", ""), role]
 	if not _check(Registry.reset_simulation(sim, key, level, str(record.stage_id), stage.checkpoint, prior, role, record), "Fixture turn resets: " + label):
-		return {"trace": [], "cues": [], "ticks": 0, "pressed": []}
+		return {"trace": [], "cues": [], "ticks": 0, "worked": {}}
 	var sound := CueRecorder.new()
 	sound.begin_turn(key, str(record.stage_id))
 	var seen := ChapterSoundMap.remember(sim.snapshot(), key)
 	var trace: Array = []
 	var cues: Array = []
-	var pressed: Array = []
+	var worked := {}
 	var tick := 0
 	for input: Dictionary in engine.expand_recording_inputs(record):
+		var at: Dictionary = sim.context_action() if bool(input.get("interact", false)) else {}
 		var state: Dictionary = sim.step(input)
 		tick += 1
-		if bool(input.get("interact", false)): pressed.append(tick)
+		if at.get("id") == "selector" and at.enabled:
+			var name := str(at.target_id)
+			for control: Dictionary in sim.stage.controls:
+				if str(control.id) == str(at.target_id): name = str(control.get("joined", name))
+			worked[tick] = "selector:%s|selector:%s" % [name, name]
 		var sounds := ChapterSoundMap.cues(key, state, seen)
 		_check(sounds.cues.size() == sounds.sources.size(), "Every cue names who caused it: " + label)
 		var before: int = sound.played.size()
@@ -118,7 +123,7 @@ func _turn(key: String, level: Dictionary, stage: Dictionary, role: String) -> D
 			heard += 1
 			cues.append([tick, str(sounds.sources[index]), cue, pitch[1], pitch[2]])
 	sound.free()
-	return {"trace": trace, "cues": cues, "ticks": tick, "pressed": pressed}
+	return {"trace": trace, "cues": cues, "ticks": tick, "worked": worked}
 
 ## Each first-spirit cause sounds the same in the second turn as in the
 ## first, cue for cue, until the second turn ends. Returns how many matched.
@@ -130,9 +135,12 @@ func _check_memory(key: String, stage_id: String, a: Dictionary, b: Dictionary) 
 	for cause: String in live:
 		if not _first_spirit(cause): continue
 		var expected: Array = live[cause].filter(func(cue: Array) -> bool: return int(cue[0]) <= last_tick)
-		# What the second spirit works too sounds again on its own presses.
-		var ticks := expected.map(func(cue: Array) -> int: return int(cue[0]))
-		var heard: Array = memory.get(cause, []).filter(func(cue: Array) -> bool: return int(cue[0]) in ticks or not int(cue[0]) in b.pressed)
+		# A switch the second spirit works too sounds once more at each tick it worked that very switch, and at no other.
+		var heard: Array = memory.get(cause, []).duplicate()
+		for tick: int in b.worked:
+			if b.worked[tick] != cause: continue
+			var own := heard.find_custom(func(cue: Array) -> bool: return int(cue[0]) == tick)
+			if _check(own >= 0, "The second spirit's own %s sounds: %s %s at %d" % [cause, key, stage_id, tick]): heard.remove_at(own)
 		# Equal counts: a double-fired memory cue in the second turn fails here too.
 		var same := heard.size() == expected.size()
 		for index in range(mini(expected.size(), heard.size())):
