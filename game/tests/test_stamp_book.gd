@@ -385,6 +385,8 @@ func _room_finish(player: String, duel: bool) -> void:
 	var guard := 0
 	while guard < 3000 and (screen.mode != "complete" or screen.overlay.get_node_or_null("StampLanding") == null or not screen.overlay.get_node("StampLanding").down):
 		if screen.mode == "watch": screen._physics_process(1.0 / 30.0)
+		# The last turn is set up on a worker behind the wait card.
+		elif screen.mode == "turn_wait": screen._process(0.0)
 		await process_frame
 		guard += 1
 	_check(screen.mode == "complete" and screen.overlay.get_node_or_null("StampLanding") != null, how + " finished while away lands the stamp when seen (%s)" % screen.mode)
