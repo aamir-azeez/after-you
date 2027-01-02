@@ -799,6 +799,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -1191,6 +1199,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -1255,6 +1271,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_caught:basket"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						false
@@ -1303,6 +1327,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_landed:basket"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -1327,12 +1359,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -1340,7 +1380,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -1348,7 +1388,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -1356,7 +1396,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -1364,7 +1404,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -1372,7 +1420,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -1380,7 +1428,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -1388,7 +1436,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -1396,7 +1444,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -1404,7 +1452,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_thrown:basket"
 					]
 				},
 				"item_thrown:handle": {
@@ -1981,6 +2037,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -2022,25 +2080,30 @@
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
+				"item_caught:basket",
 				"item_caught:handle",
 				"item_caught:parcel",
 				"item_caught:probe-item",
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
+				"item_landed:basket",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_thrown:basket",
 				"item_thrown:handle",
 				"item_thrown:parcel",
 				"item_thrown:probe-item",
@@ -2713,6 +2776,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -3105,6 +3176,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -3169,6 +3248,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -3217,6 +3304,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -3241,12 +3336,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -3254,7 +3357,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -3262,7 +3365,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -3270,7 +3373,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -3278,7 +3381,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -3286,7 +3397,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -3294,7 +3405,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -3302,7 +3413,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -3310,7 +3421,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -3318,7 +3429,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -3895,6 +4014,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -3940,21 +4061,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -4627,6 +4753,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -5019,6 +5153,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -5083,6 +5225,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -5131,6 +5281,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -5155,12 +5313,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -5168,7 +5334,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -5176,7 +5342,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -5184,7 +5350,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -5192,7 +5358,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -5200,7 +5374,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -5208,7 +5382,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -5216,7 +5390,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -5224,7 +5398,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -5232,7 +5406,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -5809,6 +5991,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -5854,21 +6038,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -6541,6 +6730,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -6933,6 +7130,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -6997,6 +7202,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -7045,6 +7258,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -7069,12 +7290,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -7082,7 +7311,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -7090,7 +7319,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -7098,7 +7327,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -7109,12 +7338,20 @@
 						"item_down_fruit_seed_1"
 					]
 				},
-				"item_taken:handle": {
+				"item_taken:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_up_paper_1"
+					]
+				},
+				"item_taken:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -7122,7 +7359,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -7130,7 +7367,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -7138,7 +7375,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -7147,6 +7384,14 @@
 					],
 					"cues": [
 						"item_up_fruit_seed_1"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -7723,6 +7968,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -7768,21 +8015,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
+				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_fruit_seed_2",
+				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_fruit_seed_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -8455,6 +8707,14 @@
 						"bridge_opened_water"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -8847,6 +9107,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -8911,6 +9179,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -8959,6 +9235,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -8983,12 +9267,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -8996,7 +9288,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -9004,7 +9296,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -9012,7 +9304,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -9020,7 +9312,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -9028,7 +9328,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -9036,7 +9336,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -9044,7 +9344,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -9052,7 +9352,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -9060,7 +9360,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -9637,6 +9945,8 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -9682,21 +9992,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -10369,6 +10684,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -10761,6 +11084,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -10825,6 +11156,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_caught:basket"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						false
@@ -10873,6 +11212,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_landed:basket"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -10897,12 +11244,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -10910,7 +11265,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -10918,7 +11273,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -10926,7 +11281,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -10934,7 +11289,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -10942,7 +11305,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -10950,7 +11313,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -10958,7 +11321,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -10966,7 +11329,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -10974,7 +11337,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_thrown:basket"
 					]
 				},
 				"item_thrown:handle": {
@@ -11551,6 +11922,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -11592,25 +11965,30 @@
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
+				"item_caught:basket",
 				"item_caught:handle",
 				"item_caught:parcel",
 				"item_caught:probe-item",
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
+				"item_landed:basket",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_thrown:basket",
 				"item_thrown:handle",
 				"item_thrown:parcel",
 				"item_thrown:probe-item",
@@ -12283,6 +12661,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -12675,6 +13061,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -12739,6 +13133,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_caught:basket"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						false
@@ -12787,6 +13189,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_landed:basket"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -12811,12 +13221,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -12824,7 +13242,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -12832,7 +13250,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -12840,7 +13258,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -12848,7 +13266,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -12856,7 +13282,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -12864,7 +13290,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -12872,7 +13298,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -12880,7 +13306,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -12888,7 +13314,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_thrown:basket"
 					]
 				},
 				"item_thrown:handle": {
@@ -13465,6 +13899,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -13506,25 +13942,30 @@
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
+				"item_caught:basket",
 				"item_caught:handle",
 				"item_caught:parcel",
 				"item_caught:probe-item",
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
+				"item_landed:basket",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_thrown:basket",
 				"item_thrown:handle",
 				"item_thrown:parcel",
 				"item_thrown:probe-item",
@@ -14197,6 +14638,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -14589,6 +15038,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -14653,6 +15110,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -14701,6 +15166,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -14725,12 +15198,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_puff_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_puff_2"
 					]
 				},
 				"item_put:parcel": {
@@ -14738,7 +15219,7 @@
 						true
 					],
 					"cues": [
-						"item_down_puff_2"
+						"item_down_puff_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -14746,7 +15227,7 @@
 						true
 					],
 					"cues": [
-						"item_down_puff_1"
+						"item_down_puff_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -14754,7 +15235,7 @@
 						true
 					],
 					"cues": [
-						"item_down_puff_2"
+						"item_down_puff_1"
 					]
 				},
 				"item_put:seed": {
@@ -14762,7 +15243,15 @@
 						true
 					],
 					"cues": [
-						"item_down_puff_1"
+						"item_down_puff_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_puff_1"
 					]
 				},
 				"item_taken:handle": {
@@ -14770,7 +15259,7 @@
 						true
 					],
 					"cues": [
-						"item_up_puff_1"
+						"item_up_puff_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -14778,7 +15267,7 @@
 						true
 					],
 					"cues": [
-						"item_up_puff_2"
+						"item_up_puff_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -14786,7 +15275,7 @@
 						true
 					],
 					"cues": [
-						"item_up_puff_1"
+						"item_up_puff_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -14794,7 +15283,7 @@
 						true
 					],
 					"cues": [
-						"item_up_puff_2"
+						"item_up_puff_1"
 					]
 				},
 				"item_taken:seed": {
@@ -14802,7 +15291,15 @@
 						true
 					],
 					"cues": [
-						"item_up_puff_1"
+						"item_up_puff_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -15379,6 +15876,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -15424,21 +15923,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_puff_2",
 				"item_down_puff_1",
 				"item_down_puff_2",
 				"item_down_puff_1",
 				"item_down_puff_2",
-				"item_up_puff_2",
+				"item_down_puff_1",
+				"item_down_puff_2",
 				"item_up_puff_1",
 				"item_up_puff_2",
 				"item_up_puff_1",
 				"item_up_puff_2",
+				"item_up_puff_1",
+				"item_up_puff_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -16111,6 +16615,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -16503,6 +17015,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -16567,6 +17087,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -16615,6 +17143,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -16639,12 +17175,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -16652,7 +17196,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -16660,7 +17204,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -16668,7 +17212,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -16676,7 +17220,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -16684,7 +17236,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -16692,7 +17244,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -16700,7 +17252,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -16708,7 +17260,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -16716,7 +17268,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -17293,6 +17853,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -17338,21 +17900,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -18025,6 +18592,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -18417,6 +18992,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -18481,6 +19064,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -18529,6 +19120,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -18553,12 +19152,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -18566,7 +19173,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -18574,7 +19181,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -18582,7 +19189,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -18590,7 +19197,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -18598,7 +19213,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -18606,7 +19221,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -18614,7 +19229,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -18622,7 +19237,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -18630,7 +19245,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -19207,6 +19830,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -19252,21 +19877,2003 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"seed_thrown",
+				"seed_thrown",
+				"seed_thrown",
+				"seed_thrown",
+				"seed_thrown",
+				"spirit_knocked",
+				"lever_pulled",
+				"lifesaver_pop",
+				"platform_rode",
+				"platform_rode",
+				"platform_rode",
+				"platform_rode",
+				"platform_rode",
+				"platform_rode",
+				"platform_rode",
+				"platform_rode",
+				"platform_rode",
+				"stone_sank",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"switch_set",
+				"flourish_stage",
+				"spirit_teeter",
+				"swap_sparkle",
+				"seed_thrown",
+				"winch_unwound",
+				"spirit_teeter",
+				"turn_finished",
+				"unknown-probe-event"
+			]
+		},
+		"pip-school@1": {
+			"single": {
+				"ability:sleep:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"ability_sleep"
+					]
+				},
+				"bell": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bell_rung"
+					]
+				},
+				"bridge_opened": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
+				"bridge_opened:attic-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:balcony-hatch": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:bank-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:bend-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:blue-stair": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:bollard-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:boom-jetty": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:boom-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-five-down-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-five-down-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-five-up-0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-four-down-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-four-up-0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-four-up-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-one-down-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-one-up-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-three-down-0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-three-down-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-three-up-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-two-down-0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cart-two-up-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:cliff-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:door": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:far-gate": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:footbridge": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:friend-crossing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:garden-arch": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:garden-door": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:gate-catwalk": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:high-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:high-stair": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:jetty-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:jetty-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:jetty-3": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:ladder-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:ladder-3": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:ladder-4": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:lift-high": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:lift-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:lock-east": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:loft-stairs": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:long-stair": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:lower-causeway": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:lower-crossing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:lower-hall-passage": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:middle-far": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:middle-jetty": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:middle-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:mill-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:mole-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:near-crossing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:north-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:porch-door": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:probe-route": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:quay-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:red-passage": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:reed-stones": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:relay-east": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:riverbed": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:room-return": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:rope-bridge": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:rope-span": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:rope-walk": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:s1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:s2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:s3": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:s4": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:sand-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:sea-gate-in": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:sea-gate-out": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:shore-middle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:stair": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:stones": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:stones-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:stones-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:stones-3": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:sunroom-entry": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:well-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:west-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:west-relay": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:wheel-high": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:wheel-low": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:workshop-entry": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"bridge_opened:workshop-return": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
+				"closing:bar-catwalk": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:blue-stair": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:bollard-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:boom-jetty": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:cliff-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:door": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:footbridge": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:gate-post": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:jetty-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:jetty-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:jetty-3": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:line-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:lock-west": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:log": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:long-stair": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:lower-causeway": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:lower-hall-passage": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:middle-jetty": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:middle-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:mill-steps": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:near-crossing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:quay-catwalk": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:quay-step": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:relay-east": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:riverbed": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:room-return": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:rope-bridge": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:rope-span": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:rope-walk": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:sand-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:stones-1": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:stones-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:stones-3": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:well-ladder": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:west-relay": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"drop": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
+				"handoff_claim": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
+				"handoff_offer": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"handoff_offered"
+					]
+				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
+				"item_caught:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
+				"item_caught:parcel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
+				"item_caught:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
+				"item_caught:seed": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
+				"item_drifted:pipsport": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_drifted:pipsport"
+					]
+				},
+				"item_given:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_given"
+					]
+				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
+				"item_landed:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
+				"item_landed:seed": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
+				"item_lost:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_lost"
+					]
+				},
+				"item_put:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_wood_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_wood_2"
+					]
+				},
+				"item_put:parcel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_wood_1"
+					]
+				},
+				"item_put:pipsport": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_wood_2"
+					]
+				},
+				"item_put:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_wood_1"
+					]
+				},
+				"item_put:seed": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_wood_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_wood_1"
+					]
+				},
+				"item_taken:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_wood_2"
+					]
+				},
+				"item_taken:parcel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_wood_1"
+					]
+				},
+				"item_taken:pipsport": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_wood_2"
+					]
+				},
+				"item_taken:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_wood_1"
+					]
+				},
+				"item_taken:seed": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_wood_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
+					]
+				},
+				"item_thrown:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
+					]
+				},
+				"item_thrown:parcel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
+					]
+				},
+				"item_thrown:probe-item": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
+					]
+				},
+				"item_thrown:seed": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
+					]
+				},
+				"knocked:probe-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_knocked"
+					]
+				},
+				"lever": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"lever_pulled"
+					]
+				},
+				"lifesaved:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"lifesaver_pop"
+					]
+				},
+				"rode:cart-five": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:cart-four": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:cart-one": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:cart-three": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:cart-two": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:lift": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:little-lift": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:probe-platform": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"rode:wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"platform_rode"
+					]
+				},
+				"sank:probe-stone": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"stone_sank"
+					]
+				},
+				"selector:bank-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:basin": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:court-fork": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:crossing-return": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:current": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:final-mirror": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:five-high-4-back": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:five-high-4-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:five-low-5-back": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:five-low-5-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:five-shore-back": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:five-shore-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:four-high-3-back": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:four-high-3-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:garden-return": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:hall-lamp": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:high-return": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:home-swing": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:lock": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:one-high-1-back": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:one-high-1-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:one-low-1-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:pool": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:porch-shutter": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:probe-selector": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:sluice-2": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:sluice-3": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:sluice-5": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:stream": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:three-low-3-back": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:three-low-3-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:tide": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:two-low-2-back": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:two-low-2-on": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"selector:walk-gate": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"switch_set"
+					]
+				},
+				"stage_complete": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"flourish_stage"
+					]
+				},
+				"stepped_back:p0": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
+				"swapped": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"swap_sparkle"
+					]
+				},
+				"swing:well-crane": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
+					]
+				},
+				"swing_creak:well-crane": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"winch_unwound"
+					]
+				},
+				"tipping:probe-wheel": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"spirit_teeter"
+					]
+				},
+				"turn_finished": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"turn_finished"
+					]
+				},
+				"unknown-probe-event": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"unknown-probe-event"
+					]
+				}
+			},
+			"together": [
+				"ability_sleep",
+				"bell_rung",
+				"bridge_opened",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
+				"seed_landed",
+				"seed_caught",
+				"handoff_offered",
+				"seed_caught",
+				"seed_caught",
+				"seed_caught",
+				"seed_caught",
+				"seed_caught",
+				"item_drifted:pipsport",
+				"item_given",
+				"seed_landed",
+				"seed_landed",
+				"seed_landed",
+				"item_lost",
+				"item_down_wood_1",
+				"item_down_wood_2",
+				"item_down_wood_1",
+				"item_down_wood_2",
+				"item_down_wood_1",
+				"item_down_wood_2",
+				"item_up_wood_1",
+				"item_up_wood_2",
+				"item_up_wood_1",
+				"item_up_wood_2",
+				"item_up_wood_1",
+				"item_up_wood_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -19939,6 +22546,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -20331,6 +22946,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -20395,6 +23018,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -20443,6 +23074,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -20467,12 +23106,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -20480,7 +23127,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -20488,7 +23135,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -20496,7 +23143,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -20507,12 +23154,20 @@
 						"item_down_fruit_seed_1"
 					]
 				},
-				"item_taken:handle": {
+				"item_taken:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_up_paper_1"
+					]
+				},
+				"item_taken:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -20520,7 +23175,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -20528,7 +23183,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -20536,7 +23191,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -20545,6 +23200,14 @@
 					],
 					"cues": [
 						"item_up_fruit_seed_1"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -21121,6 +23784,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -21166,21 +23831,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
+				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_fruit_seed_2",
+				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_fruit_seed_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -21853,6 +24523,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -22245,6 +24923,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -22309,6 +24995,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_caught:basket"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						false
@@ -22357,6 +25051,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_landed:basket"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						false
@@ -22381,12 +25083,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -22394,7 +25104,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -22402,7 +25112,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -22410,7 +25120,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -22418,7 +25128,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -22426,7 +25144,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -22434,7 +25152,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -22442,7 +25160,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -22450,7 +25168,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -22458,7 +25176,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						false
+					],
+					"cues": [
+						"item_thrown:basket"
 					]
 				},
 				"item_thrown:handle": {
@@ -23035,6 +25761,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -23076,25 +25804,30 @@
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
+				"item_caught:basket",
 				"item_caught:handle",
 				"item_caught:parcel",
 				"item_caught:probe-item",
 				"item_caught:seed",
 				"item_drifted:pipsport",
 				"item_given",
+				"item_landed:basket",
 				"item_landed:probe-item",
 				"item_landed:seed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"item_thrown:basket",
 				"item_thrown:handle",
 				"item_thrown:parcel",
 				"item_thrown:probe-item",
@@ -23767,6 +26500,14 @@
 						"bridge_opened_water"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -24159,6 +26900,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -24223,6 +26972,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -24271,6 +27028,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -24295,12 +27060,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -24308,7 +27081,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -24316,7 +27089,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -24324,7 +27097,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -24332,7 +27105,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -24340,7 +27121,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -24348,7 +27129,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -24356,7 +27137,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -24364,7 +27145,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -24372,7 +27153,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -24949,6 +27738,8 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -24994,21 +27785,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -25681,6 +28477,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -26073,6 +28877,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -26137,6 +28949,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -26185,6 +29005,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -26209,6 +29037,14 @@
 						"item_lost"
 					]
 				},
+				"item_put:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_1"
+					]
+				},
 				"item_put:handle": {
 					"audible": [
 						true
@@ -26222,7 +29058,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:pipsport": {
@@ -26230,7 +29066,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:probe-item": {
@@ -26238,7 +29074,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:seed": {
@@ -26246,7 +29082,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -26262,7 +29106,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:pipsport": {
@@ -26270,7 +29114,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:probe-item": {
@@ -26278,7 +29122,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:seed": {
@@ -26286,7 +29130,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -26863,6 +29715,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -26908,21 +29762,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
+				"item_down_paper_2",
 				"item_down_metal_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
+				"item_up_paper_2",
 				"item_up_metal_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -27595,6 +30454,14 @@
 						"bridge_opened"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -27987,6 +30854,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -28051,6 +30926,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -28099,6 +30982,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -28123,6 +31014,14 @@
 						"item_lost"
 					]
 				},
+				"item_put:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_1"
+					]
+				},
 				"item_put:handle": {
 					"audible": [
 						true
@@ -28136,7 +31035,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:pipsport": {
@@ -28144,7 +31043,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:probe-item": {
@@ -28152,7 +31051,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:seed": {
@@ -28160,7 +31059,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -28176,7 +31083,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:pipsport": {
@@ -28184,7 +31091,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:probe-item": {
@@ -28192,7 +31099,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:seed": {
@@ -28200,7 +31107,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -28777,6 +31692,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_opened",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -28822,21 +31739,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
+				"item_down_paper_2",
 				"item_down_metal_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
+				"item_up_paper_2",
 				"item_up_metal_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -29509,6 +32431,14 @@
 						"bridge_opened_water"
 					]
 				},
+				"bridge_opened:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_opened_water"
+					]
+				},
 				"bridge_opened:sea-gate-in": {
 					"audible": [
 						true
@@ -29901,6 +32831,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:school-plank": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:stones-1": {
 					"audible": [
 						true
@@ -29965,6 +32903,14 @@
 						"handoff_offered"
 					]
 				},
+				"item_caught:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_caught"
+					]
+				},
 				"item_caught:handle": {
 					"audible": [
 						true
@@ -30013,6 +32959,14 @@
 						"item_given"
 					]
 				},
+				"item_landed:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_landed"
+					]
+				},
 				"item_landed:probe-item": {
 					"audible": [
 						true
@@ -30037,12 +32991,20 @@
 						"item_lost"
 					]
 				},
-				"item_put:handle": {
+				"item_put:basket": {
 					"audible": [
 						true
 					],
 					"cues": [
 						"item_down_paper_1"
+					]
+				},
+				"item_put:handle": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_down_paper_2"
 					]
 				},
 				"item_put:parcel": {
@@ -30050,7 +33012,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:pipsport": {
@@ -30058,7 +33020,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
 					]
 				},
 				"item_put:probe-item": {
@@ -30066,7 +33028,7 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_2"
+						"item_down_paper_1"
 					]
 				},
 				"item_put:seed": {
@@ -30074,7 +33036,15 @@
 						true
 					],
 					"cues": [
-						"item_down_paper_1"
+						"item_down_paper_2"
+					]
+				},
+				"item_taken:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:handle": {
@@ -30082,7 +33052,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:parcel": {
@@ -30090,7 +33060,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:pipsport": {
@@ -30098,7 +33068,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
 					]
 				},
 				"item_taken:probe-item": {
@@ -30106,7 +33076,7 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_2"
+						"item_up_paper_1"
 					]
 				},
 				"item_taken:seed": {
@@ -30114,7 +33084,15 @@
 						true
 					],
 					"cues": [
-						"item_up_paper_1"
+						"item_up_paper_2"
+					]
+				},
+				"item_thrown:basket": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"seed_thrown"
 					]
 				},
 				"item_thrown:handle": {
@@ -30691,6 +33669,8 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
+				"bridge_opened_water",
+				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -30736,21 +33716,26 @@
 				"seed_caught",
 				"seed_caught",
 				"seed_caught",
+				"seed_caught",
 				"item_drifted:pipsport",
 				"item_given",
 				"seed_landed",
 				"seed_landed",
+				"seed_landed",
 				"item_lost",
-				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
 				"item_down_paper_1",
 				"item_down_paper_2",
-				"item_up_paper_2",
+				"item_down_paper_1",
+				"item_down_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
 				"item_up_paper_1",
 				"item_up_paper_2",
+				"item_up_paper_1",
+				"item_up_paper_2",
+				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
 				"seed_thrown",
@@ -30891,6 +33876,7 @@
 		"bridge_opened:s3",
 		"bridge_opened:s4",
 		"bridge_opened:sand-1",
+		"bridge_opened:school-plank",
 		"bridge_opened:sea-gate-in",
 		"bridge_opened:sea-gate-out",
 		"bridge_opened:shore-middle",
@@ -30940,6 +33926,7 @@
 		"closing:rope-span",
 		"closing:rope-walk",
 		"closing:sand-1",
+		"closing:school-plank",
 		"closing:stones-1",
 		"closing:stones-2",
 		"closing:stones-3",
@@ -30948,25 +33935,30 @@
 		"drop",
 		"handoff_claim",
 		"handoff_offer",
+		"item_caught:basket",
 		"item_caught:handle",
 		"item_caught:parcel",
 		"item_caught:probe-item",
 		"item_caught:seed",
 		"item_drifted:pipsport",
 		"item_given:probe-item",
+		"item_landed:basket",
 		"item_landed:probe-item",
 		"item_landed:seed",
 		"item_lost:probe-item",
+		"item_put:basket",
 		"item_put:handle",
 		"item_put:parcel",
 		"item_put:pipsport",
 		"item_put:probe-item",
 		"item_put:seed",
+		"item_taken:basket",
 		"item_taken:handle",
 		"item_taken:parcel",
 		"item_taken:pipsport",
 		"item_taken:probe-item",
 		"item_taken:seed",
+		"item_thrown:basket",
 		"item_thrown:handle",
 		"item_thrown:parcel",
 		"item_thrown:probe-item",
