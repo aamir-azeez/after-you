@@ -4,7 +4,9 @@ extends "res://tests/test_film_props.gd"
 ## talk, played in its level from where the pips stand then (tests/film_clips.gd says how it looks, and where a scene names what
 ## is meant to touch). An ending is walked by either pip in either part.
 ##
-## AY_FILM_KEYS=a,b limits the levels; AY_FILM_PART=1/2 plays every other one, 2/2 the rest.
+## AY_FILM_KEYS=a,b limits the levels; AY_FILM_PART=1/2 plays every other one, 2/2 the rest. Once the story ships
+## (content/chapters/index.gd STORY) this run and test_story_film_clipping.gd's two would play the very same scenes, so each
+## takes a third of the levels (part()); before that the two play the story's and this one what plays without it.
 const FilmClips = preload("res://tests/film_clips.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
@@ -15,6 +17,17 @@ const OPEN := ["rolling_film_0", "rolling_film_1", "rolling_film_2", "house_film
 ## The script's names for the two pips (services/talk_script.gd).
 const SLOTS := {"orange": "p0", "blue": "p1"}
 
+## The share of the levels played by `run`: 0 this script's own, 1 and 2 the two runs for the story.
+static func part(run: int) -> String:
+	if Index.STORY: return "%d/3" % (run + 1)
+	return "" if run == 0 else "%d/2" % run
+
+## The levels of a `share` ("1/3" the first, the fourth and so on), all of them for none.
+static func share_of(share: String) -> Array:
+	var keys: Array = Registry.keys()
+	var bits := share.split("/", false)
+	return range(int(bits[0]) - 1, keys.size(), int(bits[1])).map(func(index: int) -> String: return keys[index]) if bits.size() == 2 else keys
+
 ## How many scenes of each kind were played through.
 var looked := {"opening": 0, "in a talk": 0, "ending": 0}
 
@@ -23,16 +36,23 @@ func _run() -> void:
 	StaticBatch.enabled = false
 	await _floor_rule()
 	var only := OS.get_environment("AY_FILM_KEYS")
-	var part := OS.get_environment("AY_FILM_PART").split("/", false)
-	var keys: Array = Registry.keys()
-	if part.size() == 2: keys = range(int(part[0]) - 1, keys.size(), int(part[1])).map(func(index: int) -> String: return keys[index])
+	# Between them the runs with the story on play every level once.
+	var all: Array = []
+	for run: int in ([0, 1, 2] if Index.STORY else [1, 2]): all.append_array(share_of(part(run)))
+	var every: Array = Registry.keys().duplicate()
+	all.sort()
+	every.sort()
+	_check(all == every, "The runs with the story on play each level once: %s" % [all])
+	var share := OS.get_environment("AY_FILM_PART")
+	var keys: Array = share_of(share if not share.is_empty() or not only.is_empty() else part(0))
 	for key: String in keys:
 		var began := Time.get_ticks_msec()
 		if only.is_empty() or key in only.split(","): await _level(key)
 		if seen.has(key): print("%s: %.1f s" % [key, (Time.get_ticks_msec() - began) / 1000.0])
-	# A run that found nothing to play proves nothing.
+	# A run that found nothing to play proves nothing. Only a few levels have an opening.
+	var opens: bool = keys.any(func(key: String) -> bool: return not str(Index.data(key).get("opening", "")).is_empty())
 	for kind: String in looked:
-		if kind == "ending" or (only.is_empty() and Index.story_on()): _check(looked[kind] > 0, "no scene of the kind '%s' was played" % kind)
+		if kind == "ending" or (only.is_empty() and Index.story_on() and (kind != "opening" or opens)): _check(looked[kind] > 0, "no scene of the kind '%s' was played" % kind)
 	print("FILM CLIPPING: %d scenes (%s), %d checks, %d failures" % [looked.values().reduce(func(all: int, some: int) -> int: return all + some, 0), ", ".join(looked.keys().map(func(kind: String) -> String: return "%d %s" % [looked[kind], kind])), checks, failures])
 	quit(1 if failures else 0)
 
