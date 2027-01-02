@@ -84,10 +84,10 @@ static func _refused(result: Dictionary, refused: String) -> Dictionary:
 ## - `gone` (entry_id -> true): runs an earlier read listed as checking that
 ##   this one lists nowhere. They failed their check, so they go at once
 ##   rather than when the settle window ends.
-## - `known` (partner -> two names, pair_names()): a waiting run whose pair has
+## - `known` (partner -> two names, this player's first, pair_names()): a waiting run whose pair has
 ##   no ranked row here to take the names of is named as the board would name it.
 ## A pending row: {rank, entry_id, ticks, names, gold_leaf, finished_on,
-## replay_hash: null, looks: [], pending: true, partner}. [] without a board read.
+## replay_hash: null, looks: [], pending: true, partner, seat}. [] without a board read.
 static func shown_rows(view: Dictionary, mine: Array, now_unix: float, gone: Dictionary = {}, known: Dictionary = {}) -> Array:
 	if not view.get("top") is Array or not view.get("checking") is Array: return []
 	var waiting: Dictionary = {}
@@ -98,14 +98,17 @@ static func shown_rows(view: Dictionary, mine: Array, now_unix: float, gone: Dic
 		var key := pair if not pair.is_empty() else "run:" + str(run.entry_id)
 		if not waiting.has(key) or _ahead(run, waiting[key]): waiting[key] = run
 	var replaced: Dictionary = {}
+	var seats: Dictionary = {}
 	var names: Dictionary = known.duplicate(true)
 	for run: Dictionary in mine:
 		var pair := str(run.get("partner", ""))
-		if not pair.is_empty() and waiting.has(pair): replaced[run.entry_id] = pair
+		if not pair.is_empty() and waiting.has(pair):
+			replaced[run.entry_id] = pair
+			seats[run.entry_id] = int(run.get("seat", 0))
 	var listed: Array = []
 	for row: Dictionary in view.top:
 		if replaced.has(row.get("entry_id")):
-			names[replaced[row.entry_id]] = row.get("names")
+			names[replaced[row.entry_id]] = _reseated(row.get("names"), seats[row.entry_id])
 			continue
 		var kept := row.duplicate(true)
 		kept.pending = false
@@ -152,15 +155,20 @@ static func place(run: Dictionary, view: Dictionary, now_unix: float, mine: Arra
 static func _ahead(a: Dictionary, b: Dictionary) -> bool:
 	return int(a.ticks) < int(b.ticks) or (int(a.ticks) == int(b.ticks) and str(a.get("finished_at", "")) < str(b.get("finished_at", "")))
 
+## Two names of a row, from the order the pair sat in to this player's first, or back; null for a pair that shows none.
+static func _reseated(names: Variant, seat: int) -> Variant:
+	return Runs.seated(seat, names[0], names[1]) if names is Array and names.size() == 2 else null
+
 ## A waiting run as a row; `names` holds the names of the pair's ranked row it
 ## takes the place of, else the ones pair_names() knows for the pair.
 static func _pending_row(run: Dictionary, names: Dictionary) -> Dictionary:
 	var partner := str(run.get("partner", ""))
-	return {"rank": 0, "entry_id": run.entry_id, "ticks": int(run.ticks), "names": names.get(partner) if not partner.is_empty() else null, "gold_leaf": false,
-		"finished_on": str(run.get("finished_at", "")).left(10), "replay_hash": null, "looks": [], "pending": true, "partner": partner}
+	var seat := int(run.get("seat", 0))
+	return {"rank": 0, "entry_id": run.entry_id, "ticks": int(run.ticks), "names": _reseated(names.get(partner), seat) if not partner.is_empty() else null, "gold_leaf": false,
+		"finished_on": str(run.get("finished_at", "")).left(10), "replay_hash": null, "looks": [], "pending": true, "partner": partner, "seat": seat}
 
 ## The names the board would give each of this player's pairs on a run it
-## has not ranked yet (partner -> [two names]). The board names a pair only
+## has not ranked yet (partner -> [this player's, the partner's]). The board names a pair only
 ## when both players have a name (backend board.ts shownNames),
 ## and only a named row of the pair tells this phone the partner has one: a row in
 ## one of `views` (board -> view, the boards this phone read) of a run in
@@ -175,7 +183,7 @@ static func pair_names(runs: Array, views: Dictionary) -> Dictionary:
 		if partner.is_empty() or known.has(partner) or not view is Dictionary or not view.get("top") is Array: continue
 		for row: Variant in view.top:
 			if row is Dictionary and row.get("entry_id") == run.get("entry_id") and row.get("names") is Array and (row.names as Array).size() == 2:
-				known[partner] = (row.names as Array).duplicate()
+				known[partner] = _reseated(row.names, int(run.get("seat", 0)))
 				break
 	return known
 
@@ -236,11 +244,12 @@ static func room_run(owner: String, snapshot: Dictionary, chapter_key: String) -
 ## This player's newest run on any board that may still be waiting for its
 ## check: not assisted, not kept off for want of a platform account, finished
 ## within `window_seconds`, and not shown settled by `settled` (entry_id ->
-## true). {} when none.
+## true), on a board of a level still in the game. {} when none.
 static func newest_waiting(owner: String, settled: Dictionary, now_unix: float, window_seconds: float) -> Dictionary:
 	var newest: Dictionary = {}
 	for run: Dictionary in Runs.runs_of(owner):
 		if run.assisted or not str(run.get("refused", "")).is_empty() or settled.has(run.entry_id): continue
+		if Runs.chapter_of(str(run.board)).is_empty(): continue
 		var finished := finished_unix(run)
 		if finished <= 0.0 or now_unix - finished > window_seconds: continue
 		if newest.is_empty() or str(run.finished_at) > str(newest.finished_at): newest = run

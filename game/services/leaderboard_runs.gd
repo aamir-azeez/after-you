@@ -11,7 +11,8 @@ extends RefCounted
 ## on any turn is kept but marked, since it never ranks. Its `partner` is the
 ## other member's player id ("" for runs kept before it was), so a celebration
 ## (presentation/leaderboard_celebration.gd) can dress their pip in the look
-## services/turn_looks.gd last heard for them. Its `refused` says who the
+## services/turn_looks.gd last heard for them, and its `seat` this player's own in the room (0 the host, 1 the
+## guest), so the pair is drawn as it played and as the board's own rows draw it. Its `refused` says who the
 ## server found without a platform account when it would not post the run
 ## (REFUSED_YOU, REFUSED_PARTNER, "" for none; presentation/board_feedback_flow.gd).
 ##
@@ -131,15 +132,18 @@ static func note(owner: String, snapshot: Dictionary, chapter_key: String) -> vo
 	if board.is_empty() or time.is_empty(): return
 	var id := entry_id(snapshot.room_id, int(snapshot.branch))
 	var partner: Variant = snapshot.guest_id if snapshot.get("host_id") == owner else snapshot.get("host_id")
+	var seat := 0 if snapshot.get("host_id") == owner else 1
 	var mine: Array = runs_of(owner)
 	for run: Dictionary in mine:
 		if run.entry_id != id: continue
-		# A run kept before partners were: it learns its partner once.
-		if run.partner.is_empty() and TurnLooks.valid_player(partner):
-			run.partner = partner
+		# A run kept before partners or seats were learns them once.
+		var learns_partner: bool = run.partner.is_empty() and TurnLooks.valid_player(partner)
+		if learns_partner: run.partner = partner
+		if learns_partner or run.seat != seat:
+			run.seat = seat
 			_save(owner, mine)
 		return
-	mine.append({"board": board, "entry_id": id, "ticks": int(time.ticks), "assisted": bool(time.assisted), "finished_at": str(snapshot.get("updated_at", "")), "partner": partner if TurnLooks.valid_player(partner) else "", "refused": ""})
+	mine.append({"board": board, "entry_id": id, "ticks": int(time.ticks), "assisted": bool(time.assisted), "finished_at": str(snapshot.get("updated_at", "")), "partner": partner if TurnLooks.valid_player(partner) else "", "seat": seat, "refused": ""})
 	while mine.size() > MAX_RUNS: mine.pop_front()
 	_save(owner, mine)
 
@@ -233,6 +237,10 @@ static func runs_of(owner: String) -> Array:
 	var value: Variant = _data.get(owner, [])
 	return value.duplicate(true) if value is Array else []
 
+## `own` and `partner` in the order the pair sat in the room, as the board's rows list a pair.
+static func seated(seat: int, own: Variant, partner: Variant) -> Array:
+	return [partner, own] if seat == 1 else [own, partner]
+
 ## This player's runs on one board, fastest first.
 static func on_board(owner: String, board: String) -> Array:
 	var found: Array = runs_of(owner).filter(func(run: Dictionary) -> bool: return run.board == board)
@@ -261,7 +269,7 @@ static func _load() -> void:
 		for run: Variant in list:
 			if run is Dictionary and run.get("board") is String and run.get("entry_id") is String and str(run.entry_id).length() == 32 and Typed.whole_number(run.get("ticks")) and run.get("assisted") is bool:
 				var refused: Variant = run.get("refused", "")
-				var entry := {"board": run.board, "entry_id": run.entry_id, "ticks": int(run.ticks), "assisted": run.assisted, "finished_at": str(run.get("finished_at", "")), "partner": run.partner if TurnLooks.valid_player(run.get("partner")) else "",
+				var entry := {"board": run.board, "entry_id": run.entry_id, "ticks": int(run.ticks), "assisted": run.assisted, "finished_at": str(run.get("finished_at", "")), "partner": run.partner if TurnLooks.valid_player(run.get("partner")) else "", "seat": 1 if Typed.equal(run.get("seat"), 1) else 0,
 					"refused": refused if refused is String and refused in [REFUSED_YOU, REFUSED_PARTNER] else ""}
 				if not entry.refused.is_empty() and Typed.valid_id(run.get("room")): entry.room = run.room
 				kept.append(entry)

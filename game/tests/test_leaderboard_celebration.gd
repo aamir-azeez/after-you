@@ -11,6 +11,8 @@ const Placings = preload("res://services/leaderboard_placings.gd")
 const Client = preload("res://services/leaderboard_client.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
 const Outfit = preload("res://services/outfit.gd")
+const Look = preload("res://presentation/spirit_look.gd")
+const OwnLook = preload("res://services/own_look.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const Screen = preload("res://presentation/leaderboard_screen.gd")
 const Rows = preload("res://presentation/leaderboard_rows.gd")
@@ -83,6 +85,7 @@ func _run() -> void:
 	await _tiers()
 	await _reduced()
 	await _gold()
+	await _seats()
 	Engine.time_scale = 1.0
 	await _reduced_fade()
 	await _show_once()
@@ -276,6 +279,22 @@ func _gold() -> void:
 	Outfit.show_unreleased = false
 	await process_frame
 
+## The pair stands as it played: the host orange on the left, the guest mint on the right, each in their own look,
+## whichever of the two this phone belongs to.
+func _seats() -> void:
+	TurnLooks.shared().note_member(PARTNER, {"hat": "daisy"})
+	for seat: int in [0, 1]:
+		var made: Control = Celebration.open(_parent, _placing(2).merged({"seat": seat}), true)
+		var partner: Node3D = made._spirits[1 - seat]
+		_check(partner.outfit() == {"hat": "daisy"} and made._spirits[seat].outfit() != {"hat": "daisy"}, "seat %d: the partner's look is on the partner's pip" % seat)
+		_check(made._spirits.map(func(spirit: Node3D) -> Color: return spirit.torso.material_override.albedo_color) == [Look.PEACH, Look.MINT], "seat %d: orange hosts, mint joins" % seat)
+		made.queue_free()
+		await process_frame
+	var store: RefCounted = Placings.new(PLACINGS_PATH)
+	var run: Dictionary = Runs.on_board(OWNER, BOARD).filter(func(item: Dictionary) -> bool: return item.entry_id == MINE)[0]
+	_check(run.seat == 0 and Placings.placing_of(_row(2, MINE, 6300), BOARD, run.merged({"seat": 1}, true)).seat == 1, "a placing keeps the seat, and a run kept before seats reads as the host's")
+	_clear(PLACINGS_PATH)
+
 func _show_once() -> void:
 	var store: RefCounted = Placings.new(PLACINGS_PATH)
 	Placings.use_shared(store)
@@ -312,7 +331,7 @@ func _screen() -> void:
 	var clock: TextureRect = mine.find_child("LeaderboardWaiting", true, false)
 	_check(clock != null and clock.texture == Rows.CLOCK_ICON and clock.accessibility_name == PlayerCopy.LEADERBOARD_WAITING_CHECK and _has_text(mine, Runs.time_text(6250)) and board.find_children("LeaderboardWaiting", "", true, false).size() == 1, "the pair's run waiting for its check stands in the pair's place with a clock")
 	var mine_pips: Array = mine.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
-	_check(mine_pips.size() == 2 and mine_pips[0].own, "its first pip is this player's own")
+	_check(mine_pips.size() == 2 and mine_pips[0].outfit == OwnLook.outfit(), "its first pip is this player's own")
 	var checking_card: Control = screen.find_child("LeaderboardChecking", true, false)
 	_check(checking_card != null and checking_card.visible and _has_text(checking_card, PlayerCopy.LEADERBOARD_RUN_CHECKING) and _has_text(checking_card, Runs.time_text(6250)) and _has_text(checking_card, PlayerCopy.LEADERBOARD_RUN_CHECKING_NOTE) and not board.is_ancestor_of(checking_card), "the card beside the board says the waiting run's time is being checked")
 	var card_clock: TextureRect = checking_card.find_child("LeaderboardCheckingClock", true, false)

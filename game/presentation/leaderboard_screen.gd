@@ -500,16 +500,16 @@ func _render_own(mine: Array, mine_by_id: Dictionary, rows: Array, checking: Arr
 	var eligible: Array = settled.filter(func(run: Dictionary) -> bool: return not run.assisted)
 	if not placed.is_empty():
 		var pending := bool(placed.pending)
-		_own.add_child(Rows.own(int(placed.ticks), int(placed.rank), Rows.pair_title(placed), _compact, _watcher(placed), Rows.partner_look(mine_by_id[placed.entry_id]), [] if pending else placed.get("looks", []), pending))
+		_own.add_child(Rows.own(int(placed.ticks), int(placed.rank), Rows.pair_title(placed), _compact, _watcher(placed), Rows.partner_look(mine_by_id[placed.entry_id]), [] if pending else placed.get("looks", []), pending, int(placed.get("seat", 0))))
 	elif not eligible.is_empty():
-		_own.add_child(Rows.own(int(eligible[0].ticks), 0, "", _compact, Callable(), Rows.partner_look(eligible[0])))
+		_own.add_child(Rows.own(int(eligible[0].ticks), 0, "", _compact, Callable(), Rows.partner_look(eligible[0]), [], false, int(eligible[0].get("seat", 0))))
 		# Why it has no place (services/board_status.gd): a run this new may not show in the board's copy yet.
 		var status := BoardStatus.of_run(eligible[0], true, _view, Time.get_unix_time_from_system(), mine)
 		if status.state == BoardStatus.NOT_LISTED: _own.add_child(_note(PlayerCopy.LEADERBOARD_OWN_NOT_LISTED))
 		# Kept off the board for want of a platform account (services/leaderboard_runs.gd refused): who must sign in.
 		elif status.state == BoardStatus.PLATFORM: _own.add_child(_note(_platform_note(str(status.refused))))
 	elif not settled.is_empty():
-		_own.add_child(Rows.own(int(settled[0].ticks), 0, "", _compact, Callable(), Rows.partner_look(settled[0])))
+		_own.add_child(Rows.own(int(settled[0].ticks), 0, "", _compact, Callable(), Rows.partner_look(settled[0]), [], false, int(settled[0].get("seat", 0))))
 		_own.add_child(_note(PlayerCopy.LEADERBOARD_OWN_ASSISTED))
 	elif mine.is_empty():
 		_own.add_child(_note(PlayerCopy.LEADERBOARD_NO_RUN))

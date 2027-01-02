@@ -237,7 +237,7 @@ func show_board_player(over: Node, key: String, row: Dictionary, slot: int) -> C
 ## "" when the row has none (names hidden, or a waiting run's partner).
 func board_player_ref(key: String, row: Dictionary, slot: int) -> String:
 	var pending := bool(row.get("pending", false))
-	if pending: return ProfileClient.ME if slot == 0 else ""
+	if pending: return ProfileClient.ME if slot == int(row.get("seat", 0)) else ""
 	var names: Variant = row.get("names")
 	if not names is Array or names.size() != 2 or str(row.get("entry_id", "")).is_empty(): return ""
 	if slot == _own_name_slot(names): return ProfileClient.ME

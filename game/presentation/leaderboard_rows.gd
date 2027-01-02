@@ -30,6 +30,7 @@ const DashedBox = preload("res://presentation/kit/dashed_box.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const BoardStatus = preload("res://services/board_status.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
+const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const HiddenNames = preload("res://services/hidden_names.gd")
@@ -42,6 +43,8 @@ const CLOCK_ICON = preload("res://assets/ui/social/clock.svg")
 ## The worlds' pips by slot (presentation/island_world.gd GOLD and TEAL).
 const FIRST_PIP := Color("f4c38d")
 const SECOND_PIP := Color("91d6c6")
+## No pip of a row is this player's own to dress: its looks come from the board.
+const NOBODY := -1
 const PIP_SIZE := Vector2(34, 46)
 const ROW_FILL := Color("173e3a")
 const ROW_EDGE := Color("21504a")
@@ -64,8 +67,8 @@ const GAP := 8.0
 ## This player's runs on the board (`mine`, and `mine_by_id` by entry_id) and
 ## the rows this phone shows for `view`, board `board` (services/board_status.gd shown_rows):
 ## a run of theirs waiting for its check stands at the place it would get, as
-## their own pip beside their partner's last heard look, named as the board
-## would name the pair. `client`: services/leaderboard_client.gd (its kept
+## their own pip and their partner's last heard look, each where they sat in the
+## room, named as the board would name the pair. `client`: services/leaderboard_client.gd (its kept
 ## boards; no request). `gone`: entry_id -> true for runs
 ## this screen saw fail their check.
 static func shown(client: RefCounted, player_id: String, board: String, view: Dictionary, gone: Dictionary = {}) -> Dictionary:
@@ -75,7 +78,7 @@ static func shown(client: RefCounted, player_id: String, board: String, view: Di
 	var known := BoardStatus.pair_names(Runs.runs_of(player_id), client.kept_views()) if client != null else {}
 	var rows: Array = BoardStatus.shown_rows(view, mine, Time.get_unix_time_from_system(), gone, known)
 	for row: Dictionary in rows:
-		if row.pending: row.looks = [{}, partner_look(mine_by_id[row.entry_id])]
+		if row.pending: row.looks = Runs.seated(int(row.seat), {}, partner_look(mine_by_id[row.entry_id]))
 	return {"rows": rows, "mine": mine, "mine_by_id": mine_by_id}
 
 ## The look services/turn_looks.gd last heard for a run's partner ({} when unknown).
@@ -107,7 +110,7 @@ static func header(compact: bool, trailing: float) -> Control:
 	return box
 
 ## A ranked run, with `trailing` (the caller's cells) after its time; `mine` lights the row.
-## A `pending` row has the clock, and its first pip is this player's own.
+## A `pending` row has the clock, and its pip at `seat` is this player's own.
 ## `open_pip`(slot) opens that player's overview: a pip and the name beside it are buttons then (the name's tap picks the
 ## player whose name it lands on), so the row's Watch beside it stays its own tap.
 static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[Control], open_pip: Callable = Callable()) -> Control:
@@ -116,7 +119,7 @@ static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[C
 	var line: HBoxContainer = box.get_child(0)
 	var pending := bool(row.get("pending", false))
 	_place(line, int(row.rank), bool(row.get("gold_leaf", false)), compact, 0.0, pending)
-	_pips(line, pending, compact, row.get("looks", []), open_pip)
+	_pips(line, int(row.get("seat", 0)) if pending else NOBODY, compact, row.get("looks", []), open_pip)
 	_name(line, pair_title(row), compact, shown_names(row), open_pip)
 	_time(line, int(row.ticks), compact)
 	for cell: Control in trailing: line.add_child(cell)
@@ -124,9 +127,9 @@ static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[C
 
 ## The pinned "Your best": the place when ranked (0: none), the pair, the time and Watch.
 ## `run_looks`: the ranked row's two looks, which draw the pair as that row does;
-## without them the first pip is this player's own and `partner_look` dresses the other.
+## without them the pip at `seat` is this player's own and `partner_look` dresses the other.
 ## `pending`: the run waits for its check, so its place has the clock.
-static func own(ticks: int, rank: int, title: String, compact: bool, watch: Callable = Callable(), partner_look: Dictionary = {}, run_looks: Array = [], pending: bool = false) -> Control:
+static func own(ticks: int, rank: int, title: String, compact: bool, watch: Callable = Callable(), partner_look: Dictionary = {}, run_looks: Array = [], pending: bool = false, seat: int = 0) -> Control:
 	var box := _row(ROW_FILL, UiTokens.SOFT, 50.0)
 	box.name = "LeaderboardOwnRow"
 	var line: HBoxContainer = box.get_child(0)
@@ -137,8 +140,8 @@ static func own(ticks: int, rank: int, title: String, compact: bool, watch: Call
 	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(rule)
 	_place(line, rank, false, compact, OWN_PLACE, pending)
-	if run_looks.size() == 2: _pips(line, false, compact, run_looks)
-	else: _pips(line, true, compact, [{}, partner_look])
+	if run_looks.size() == 2: _pips(line, NOBODY, compact, run_looks)
+	else: _pips(line, seat, compact, Runs.seated(seat, {}, partner_look))
 	_name(line, title, compact)
 	_time(line, ticks, compact)
 	line.add_child(watch_cell(watch, compact))
@@ -225,16 +228,17 @@ static func _clock(side: float = 22.0) -> TextureRect:
 	mark.mouse_filter = Control.MOUSE_FILTER_PASS
 	return mark
 
-## `looks`: the pair's outfits in slot order ([] for none). With `own_first` the first pip is this player's own, in their own look.
-static func _pips(line: HBoxContainer, own_first: bool, compact: bool, looks: Variant = [], open_pip: Callable = Callable()) -> void:
+## `looks`: the pair's outfits in slot order ([] for none). The pip at `own_slot` is this player's own, in their own look and its place's colour.
+static func _pips(line: HBoxContainer, own_slot: int, compact: bool, looks: Variant = [], open_pip: Callable = Callable()) -> void:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 4)
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	pair.custom_minimum_size.x = _width(PIPS, compact)
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pips := [PipAvatar.new(true, FIRST_PIP, PIP_SIZE, true, own_first), PipAvatar.new(true, SECOND_PIP, PIP_SIZE, true)]
+	var pips := [PipAvatar.new(true, FIRST_PIP, PIP_SIZE, true), PipAvatar.new(true, SECOND_PIP, PIP_SIZE, true)]
 	for index in range(pips.size()):
-		if looks is Array and index < looks.size() and not (own_first and index == 0): pips[index].outfit = Outfit.from(looks[index])
+		if index == own_slot: pips[index].outfit = OwnLook.outfit()
+		elif looks is Array and index < looks.size(): pips[index].outfit = Outfit.from(looks[index])
 		pips[index].size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if open_pip.is_valid(): pair.add_child(_pip_button(pips[index], index, open_pip))
 		else: pair.add_child(pips[index])

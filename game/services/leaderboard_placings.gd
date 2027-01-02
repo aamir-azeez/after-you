@@ -80,7 +80,7 @@ func learn(owner: String, board: String, view: Dictionary) -> bool:
 	for row: Dictionary in view.top:
 		listed[row.entry_id] = true
 		if not mine.has(row.entry_id) or row.entry_id in checking or player.shown.has(row.entry_id) or tier(int(row.rank)).is_empty(): continue
-		var placing := placing_of(row, board, str(mine[row.entry_id].get("partner", "")))
+		var placing := placing_of(row, board, mine[row.entry_id])
 		var at := _find(pending, row.entry_id)
 		if at < 0: pending.append(placing)
 		elif pending[at] == placing: continue
@@ -94,17 +94,17 @@ func learn(owner: String, board: String, view: Dictionary) -> bool:
 	_save()
 	return true
 
-## A board row of this player's run as a placing: {entry_id, board, rank,
-## ticks, names, gold_leaf, partner}.
-static func placing_of(row: Dictionary, board: String, partner: String) -> Dictionary:
-	return {"entry_id": row.entry_id, "board": board, "rank": int(row.rank), "ticks": int(row.ticks), "names": row.get("names"), "gold_leaf": bool(row.get("gold_leaf", false)), "partner": partner}
+## A board row of this player's `run` (leaderboard_runs.gd) as a placing: {entry_id, board, rank,
+## ticks, names, gold_leaf, partner, seat}.
+static func placing_of(row: Dictionary, board: String, run: Dictionary) -> Dictionary:
+	return {"entry_id": row.entry_id, "board": board, "rank": int(row.rank), "ticks": int(row.ticks), "names": row.get("names"), "gold_leaf": bool(row.get("gold_leaf", false)), "partner": str(run.get("partner", "")), "seat": int(run.get("seat", 0))}
 
 ## Whether a placing waits for its celebration (cheap enough for every frame).
 func has_pending(owner: String) -> bool:
 	return not ((_players.get(owner, {}) as Dictionary).get("pending", []) as Array).is_empty()
 
 ## The oldest placing waiting for its celebration ({} when none):
-## {entry_id, board, rank, ticks, names (two names or null), gold_leaf, partner}.
+## {entry_id, board, rank, ticks, names (two names or null), gold_leaf, partner, seat}.
 func next(owner: String) -> Dictionary:
 	var pending: Array = (_players.get(owner, {}) as Dictionary).get("pending", [])
 	return (pending[0] as Dictionary).duplicate(true) if not pending.is_empty() else {}
@@ -162,7 +162,7 @@ func _load() -> void:
 		var pending: Array = []
 		for item: Variant in value.pending:
 			if _placing(item) and not shown.has(item.entry_id) and _find(pending, item.entry_id) < 0:
-				pending.append({"entry_id": item.entry_id, "board": item.board, "rank": int(item.rank), "ticks": int(item.ticks), "names": null, "gold_leaf": item.gold_leaf, "partner": item.partner})
+				pending.append({"entry_id": item.entry_id, "board": item.board, "rank": int(item.rank), "ticks": int(item.ticks), "names": null, "gold_leaf": item.gold_leaf, "partner": item.partner, "seat": 1 if Typed.equal(item.get("seat"), 1) else 0})
 		_players[owner] = {"shown": shown, "pending": pending.slice(maxi(pending.size() - MAX_PENDING, 0))}
 
 func _save() -> bool:

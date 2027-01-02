@@ -13,7 +13,7 @@ extends Control
 ##
 ## The pips are the real ones in their outfits: this player's own look
 ## (services/own_look.gd) beside their partner's as services/turn_looks.gd last
-## heard it. Both stand in one small 3D view lit by kit/pip_stage.gd's studio.
+## heard it, each in the place and colour they played in. Both stand in one small 3D view lit by kit/pip_stage.gd's studio.
 ## It draws every frame only while the pair moves, then holds its last frame
 ## and draws no more. The Top 10 rosette is the ribbon's own drawing
 ## (its worn model part, pip_wear/model_wear.gd), and on first place each leaf turns to the
@@ -95,7 +95,7 @@ const TIERS := {
 signal view_board(board: String)
 signal closed
 
-## {entry_id, board, rank, ticks, names, gold_leaf, partner} (leaderboard_placings.gd).
+## {entry_id, board, rank, ticks, names, gold_leaf, partner, seat} (leaderboard_placings.gd).
 var placing: Dictionary = {}
 var tier := ""
 var reduced := false
@@ -416,8 +416,8 @@ func _build_pair() -> void:
 	var distance := FRAME_HEIGHT * 0.5 / tan(deg_to_rad(_camera.fov * 0.5))
 	_camera.look_at_from_position(Vector3(0.0, LOOK_Y + CAMERA_LIFT, distance), Vector3(0.0, LOOK_Y, 0.0))
 	var partner := str(placing.get("partner", ""))
-	var looks: Array[Dictionary] = [OwnLook.outfit(), TurnLooks.shared().member(partner) if not partner.is_empty() else {}]
-	var colours: Array[Color] = [OwnLook.color(), Look.MINT]
+	var looks: Array = Runs.seated(int(placing.get("seat", 0)), OwnLook.outfit(), TurnLooks.shared().member(partner) if not partner.is_empty() else {})
+	var colours: Array[Color] = [Look.PEACH, Look.MINT]
 	for index in range(2):
 		var outfit: Dictionary = looks[index].duplicate()
 		# First place gilds each pip's own leaf: a leaf item comes off for it.

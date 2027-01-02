@@ -541,6 +541,7 @@ func _board_taps(row: Dictionary) -> void:
 	_check(flow.board_player_ref(key, {"entry_id": id, "names": null}, 0).is_empty(), "A row that hides its names has no ref")
 	_check(flow.board_player_ref(key, {"entry_id": "", "names": ["Ada", "Bo"]}, 0).is_empty(), "Nor a row with no entry id")
 	_check(flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", "Bo"], "pending": true}, 0) == "me" and flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", "Bo"], "pending": true}, 1).is_empty(), "A waiting run's first pip is you, its partner has no ref yet")
+	_check(flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", "Bo"], "pending": true, "seat": 1}, 1) == "me" and flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", "Bo"], "pending": true, "seat": 1}, 0).is_empty(), "and the second pip for who joined as a guest")
 	var mine: String = load("res://services/display_names.gd").shared().own_shown("https://test.invalid", "MMMMMMMMMMMMMMMMMMMMMM")
 	_check(flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", mine]}, 1) == "me" and flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", mine]}, 0) == "board:%s:%s:0" % [key, id], "The name that is yours opens your own overview, the other one theirs")
 	_check(flow.board_player_ref(key, {"entry_id": id, "names": [mine, mine]}, 0).begins_with("board:"), "Two alike names are neither taken for you")

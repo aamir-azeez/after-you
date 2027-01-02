@@ -16,6 +16,7 @@ const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const Placings = preload("res://services/leaderboard_placings.gd")
 const Celebration = preload("res://presentation/leaderboard_celebration.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
+const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 const OWNER := "OOOOOOOOOOOOOOOOOOOOOO"
 const ROOM := "AAAAAAAAAAAAAAAAAAAAAA"
@@ -182,7 +183,12 @@ func _screen() -> void:
 	_check(own_pips.size() == 2 and not own_pips[0].own and own_pips[0].outfit == {"hat": "daisy"} and own_pips[1].outfit == {"hat": "seashell"}, "Your best on a ranked run draws the pair as its row does")
 	var unlisted: Control = Rows.own(1470, 0, "", false, Callable(), TurnLooks.shared().member(PARTNER))
 	var unlisted_pips := unlisted.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
-	_check(unlisted_pips.size() == 2 and unlisted_pips[0].own and unlisted_pips[1].outfit == {"hat": "straw_hat"}, "Your best on a run the board does not list dresses the partner in the look this phone last heard for them")
+	_check(unlisted_pips.size() == 2 and unlisted_pips[0].outfit == OwnLook.outfit() and unlisted_pips[1].outfit == {"hat": "straw_hat"}, "Your best on a run the board does not list dresses the partner in the look this phone last heard for them")
+	unlisted.free()
+	# A guest's own pip is the second, mint one, as the board draws the pair once the run is ranked.
+	unlisted = Rows.own(1470, 0, "", false, Callable(), TurnLooks.shared().member(PARTNER), [], true, 1)
+	unlisted_pips = unlisted.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
+	_check(unlisted_pips[0].outfit == {"hat": "straw_hat"} and unlisted_pips[1].outfit == OwnLook.outfit(), "and who joined as a guest stands second")
 	unlisted.free()
 	_check(own != null and _texts(own).has("2") and _texts(own).has(Runs.time_text(1971)), "Your best is pinned with its rank")
 	_check(screen.find_child("LeaderboardWaiting", true, false) == null and not screen.find_child("LeaderboardChecking", true, false).visible, "a run listed as checking that is no faster than the pair's ranked run shows no clock and no checking card")

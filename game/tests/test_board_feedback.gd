@@ -280,6 +280,11 @@ func _shown_rows() -> void:
 	rows = BoardStatus.shown_rows(_view(PAID_BOARD, with_ranked, [waiting.entry_id]), [ranked, waiting], now, {}, {PARTNER: ["Cy", "Di"]})
 	_check(rows[3].names == ["Ada", "Bo"], "the pair's ranked row on this board names it first")
 	_check(BoardStatus.shown_row(waiting, view, now, [waiting], known).names == ["Ada", "Bo"], "shown_row names it the same")
+	# The pair keeps the order it sat in: a guest's own name is second, and so it stays when the seats of the two runs differ.
+	var as_guest := waiting.merged({"seat": 1}, true)
+	_check(BoardStatus.shown_rows(view, [as_guest], now, {}, known)[3].names == ["Bo", "Ada"] and BoardStatus.shown_rows(view, [as_guest], now, {}, known)[3].seat == 1, "a run played as the guest names the host first")
+	var hosted := _view(PAID_BOARD, with_ranked, [waiting.entry_id])
+	_check(BoardStatus.shown_rows(hosted, [ranked, as_guest], now)[3].names == ["Bo", "Ada"] and BoardStatus.shown_rows(hosted, [ranked.merged({"seat": 1}, true), as_guest], now)[3].names == ["Ada", "Bo"], "and the names of the run it takes the place of follow the seats")
 	var first := waiting.duplicate()
 	first.ticks = 900
 	var gold: Array = ten.duplicate(true)
@@ -998,6 +1003,13 @@ func _platform_rule() -> void:
 	file.close()
 	Runs.use_path(RUNS_PATH)
 	_check(Runs.runs_of(OWNER)[0].refused == "" and not Runs.runs_of(OWNER)[0].has("room"), "a mark that is not one is dropped")
+	# A run on a level that has left the game goes quietly: no board is left to check it, so Home never speaks of it.
+	file = FileAccess.open(RUNS_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"schema_version": 1, "players": {OWNER: [{"board": PAID_BOARD, "entry_id": entry_one, "ticks": 5, "assisted": false, "finished_at": _now_iso(-90)},
+		{"board": "a-level-long-gone@3", "entry_id": "9".repeat(32), "ticks": 5, "assisted": false, "finished_at": _now_iso(-30)}]}}))
+	file.close()
+	Runs.use_path(RUNS_PATH)
+	_check(Runs.runs_of(OWNER).size() == 2 and BoardStatus.newest_waiting(OWNER, {}, now, Flow.WATCH_SECONDS).get("entry_id") == entry_one, "a run on a level that is gone is never the one waited for")
 	# The end card. A finished run posts from this phone's own copies of its turns.
 	for room_id: String in [room_one, "P2P2P2P2P2P2P2P2P2P2P2", "P3P3P3P3P3P3P3P3P3P3P3", "P4P4P4P4P4P4P4P4P4P4P0", "P4P4P4P4P4P4P4P4P4P4P1", "P6P6P6P6P6P6P6P6P6P6P6"]: _keep_run(room_id)
 	_fresh_runs()
