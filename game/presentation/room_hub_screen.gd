@@ -46,12 +46,16 @@ const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const QueuePick = preload("res://presentation/queue_pick.gd")
 const WARM := Color("f4d77b")
 ## Rooms still in play; closing one ends it for both members.
-const ACTIVE_STATUSES := ["waiting_for_friend","your_turn","waiting_for_their_turn"]
+const ACTIVE_STATUSES := InboxClient.IN_PLAY
 const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 const PANEL := Color("173f39")
 ## A room card's Open, Continue or Watch replay button width.
 const ROOM_ACTION_WIDTH := 96.0
+## A room card's picture, its gaps and its button's side padding; narrow (_narrow_cards) each gives the level's name room.
+const ROOM_PICTURE := Vector2(112,80)
+const ROOM_PICTURE_NARROW := Vector2(84,80)
+const ROOM_NAME_SIZE := 22
 ## The two columns' shares: the rooms list is the narrow one, so the levels panel has room.
 const LEFT_RATIO := 1.0
 const RIGHT_RATIO := 1.4
@@ -645,8 +649,10 @@ func _layout_safe_area() -> void:
 	var safe := SafeArea.rect(get_viewport())
 	var compact := safe.size.x < 1050
 	var stacked := safe.size.x < 820
+	var narrow := _narrow_cards()
 	_compact = compact
 	_stacked = stacked
+	if is_instance_valid(_rooms_list) and narrow != _narrow_cards(): _render.call_deferred()
 	_body.vertical = stacked
 	_body.add_theme_constant_override("separation",12 if compact else 22)
 	_fit_rooms_column()
@@ -996,7 +1002,8 @@ func _add_room_card(room: Dictionary) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	card.add_child(row)
-	var picture := _room_picture(str(room.chapter_key),Vector2(112,80))
+	var narrow := _narrow_cards()
+	var picture := _room_picture(str(room.chapter_key),ROOM_PICTURE_NARROW if narrow else ROOM_PICTURE)
 	if picture != null: row.add_child(picture)
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1004,23 +1011,32 @@ func _add_room_card(room: Dictionary) -> void:
 	details.add_theme_constant_override("separation",4)
 	row.add_child(details)
 	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation",10)
+	title_row.add_theme_constant_override("separation",8 if narrow else 10)
 	details.add_child(title_row)
+	# The tags and the unread dot: beside the level's name, or in a narrow card beside the friend's, under it.
+	var tag_row := title_row
+	if narrow:
+		tag_row = HBoxContainer.new()
+		tag_row.add_theme_constant_override("separation",8)
 	var heading := Label.new()
 	heading.text = str(room.get("chapter_title","A journey"))
 	if _heading_font != null: heading.add_theme_font_override("font",_heading_font)
-	heading.add_theme_font_size_override("font_size",22)
+	heading.add_theme_font_size_override("font_size",ROOM_NAME_SIZE)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Its longest word always fits, so a name wraps between words and never inside one.
+	for word: String in heading.text.split(" "): heading.custom_minimum_size.x = maxf(heading.custom_minimum_size.x,_name_width(heading,word))
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.add_child(heading)
-	if bool(room.get("hard", false)): _name_then_hard_tag(title_row, heading)
-	if duel_kind.is_valid() and not str(duel_kind.call(str(room.get("room_id", "")))).is_empty(): title_row.add_child(_duel_tag())
+	if bool(room.get("hard", false)):
+		if narrow: tag_row.add_child(_hard_tag())
+		else: _name_then_hard_tag(title_row, heading)
+	if duel_kind.is_valid() and not str(duel_kind.call(str(room.get("room_id", "")))).is_empty(): tag_row.add_child(_duel_tag())
 	# The unread dot stays inside the details column so every action lines up.
 	if Sources.room_news(client, room):
 		var unread_dot := UnreadDot.make()
 		unread_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		title_row.add_child(unread_dot)
+		tag_row.add_child(unread_dot)
 	var meta: Array[String] = []
 	var names: Array[String] = []
 	for member: String in room.get("member_ids",[]):
@@ -1036,10 +1052,17 @@ func _add_room_card(room: Dictionary) -> void:
 	meta_label.add_theme_color_override("font_color",MUTED)
 	meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meta_label.visible = not meta.is_empty()
+	var who: Control = meta_label
 	if not names.is_empty() and partner_profile.is_valid() and bool(partner_profile.call(room, false)):
-		details.add_child(ProfileTap.over(meta_label, "RoomPartner", func() -> void: partner_profile.call(room.duplicate(true), true)))
+		who = ProfileTap.over(meta_label, "RoomPartner", func() -> void: partner_profile.call(room.duplicate(true), true))
+	if narrow:
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tag_row.add_child(who)
+		tag_row.move_child(who,0)
+		tag_row.visible = tag_row.get_child_count() > 1 or meta_label.visible
+		details.add_child(tag_row)
 	else:
-		details.add_child(meta_label)
+		details.add_child(who)
 	var status := str(room.get("status","unavailable"))
 	details.add_child(_status_line(room, "not_sent" if room.get("room_id") in _unsent_rooms else status))
 	var action := Button.new()
@@ -1055,6 +1078,7 @@ func _add_room_card(room: Dictionary) -> void:
 	_room_actions[str(room.get("room_id",""))] = action
 	# The buttons sit in the card's top row, level with the level name, so the status line under it has the card's width.
 	title_row.add_child(action)
+	if narrow: _side_padding(action,8 if status == "completed" else 14)
 	if status == "completed":
 		title_row.add_child(_menu_button(room,action))
 		return
@@ -1064,6 +1088,24 @@ func _add_room_card(room: Dictionary) -> void:
 	remove.disabled = _removing
 	remove.pressed.connect(func(): _ask_remove(room.duplicate(true),removal,remove))
 	title_row.add_child(remove)
+
+## Whether room cards stand in a narrow column now: beside the queue's levels, or on a small screen's half.
+func _narrow_cards() -> bool:
+	return (queue_on or _compact) and not _stacked
+
+## How wide `words` are as a room card's name.
+func _name_width(heading: Label, words: String) -> float:
+	var font: Font = _heading_font if _heading_font != null else heading.get_theme_font("font")
+	return ceilf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,ROOM_NAME_SIZE).x) + 2.0
+
+## `button` with `pixels` at its left and right in every state.
+func _side_padding(button: Button, pixels: float) -> void:
+	for state: String in ["normal","hover","pressed","disabled","focus"]:
+		if not button.has_theme_stylebox(state): continue
+		var style := button.get_theme_stylebox(state).duplicate() as StyleBox
+		style.content_margin_left = pixels
+		style.content_margin_right = pixels
+		button.add_theme_stylebox_override(state,style)
 
 ## Whether the queue rows lead Your rooms now.
 func _queue_rows() -> bool:
@@ -1177,9 +1219,8 @@ func _duel_tag() -> PanelContainer:
 ## then it wraps) so the pill sits against it, and a spacer takes the rest of the row.
 const NAME_WIDTH := 240.0
 func _name_then_hard_tag(title_row: HBoxContainer, heading: Label) -> void:
-	var font: Font = _heading_font if _heading_font != null else heading.get_theme_font("font")
 	heading.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	heading.custom_minimum_size.x = minf(font.get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x + 4.0,NAME_WIDTH)
+	heading.custom_minimum_size.x = minf(_name_width(heading,heading.text) + 2.0,NAME_WIDTH)
 	title_row.add_child(_hard_tag())
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
