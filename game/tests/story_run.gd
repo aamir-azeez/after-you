@@ -48,10 +48,15 @@ static func openings_seen() -> void:
 	var seen := EndingSeen.new()
 	for key: String in Registry.keys(): seen.mark(key.get_slice("@", 0) + EndingFlow.OPENING)
 
-## Whether a lint or budget suite has this stage to look at: every stage, but with the story on only one whose
-## scenery the story adds to (the suite itself covers the rest with the story off).
+## Whether this is a suite's second run, for the story alone (_initialize()). Its own run covers the rest, also once the story
+## ships (STORY) and is on in both.
+static func again() -> bool:
+	return OS.get_environment(Index.STORY_ENV) == "1"
+
+## Whether a lint or budget suite has this stage to look at: every stage, but in its run for the story only one whose
+## scenery the story adds to.
 static func checks_stage(key: String, stage_id: String) -> bool:
-	if not Index.story_on(): return true
+	if not again(): return true
 	var story: Dictionary = Dressing.STORIES.get(key, {})
 	var props: Dictionary = story.get("props", {})
 	if props.has("*") or props.has(stage_id): return true

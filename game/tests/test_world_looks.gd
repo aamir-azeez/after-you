@@ -26,7 +26,6 @@ const MOST_DRAWS := 580
 const MOST_TRIANGLES := 240000
 
 const StoryRun = preload("res://tests/story_run.gd")
-const ChapterIndex = preload("res://content/chapters/index.gd")
 
 func _suite() -> String:
 	return "world_looks"
@@ -38,7 +37,7 @@ func _run() -> void:
 		for index in range(definition.stages.size()):
 			if StoryRun.checks_stage(key, str(definition.stages[index].id)): await _census(key, definition, index)
 	# No story changes what this replay draws (tests/test_story_looks.gd runs this again).
-	if ChapterIndex.story_on():
+	if StoryRun.again():
 		print("WORLD LOOKS: %d checks, %d failures" % [checks, failures])
 		quit(1 if failures else 0)
 		return

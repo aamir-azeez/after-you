@@ -84,18 +84,19 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	for key: String in Catalog.keys():
-		if ChapterIndex.story_on() and _checked_stages(key).is_empty(): continue
+		if StoryRun.again() and _checked_stages(key).is_empty(): continue
 		_check(key in ChapterIndex.every_key(), "Dressing is filed under a registered chapter key: " + key)
 		var data := Catalog.for_key(key)
 		for stage: Variant in data.get("props", {}).keys():
 			_check(stage == "*" or stage in _stage_ids(key), "Dressing stage exists in %s: %s" % [key, stage])
 		for stage_id: String in _checked_stages(key):
 			_lint(key, stage_id, _stage_view(key, stage_id), data)
-		if not ChapterIndex.story_on(): _check_water_dressing(key, data)
+		if not StoryRun.again():
+			_check_water_dressing(key, data)
 	_check_built_worlds()
 	_check_coplanar_worlds()
-	# What no story adds to is checked once, with the story off (tests/test_story_lint.gd runs this again).
-	if not ChapterIndex.story_on():
+	# What no story adds to is checked once, in the suite's own run (tests/test_story_lint.gd runs it again).
+	if not StoryRun.again():
 		_check_extents()
 		_check_set_on()
 		_check_tall_body()
@@ -213,8 +214,8 @@ func _known(spec: Dictionary) -> bool:
 	holder.free()
 	return known
 
-## Every kind a dressing stands somewhere (one spot, not a line, a bank or
-## a light) built at size 1: its meshes lie inside its kit extent
+## Every kind a dressing stands somewhere (one spot, not a line, a stream, a bank or
+## a light, and not put there by hand, "as_put", which no placer judges) built at size 1: its meshes lie inside its kit extent
 ## (Props.extent), no deeper than its base, to within PropRules.CUT, so the placer and the settling
 ## judge a model as big as it is, however it is remodelled.
 func _check_extents() -> void:
@@ -223,7 +224,7 @@ func _check_extents() -> void:
 		var data := Catalog.for_key(key)
 		for stage_id: String in _stage_ids(key):
 			for spec: Dictionary in Props.expand(Catalog.stage_props(data, stage_id)):
-				if spec.has("at") and str(spec.kind) not in ["bank", "waterfall", "rug", "path"] + Props.GLOWS + Props.HUNG: kinds[str(spec.kind)] = true
+				if spec.has("at") and not bool(spec.get("as_put", false)) and str(spec.kind) not in ["bank", "waterfall", "rug", "path", "stream"] + Props.GLOWS + Props.HUNG: kinds[str(spec.kind)] = true
 	var holder := Node3D.new()
 	root.add_child(holder)
 	for kind: String in kinds:
@@ -317,7 +318,7 @@ func _check_coplanar_worlds() -> void:
 				else: _check(false, message)
 			_check(world.terrain.find_children("*", "MeshInstance3D", true, false).size() > 20, "The coplanar sweep sees the built scenery: %s %s" % [key, stage_id])
 		world.free()
-	if ChapterIndex.story_on(): return
+	if StoryRun.again(): return
 	for key: String in STEP_ON_KNOWN:
 		for body: String in STEP_ON_KNOWN[key]:
 			_check(step_on_seen.has(key + " " + body), "A known body where a pip must stand no longer stands there, drop it from STEP_ON_KNOWN: %s %s" % [key, body])
