@@ -300,6 +300,43 @@ func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	flow.close()
 	await _frames(2)
 
+## Leaving a result while it waits on the other pair's run drops that try: a result opened next takes its tap at once.
+func _their_run_left(main: FakeMain, api: FakeApi, flow: Node) -> void:
+	var raw := _view({"finished": true}, "decided")
+	raw.duel_id = "7e".repeat(16)
+	var view := Client.valid_view(raw)
+	view.result = {"outcome": "won", "reason": "faster", "margin_ticks": 30}
+	var path := "GET /v1/duels/%s/%s/their-run" % [view.board, view.duel_id]
+	api.replies[path] = {"ok": false, "code": "their_run_unavailable"}
+	var held := {"waiting": true}
+	flow.open()
+	await _frames(2)
+	var client: RefCounted = flow.client()
+	var pause: Callable = client.pause
+	client.pause = func(_seconds: float) -> void:
+		while held.waiting: await process_frame
+	var asked := func() -> int: return api.requests.filter(func(item: Array) -> bool: return "GET " + str(item[1]) == path).size()
+	main.toasts.clear()
+	flow._open_result(view)
+	await _frames(3)
+	var left: Node = flow.screen._overlay
+	flow._watch_theirs(left, view)
+	await _frames(3)
+	left.go_back()
+	await _frames(2)
+	flow._open_result(view)
+	await _frames(3)
+	flow._watch_theirs(flow.screen._overlay, view)
+	await _frames(3)
+	_check(main.toasts.count(PlayerCopy.DUEL_THEIRS_LOADING) == 2 and asked.call() == 2, "the next result's tap asks at once: %s" % [main.toasts])
+	held.waiting = false
+	await _frames(20)
+	_check(main.toasts.count(PlayerCopy.DUEL_THEIRS_FAILED) == 1, "and the try left behind says nothing: %s" % [main.toasts])
+	client.pause = pause
+	api.replies.erase(path)
+	flow.close()
+	await _frames(2)
+
 ## A duel's result is the finish card of the pip who was away for its closing turn: the stamp lands there, won or lost,
 ## once; a pair that did not finish (gave up, ran out) gets none.
 func _result_stamp(api: FakeApi, flow: Node) -> void:
@@ -530,6 +567,7 @@ func _run() -> void:
 	await _rules_card(main, api, flow)
 	await _result_board(main, api, flow)
 	await _result_stamp(api, flow)
+	await _their_run_left(main, api, flow)
 	await _over_in_room(main, api, flow)
 	await _other_pair(main, api, flow)
 	await _over_asked(main, api, flow)

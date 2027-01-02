@@ -14,7 +14,6 @@ const KINDS := {
 	"40_tub": {"half": Vector3(1.4, 0.7, 0.72), "tint": "paint", "solid": [], "parts": ["tub_over"]},
 	"40_bench": {"half": Vector3(0.76, 0.3, 1.0), "solid": [], "parts": [{"part": "bench", "at": [0, 0.02, 0]}]},
 	"40_pots": {"half": Vector3(0.42, 0.2, 0.3), "solid": [], "parts": ["pots"]},
-	"40_sawdust": {"half": Vector3(1.05, 1.0, 0.27), "solid": [], "parts": ["sawdust"]},
 	"40_spare": {"half": Vector3(0.5, 0.2, 0.98), "solid": [], "parts": ["spare"]},
 	"40_small": {"half": Vector3(0.62, 0.3, 1.05), "goal": {"back": 0.74, "sign": 1.5}, "parts": ["small_frame", {"part": "small_top", "at": [0.27, 0.40, 0], "how": {"move": "sway", "axis": "z", "angle": 0.24, "rate": 1.1, "near": 1.1, "again": 2.5}}]},
 	"40_small_odd": {"half": Vector3(0.67, 0.3, 1.05), "solid": [], "parts": [{"part": "small_odd", "at": [0, 0.04, 0]}]},

@@ -22,6 +22,8 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const TypedChatDrawer = preload("res://presentation/typed_chat_drawer.gd")
 const TypedChatFlow = preload("res://presentation/typed_chat_flow.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
+const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const CREAM := Color("eceddb")
 const MINT := Color("a6d9c4")
 const CHIP_FILL := Color("1d4b44")
@@ -258,9 +260,11 @@ func _add_room_status_chip(card: VBoxContainer, fixed_text: String = "") -> Pane
 ## The turn line chip in place of the room page's line that names whose turn it
 ## is (WaitingPartnerLine): the friend's turn and the turns left. While the
 ## player's own saved turn is still on its way the room's count stands on that
-## turn, and the friend's is the one after it.
+## turn, and the friend's is the one after it: in the next stage when that turn
+## closes this one.
 func _add_turn_line(card: Control) -> void:
-	var open: Dictionary = host._open_turns_view(true, -1 if room_fact("pending", "", {}) else 0)
+	var sent: Dictionary = host.journey.pending().get("body", {}) if room_fact("pending", "", {}) else {}
+	var open: Dictionary = _next_stage_line(sent.checkpoint) if sent.has("checkpoint") else host._open_turns_view(true, 0 if sent.is_empty() else -1)
 	var line := card.find_child("WaitingPartnerLine", true, false) as Control
 	if open.is_empty() or line == null: return
 	var room: Dictionary = host.journey.snapshot()
@@ -272,6 +276,14 @@ func _add_turn_line(card: Control) -> void:
 	line.visible = false
 	line.get_parent().add_child(chip)
 	line.get_parent().move_child(chip, line.get_index() + 1)
+
+## The friend's first turn of the stage after the one `closed` ends, {} past the last stage or before open turns.
+func _next_stage_line(closed: Dictionary) -> Dictionary:
+	if host._open_turns_view().is_empty(): return {}
+	var index := int(host.journey.open_turns().get("stage_index", -1)) + 1
+	if index <= 0 or index >= host.definition.stages.size(): return {}
+	var stage: Dictionary = host.definition.stages[index]
+	return TurnLine.view({"turn": 1, "cap": OpenTurns.cap(stage)}, OpenTurnStore.first_slot(stage, closed), true)
 
 ## One draw's facts for the room action table: each is read at most once, in
 ## the order the rows ask for them.

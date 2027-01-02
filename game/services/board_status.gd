@@ -104,11 +104,16 @@ static func shown_rows(view: Dictionary, mine: Array, now_unix: float, gone: Dic
 		var pair := str(run.get("partner", ""))
 		if not pair.is_empty() and waiting.has(pair):
 			replaced[run.entry_id] = pair
-			seats[run.entry_id] = int(run.get("seat", 0))
+			seats[run.entry_id] = _seat(run)
 	var listed: Array = []
 	for row: Dictionary in view.top:
 		if replaced.has(row.get("entry_id")):
-			names[replaced[row.entry_id]] = _reseated(row.get("names"), seats[row.entry_id])
+			# A run with no seat cannot turn its row's names around: it leaves the known ones be, and
+			# hands the row's on in the row's own order.
+			var pair: String = replaced[row.entry_id]
+			var sat: int = seats[row.entry_id]
+			if sat >= 0: names[pair] = _reseated(row.get("names"), sat)
+			elif not row.get("names") is Array or not names.get(pair) is Array: names[pair] = _reseated(row.get("names"), _seat(waiting[pair]))
 			continue
 		var kept := row.duplicate(true)
 		kept.pending = false
@@ -159,13 +164,17 @@ static func _ahead(a: Dictionary, b: Dictionary) -> bool:
 static func _reseated(names: Variant, seat: int) -> Variant:
 	return Runs.seated(seat, names[0], names[1]) if names is Array and names.size() == 2 else null
 
+## The run's seat (0 host, 1 guest), or -1 for a run kept before seats were.
+static func _seat(run: Dictionary) -> int:
+	return int(run.get("seat", -1))
+
 ## A waiting run as a row; `names` holds the names of the pair's ranked row it
 ## takes the place of, else the ones pair_names() knows for the pair.
 static func _pending_row(run: Dictionary, names: Dictionary) -> Dictionary:
 	var partner := str(run.get("partner", ""))
-	var seat := int(run.get("seat", 0))
+	var seat := _seat(run)
 	return {"rank": 0, "entry_id": run.entry_id, "ticks": int(run.ticks), "names": _reseated(names.get(partner), seat) if not partner.is_empty() else null, "gold_leaf": false,
-		"finished_on": str(run.get("finished_at", "")).left(10), "replay_hash": null, "looks": [], "pending": true, "partner": partner, "seat": seat}
+		"finished_on": str(run.get("finished_at", "")).left(10), "replay_hash": null, "looks": [], "pending": true, "partner": partner, "seat": maxi(seat, 0)}
 
 ## The names the board would give each of this player's pairs on a run it
 ## has not ranked yet (partner -> [this player's, the partner's]). The board names a pair only
@@ -177,13 +186,18 @@ static func _pending_row(run: Dictionary, names: Dictionary) -> Dictionary:
 ## with no such row is left out, so its run shows as "A pair", as the board would.
 static func pair_names(runs: Array, views: Dictionary) -> Dictionary:
 	var known: Dictionary = {}
+	# Runs that know their seat name the pair first; one that does not borrows it from a run with the same partner.
+	var sat: Dictionary = {}
 	for run: Dictionary in runs:
+		if _seat(run) >= 0: sat[str(run.get("partner", ""))] = _seat(run)
+	var seated_first := runs.filter(func(run: Dictionary) -> bool: return _seat(run) >= 0) + runs.filter(func(run: Dictionary) -> bool: return _seat(run) < 0)
+	for run: Dictionary in seated_first:
 		var partner := str(run.get("partner", ""))
 		var view: Variant = views.get(run.get("board"))
 		if partner.is_empty() or known.has(partner) or not view is Dictionary or not view.get("top") is Array: continue
 		for row: Variant in view.top:
 			if row is Dictionary and row.get("entry_id") == run.get("entry_id") and row.get("names") is Array and (row.names as Array).size() == 2:
-				known[partner] = _reseated(row.names, int(run.get("seat", 0)))
+				known[partner] = _reseated(row.names, _seat(run) if _seat(run) >= 0 else int(sat.get(partner, -1)))
 				break
 	return known
 

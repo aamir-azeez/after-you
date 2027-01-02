@@ -95,15 +95,19 @@ class Screen extends "res://relay_preview.gd":
 		running = false
 	func _after_visible_wait(_work: Callable) -> void: ended = "passed"
 
-## A room page whose room stands on turn 1 of 20, the host's, which may still be on its way (RoomPageFlow's host).
+## A room page whose room stands on turn 1 of 20, the host's, which may still be on its way and may close its stage (RoomPageFlow's host).
 class PageHost extends Node:
 	class Journey extends RefCounted:
 		var sending := false
-		func pending() -> Dictionary: return {"operation": "turns"} if sending else {}
+		var closing := false
+		var stage := 0
+		func pending() -> Dictionary: return {"operation": "turns", "body": {"checkpoint": {OpenTurns.NEXT_FIRST_SLOT: "p1"}} if closing else {}} if sending else {}
+		func open_turns() -> Dictionary: return {"stage_index": stage}
 		func snapshot() -> Dictionary: return {}
 	var journey := Journey.new()
 	var online_session: RefCounted = RefCounted.new()
 	var settings := {}
+	var definition := {"stages": [{"first_player_slot": "p0"}, {"turn_cap": 12, "first_player_slot": "p0"}]}
 	func _open_turns_view(friend: bool = false, offset: int = 0) -> Dictionary: return TurnLine.view({"turn": 1, "cap": 20}, "p0", friend, offset)
 	func _partner_id(_room: Dictionary) -> String: return ""
 	func _turn_line_name(_room: Dictionary) -> String: return "Maya"
@@ -892,17 +896,22 @@ func _dots() -> void:
 	controls.show_turns({})
 	_check(not controls.turn_line.visible, "No view hides the HUD's chip")
 	controls.free()
-	for sending: bool in [true, false]:
+	# Each case: sending, closing the stage, the stage it was in, the chip's turns left (-1 for no chip) and pip.
+	for case: Array in [[true, false, 0, 18, "p1"], [false, false, 0, 19, "p0"], [true, true, 0, 11, "p1"], [true, true, 1, -1, ""]]:
 		var page := PageHost.new()
-		page.journey.sending = sending
+		page.journey.sending = case[0]
+		page.journey.closing = case[1]
+		page.journey.stage = case[2]
 		var card := VBoxContainer.new()
 		var line := Label.new()
 		line.name = "WaitingPartnerLine"
 		card.add_child(line)
 		RoomPageFlow.new(page)._add_turn_line(card)
-		var chip: Control = card.get_child(1)
-		var count := 18 if sending else 19
-		_check(chip.text() == "Maya's turn | %d turns left" % count and chip._view.slot == ("p1" if sending else "p0"), "The waiting page's chip shows the friend's own pip and count, sending %s: %s, %s" % [sending, chip.text(), chip._view.slot])
+		if case[3] < 0:
+			_check(card.get_child_count() == 1, "A turn that closes the last stage leaves no count behind")
+		else:
+			var chip: Control = card.get_child(1)
+			_check(chip.text() == "Maya's turn | %d turns left" % case[3] and chip._view.slot == case[4], "The waiting page's chip shows the friend's own pip and count, %s: %s, %s" % [case, chip.text(), chip._view.slot])
 		card.free()
 		page.free()
 

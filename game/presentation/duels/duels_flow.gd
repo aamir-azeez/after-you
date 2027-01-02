@@ -124,8 +124,8 @@ var _hint_read_out := false
 ## The lobby the unhinted pace was last worked out for, and that pace (lobby_refresh_ms).
 var _paced_lobby: Dictionary = {}
 var _paced_ms := RefreshClock.DUELS_LOBBY_INTERVAL_MS
-## True while the other pair's run is fetched for one tap.
-var _their_loading := false
+## The result page (instance id) waiting on the other pair's run, 0 for none.
+var _their_loading := 0
 ## A Give up or Keep playing out: the next waits for its answer.
 var _giving_up := false
 ## The idempotency key of each challenge or ghost race sent with no answer yet,
@@ -1161,15 +1161,16 @@ func _reduced_motion() -> bool:
 
 ## Plays the other pair's run in the shared replay viewer, from this phone's
 ## copy or fetched once (services/duels_client.gd their_run); the result page
-## hides while it plays and comes back as it was. One tap at a time.
+## hides while it plays and comes back as it was. One tap at a time on a page; leaving the page drops its try.
 func _watch_theirs(page: Node, view: Dictionary) -> void:
-	if _their_loading or not is_open() or host.application_backgrounded or is_instance_valid(host.shared_replay_child): return
-	_their_loading = true
+	var waiting := page.get_instance_id()
+	if _their_loading == waiting or not is_open() or host.application_backgrounded or is_instance_valid(host.shared_replay_child): return
+	_their_loading = waiting
 	host._toast(PlayerCopy.DUEL_THEIRS_LOADING)
 	var chapter := _chapter_key(view)
-	var wanted := func() -> bool: return is_open() and is_instance_valid(page) and not host.application_backgrounded
+	var wanted := func() -> bool: return is_open() and is_instance_id_valid(waiting) and not host.application_backgrounded
 	var answer: Dictionary = await client().their_run(view, chapter, wanted)
-	_their_loading = false
+	if _their_loading == waiting: _their_loading = 0
 	if not is_open() or not is_instance_valid(page) or host.application_backgrounded or is_instance_valid(host.shared_replay_child): return
 	if not answer.get("ok", false):
 		host._toast(PlayerCopy.DUEL_THEIRS_GONE if answer.get("code") == "their_run_gone" else PlayerCopy.DUEL_THEIRS_FAILED)

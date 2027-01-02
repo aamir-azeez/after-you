@@ -12,7 +12,7 @@ extends RefCounted
 ## other member's player id ("" for runs kept before it was), so a celebration
 ## (presentation/leaderboard_celebration.gd) can dress their pip in the look
 ## services/turn_looks.gd last heard for them, and its `seat` this player's own in the room (0 the host, 1 the
-## guest), so the pair is drawn as it played and as the board's own rows draw it. Its `refused` says who the
+## guest, -1 for runs kept before it was), so the pair is drawn as it played and as the board's own rows draw it. Its `refused` says who the
 ## server found without a platform account when it would not post the run
 ## (REFUSED_YOU, REFUSED_PARTNER, "" for none; presentation/board_feedback_flow.gd).
 ##
@@ -269,7 +269,7 @@ static func _load() -> void:
 		for run: Variant in list:
 			if run is Dictionary and run.get("board") is String and run.get("entry_id") is String and str(run.entry_id).length() == 32 and Typed.whole_number(run.get("ticks")) and run.get("assisted") is bool:
 				var refused: Variant = run.get("refused", "")
-				var entry := {"board": run.board, "entry_id": run.entry_id, "ticks": int(run.ticks), "assisted": run.assisted, "finished_at": str(run.get("finished_at", "")), "partner": run.partner if TurnLooks.valid_player(run.get("partner")) else "", "seat": 1 if Typed.equal(run.get("seat"), 1) else 0,
+				var entry := {"board": run.board, "entry_id": run.entry_id, "ticks": int(run.ticks), "assisted": run.assisted, "finished_at": str(run.get("finished_at", "")), "partner": run.partner if TurnLooks.valid_player(run.get("partner")) else "", "seat": 1 if Typed.equal(run.get("seat"), 1) else 0 if Typed.equal(run.get("seat"), 0) else -1,
 					"refused": refused if refused is String and refused in [REFUSED_YOU, REFUSED_PARTNER] else ""}
 				if not entry.refused.is_empty() and Typed.valid_id(run.get("room")): entry.room = run.room
 				kept.append(entry)

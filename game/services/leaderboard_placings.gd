@@ -97,7 +97,7 @@ func learn(owner: String, board: String, view: Dictionary) -> bool:
 ## A board row of this player's `run` (leaderboard_runs.gd) as a placing: {entry_id, board, rank,
 ## ticks, names, gold_leaf, partner, seat}.
 static func placing_of(row: Dictionary, board: String, run: Dictionary) -> Dictionary:
-	return {"entry_id": row.entry_id, "board": board, "rank": int(row.rank), "ticks": int(row.ticks), "names": row.get("names"), "gold_leaf": bool(row.get("gold_leaf", false)), "partner": str(run.get("partner", "")), "seat": int(run.get("seat", 0))}
+	return {"entry_id": row.entry_id, "board": board, "rank": int(row.rank), "ticks": int(row.ticks), "names": row.get("names"), "gold_leaf": bool(row.get("gold_leaf", false)), "partner": str(run.get("partner", "")), "seat": maxi(int(run.get("seat", 0)), 0)}
 
 ## Whether a placing waits for its celebration (cheap enough for every frame).
 func has_pending(owner: String) -> bool:
