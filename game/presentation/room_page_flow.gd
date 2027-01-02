@@ -256,9 +256,11 @@ func _add_room_status_chip(card: VBoxContainer, fixed_text: String = "") -> Pane
 	return chip
 
 ## The turn line chip in place of the room page's line that names whose turn it
-## is (WaitingPartnerLine): the friend's turn and the turns left.
+## is (WaitingPartnerLine): the friend's turn and the turns left. While the
+## player's own saved turn is still on its way the room's count stands on that
+## turn, and the friend's is the one after it.
 func _add_turn_line(card: Control) -> void:
-	var open: Dictionary = host._open_turns_view(true)
+	var open: Dictionary = host._open_turns_view(true, -1 if room_fact("pending", "", {}) else 0)
 	var line := card.find_child("WaitingPartnerLine", true, false) as Control
 	if open.is_empty() or line == null: return
 	var room: Dictionary = host.journey.snapshot()
