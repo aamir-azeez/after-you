@@ -115,6 +115,12 @@ describe("the profile read", () => {
     const seen = await read(a, b.player_id, ABILITIES);
     expect(seen.outfit).toEqual({ h: (await digest(lookText({ hat: "daisy" }))).slice(0, 8), ids: { hat: "daisy", back: "sleep:1" } });
     expect((await read(a, b.player_id, ON)).outfit.ids).toEqual({ hat: "daisy" });
+    // One of the second set goes away as soon as its switch is off, before the phone reports again.
+    const SECOND = { ...ABILITIES, features: [...ABILITIES.features, "BACK_ITEMS"] };
+    expect((await call("/v1/pollen/spend", "POST", b, { schema_version: 1, idempotency_key: key(), kind: "ability", id: "fishingrod:1", expected_cost: 5000 }, SECOND)).status).toBe(200);
+    expect((await report("fishingrod:1", Date.now() + 3, SECOND)).status).toBe(200);
+    expect((await read(a, b.player_id, SECOND)).outfit.ids).toEqual({ hat: "daisy", back: "fishingrod:1" });
+    expect((await read(a, b.player_id, ABILITIES)).outfit.ids).toEqual({ hat: "daisy" });
     expect((await report("", Date.now() + 5)).status).toBe(200);
     expect((await read(a, b.player_id, ABILITIES)).outfit.ids).toEqual({ hat: "daisy" });
   });

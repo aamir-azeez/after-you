@@ -38,11 +38,11 @@ import { refundRetired } from "./pollen/retired";
 import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
-import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, keepTalk, wornBack, wornTalk, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
+import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, keepTalk, validBack, wornBack, wornTalk, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
 import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, backItemsOn, fishPayOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
-import { abilitiesView, abilityLevels, abilityRules, type AbilitiesView } from "./pollen/abilities";
+import { abilitiesView, abilityLevels, abilityRules, type AbilitiesView, type AbilityRules } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
 import { spendSunshineTurn } from "./pollen/fruit-ops";
 import { operatorGrant, type GrantInput, type GrantReply } from "./pollen/operator-grant";
@@ -94,7 +94,8 @@ function pruneCreationHistory(storage: DurableObjectStorage): void {
   storage.sql.exec("DELETE FROM creations WHERE rowid NOT IN (SELECT rowid FROM creations ORDER BY rowid DESC LIMIT 128)");
 }
 /** The `back` slot of a profile look: the ability pack a player reported, or nothing. */
-const backLook = (back: string): Record<string, string> => back ? { back } : {};
+/** The worn pack as a look part, left out when none is worn or its ability is not one of `rules`. */
+const backLook = (back: string, rules: AbilityRules): Record<string, string> => back && validBack(back, rules) ? { back } : {};
 
 export class Player extends DurableObject<Env> {
   private readonly notificationSender: FcmSender;
@@ -845,7 +846,7 @@ export class Player extends DurableObject<Env> {
     if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
     const storage = this.ctx.storage, safe = <T>(read: () => T, none: T): T => { try { return read(); } catch { return none; } };
     const personality = wornTalk(storage);
-    return { ...(personality === undefined ? {} : { personality }), display_name: (own ? identity.display_name : publicName(identity)) ?? null, username: (own ? identity.username : publicUsername(identity)) ?? null, look: { ...wornLook(storage), ...(abilitiesFlagOn(this.env) ? backLook(wornBack(storage)) : {}) },
+    return { ...(personality === undefined ? {} : { personality }), display_name: (own ? identity.display_name : publicName(identity)) ?? null, username: (own ? identity.username : publicUsername(identity)) ?? null, look: { ...wornLook(storage), ...(abilitiesFlagOn(this.env) ? backLook(wornBack(storage), abilityRules(backItemsOn(this.env))) : {}) },
       stats: flags.playerStats(this.env) ? safe(() => statsView(storage), null) : null,
       ...(this.levelsOn() ? { xp: safe(() => playerXp(storage).xp, 0) } : {}),
       ...(own ? { pollen_earned: safe(() => walletView(storage, Date.now()).earned, 0), fruits_earned: safe(() => purse(storage, "fruits").earned, 0) } : {}) };
